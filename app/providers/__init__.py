@@ -20,6 +20,19 @@ from app.providers.search_clients import (
     WebSearchService,
     scrub_search_query,
 )
+from app.providers.youtube import (
+    YouTubeAuthError,
+    YouTubeClient,
+    YouTubeEnrichmentService,
+    YouTubeError,
+    YouTubeQuotaExhaustedError,
+    YouTubeTimeoutError,
+)
+from app.providers.youtube_metrics import (
+    classify_short_heuristic,
+    compute_comparison_signals,
+    parse_iso8601_duration,
+)
 
 __all__ = [
     # NASA
@@ -40,4 +53,14 @@ __all__ = [
     "TavilySearchError",
     "WebSearchService",
     "scrub_search_query",
+    # YouTube
+    "YouTubeClient",
+    "YouTubeEnrichmentService",
+    "YouTubeError",
+    "YouTubeAuthError",
+    "YouTubeQuotaExhaustedError",
+    "YouTubeTimeoutError",
+    "parse_iso8601_duration",
+    "classify_short_heuristic",
+    "compute_comparison_signals",
 ]

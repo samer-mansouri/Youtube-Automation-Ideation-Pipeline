@@ -125,4 +125,17 @@
   5. Cost policy follows dated 2024-08 rates (1 credit basic, 2 credits advanced).
 - **Consequences**: Strict container isolation, zero credential leakage, robust local search with budgeted API fallback, and clear boundary between discovery leads and factual evidence.
 
+## ADR 021: YouTube Public Comparison Signals, Quota Segregation, and Lifetime Metric Modeling
+- **Date**: 2026-09-18
+- **Context**: Investigating public audience interest and comparative topic landscape requires observing YouTube metadata via the YouTube Data API v3 (`search.list` and `videos.list`) without leaking secrets, assuming account-wide knowledge of quota consumption, or fabricating private analytics (retention, swipe-away rate, vertical aspect ratio). Quota rules mandate separating search call ceilings from detail request ceilings, enforcing midnight US Pacific Time resets, and caching public metadata in compliance with developer terms.
+- **Decision**:
+  1. Target official YouTube Data API v3 endpoints (`https://www.googleapis.com/youtube/v3/search` and `/videos`) checked on 2026-09-18.
+  2. Implement `YouTubeClient` with strict read-only access. `YOUTUBE_API_KEY` is redacted from all error messages, URLs, and diagnostics. Missing keys gracefully degrade without halting pipeline execution.
+  3. Enrich only the frozen shortlist (default top 5, `YOUTUBE_ENRICH_TOP_N=5`). Outside candidates are never contacted and never compared directly against enriched candidates.
+  4. Quota management tracks separate per-run attempts and daily limits for `search` and `details`. Resets occur at midnight US Pacific Time (`America/Los_Angeles`). Cache hits spend 0 quota units. If a candidate enrichment fails, the candidate remains unenriched; no 6th candidate is contacted or refilled into the subset.
+  5. Sampled comparison features calculate `median_views`, `log10_median_views`, `median_lifetime_views_per_day` (explicitly documented as lifetime-average, not current velocity), `channel_diversity`, and IQR outlier detection. Minimum age denominator (`min_age_days = 1.0`) prevents rate inflation on tiny-age videos.
+  6. Duration <= 60s is preserved as an imperfect heuristic (`is_short_heuristic`); never claim guaranteed Shorts classification, vertical format, or private retention metrics.
+  7. Implement local caching via `CacheService` with a 7-day TTL adhering to YouTube API Developer Terms of Service data refresh/purge guidelines.
+- **Consequences**: Rigorous, transparent comparison metrics without data fabrication, robust quota isolation, and full compliance with YouTube Developer Terms.
+
 

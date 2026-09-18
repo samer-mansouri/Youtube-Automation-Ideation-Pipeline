@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timezone
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -33,6 +34,8 @@ OPENAI_PRICING_2024_08 = {
         "output_per_million": 10.00,
     },
 }
+
+YOUTUBE_QUOTA_POLICY_VERSION = "2026-09-18"
 
 
 def calculate_openai_cost(
@@ -220,28 +223,59 @@ class BudgetService:
                     )
 
         elif prov == "youtube":
-            # 1. Check YouTube search attempts per run ceiling
-            active_calls_stmt = select(func.count(BudgetReservationModel.reservation_id)).where(
-                BudgetReservationModel.run_id == run_id,
-                BudgetReservationModel.provider == "youtube",
-                BudgetReservationModel.status.in_(["reserved", "committed", "uncertain"]),
-            )
-            current_run_attempts = self.session.scalar(active_calls_stmt) or 0
-            if current_run_attempts + 1 > settings.YOUTUBE_SEARCH_ATTEMPTS_PER_RUN:
-                raise BudgetExceededError(
-                    f"YouTube search attempts per run exceeded: {current_run_attempts + 1} "
-                    f"> limit of {settings.YOUTUBE_SEARCH_ATTEMPTS_PER_RUN}."
+            is_details = unit_type == "details"
+            if is_details:
+                active_details_stmt = select(
+                    func.count(BudgetReservationModel.reservation_id)
+                ).where(
+                    BudgetReservationModel.run_id == run_id,
+                    BudgetReservationModel.provider == "youtube",
+                    BudgetReservationModel.unit_type == "details",
+                    BudgetReservationModel.status.in_(["reserved", "committed", "uncertain"]),
                 )
+                current_run_details = self.session.scalar(active_details_stmt) or 0
+                if current_run_details + 1 > settings.YOUTUBE_DETAILS_ATTEMPTS_PER_RUN:
+                    raise BudgetExceededError(
+                        f"YouTube details attempts per run exceeded: {current_run_details + 1} "
+                        f"> limit of {settings.YOUTUBE_DETAILS_ATTEMPTS_PER_RUN}."
+                    )
 
-            # 2. Check YouTube daily quota (midnight US Pacific Time reset)
-            quota_date = get_quota_date("youtube", now)
-            daily_used = self._get_daily_units("youtube", quota_date, "calls")
-            pending_today = self._count_active_reservations_today("youtube", quota_date)
-            if daily_used + pending_today + 1 > settings.YOUTUBE_SEARCH_CALLS_PER_DAY:
-                raise BudgetExceededError(
-                    f"YouTube daily search ceiling exceeded: {daily_used + pending_today + 1} "
-                    f"> {settings.YOUTUBE_SEARCH_CALLS_PER_DAY} for date {quota_date} (US Pacific)."
+                quota_date = get_quota_date("youtube", now)
+                daily_used = self._get_daily_units("youtube", quota_date, "details")
+                pending_today = self._count_active_reservations_today(
+                    "youtube", quota_date, "details"
                 )
+                if daily_used + pending_today + 1 > settings.YOUTUBE_DETAILS_CALLS_PER_DAY:
+                    raise BudgetExceededError(
+                        f"YouTube daily details ceiling exceeded: {daily_used + pending_today + 1} "
+                        f"> {settings.YOUTUBE_DETAILS_CALLS_PER_DAY} for date {quota_date} (US Pacific)."
+                    )
+            else:
+                active_calls_stmt = select(func.count(BudgetReservationModel.reservation_id)).where(
+                    BudgetReservationModel.run_id == run_id,
+                    BudgetReservationModel.provider == "youtube",
+                    BudgetReservationModel.unit_type.in_(["search", "calls"]),
+                    BudgetReservationModel.status.in_(["reserved", "committed", "uncertain"]),
+                )
+                current_run_attempts = self.session.scalar(active_calls_stmt) or 0
+                if current_run_attempts + 1 > settings.YOUTUBE_SEARCH_ATTEMPTS_PER_RUN:
+                    raise BudgetExceededError(
+                        f"YouTube search attempts per run exceeded: {current_run_attempts + 1} "
+                        f"> limit of {settings.YOUTUBE_SEARCH_ATTEMPTS_PER_RUN}."
+                    )
+
+                quota_date = get_quota_date("youtube", now)
+                daily_used = self._get_daily_units(
+                    "youtube", quota_date, "calls"
+                ) + self._get_daily_units("youtube", quota_date, "search")
+                pending_today = self._count_active_reservations_today(
+                    "youtube", quota_date, "search"
+                )
+                if daily_used + pending_today + 1 > settings.YOUTUBE_SEARCH_CALLS_PER_DAY:
+                    raise BudgetExceededError(
+                        f"YouTube daily search ceiling exceeded: {daily_used + pending_today + 1} "
+                        f"> {settings.YOUTUBE_SEARCH_CALLS_PER_DAY} for date {quota_date} (US Pacific)."
+                    )
 
         elif prov == "tavily":
             # 1. Check Tavily credits per run ceiling
@@ -322,7 +356,11 @@ class BudgetService:
         quota_date = get_quota_date(reservation.provider, now)
 
         # Update daily usage ledger
-        self._increment_daily_usage(reservation.provider, quota_date, "calls", actual_units)
+        if reservation.provider == "youtube" and reservation.unit_type == "details":
+            self._increment_daily_usage(reservation.provider, quota_date, "details", actual_units)
+        else:
+            self._increment_daily_usage(reservation.provider, quota_date, "calls", actual_units)
+
         if reservation.provider == "openai":
             if input_tokens > 0:
                 self._increment_daily_usage(
@@ -471,10 +509,57 @@ class BudgetService:
             )
             self.session.add(record)
 
-    def _count_active_reservations_today(self, provider: str, quota_date: str) -> int:
+    def _count_active_reservations_today(
+        self, provider: str, quota_date: str, unit_type: str | None = None
+    ) -> int:
         stmt = select(func.count(BudgetReservationModel.reservation_id)).where(
             BudgetReservationModel.provider == provider,
             BudgetReservationModel.status == "reserved",
         )
-        # For simplicity in local CLI, active reserved records count towards capacity
+        if unit_type is not None:
+            if unit_type in ("search", "calls"):
+                stmt = stmt.where(BudgetReservationModel.unit_type.in_(["search", "calls"]))
+            else:
+                stmt = stmt.where(BudgetReservationModel.unit_type == unit_type)
         return int(self.session.scalar(stmt) or 0)
+
+    def get_youtube_quota_status(self, run_id: str, now: datetime | None = None) -> dict[str, Any]:
+        """Returns a snapshot of YouTube quota consumption for a run and current day."""
+        current_dt = now or self.current_time()
+        quota_date = get_quota_date("youtube", current_dt)
+        settings = self.get_settings()
+
+        active_search_stmt = select(func.count(BudgetReservationModel.reservation_id)).where(
+            BudgetReservationModel.run_id == run_id,
+            BudgetReservationModel.provider == "youtube",
+            BudgetReservationModel.unit_type.in_(["search", "calls"]),
+            BudgetReservationModel.status.in_(["reserved", "committed", "uncertain"]),
+        )
+        run_search_attempts = int(self.session.scalar(active_search_stmt) or 0)
+
+        active_details_stmt = select(func.count(BudgetReservationModel.reservation_id)).where(
+            BudgetReservationModel.run_id == run_id,
+            BudgetReservationModel.provider == "youtube",
+            BudgetReservationModel.unit_type == "details",
+            BudgetReservationModel.status.in_(["reserved", "committed", "uncertain"]),
+        )
+        run_details_attempts = int(self.session.scalar(active_details_stmt) or 0)
+
+        daily_search_used = self._get_daily_units(
+            "youtube", quota_date, "calls"
+        ) + self._get_daily_units("youtube", quota_date, "search")
+        daily_details_used = self._get_daily_units("youtube", quota_date, "details")
+
+        return {
+            "run_id": run_id,
+            "quota_date_us_pacific": quota_date,
+            "search_attempts_spent_run": run_search_attempts,
+            "search_attempts_limit_run": settings.YOUTUBE_SEARCH_ATTEMPTS_PER_RUN,
+            "search_calls_spent_today": daily_search_used,
+            "search_calls_limit_today": settings.YOUTUBE_SEARCH_CALLS_PER_DAY,
+            "details_attempts_spent_run": run_details_attempts,
+            "details_attempts_limit_run": settings.YOUTUBE_DETAILS_ATTEMPTS_PER_RUN,
+            "details_calls_spent_today": daily_details_used,
+            "details_calls_limit_today": settings.YOUTUBE_DETAILS_CALLS_PER_DAY,
+            "quota_policy_version": YOUTUBE_QUOTA_POLICY_VERSION,
+        }

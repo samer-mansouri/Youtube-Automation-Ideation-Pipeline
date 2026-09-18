@@ -68,6 +68,11 @@ from app.models.source import (
     SourceDocument,
     SourceType,
 )
+from app.models.youtube import (
+    YouTubeComparisonSignals,
+    YouTubeEnrichmentResult,
+    YouTubeVideoMetadata,
+)
 
 __all__ = [
     # Base helpers
@@ -127,4 +132,8 @@ __all__ = [
     "ScriptGenerationDraft",
     "ScriptVariantDraft",
     "StoryboardDraft",
+    # YouTube Public Metadata
+    "YouTubeVideoMetadata",
+    "YouTubeComparisonSignals",
+    "YouTubeEnrichmentResult",
 ]

@@ -90,11 +90,20 @@ class Settings(BaseSettings):
     # -------------------------------------------------------------------------
     # YouTube Public Metadata & Quota Controls
     # -------------------------------------------------------------------------
+    YOUTUBE_ENABLED: bool = True
+    YOUTUBE_BASE_URL: str = "https://www.googleapis.com/youtube/v3"
     YOUTUBE_ENRICH_TOP_N: int = Field(default=5, ge=0)
     YOUTUBE_SEARCH_QUERIES_PER_CANDIDATE: int = Field(default=1, ge=0)
     YOUTUBE_SEARCH_MAX_PAGES: int = Field(default=1, ge=0)
     YOUTUBE_SEARCH_ATTEMPTS_PER_RUN: int = Field(default=5, ge=0)
     YOUTUBE_SEARCH_CALLS_PER_DAY: int = Field(default=20, ge=0)
+    YOUTUBE_DETAILS_ATTEMPTS_PER_RUN: int = Field(default=5, ge=0)
+    YOUTUBE_DETAILS_CALLS_PER_DAY: int = Field(default=20, ge=0)
+    YOUTUBE_SEARCH_MAX_RESULTS: int = Field(default=10, ge=1, le=50)
+    YOUTUBE_LOOKBACK_DAYS: int = Field(default=90, ge=1)
+    YOUTUBE_RELEVANCE_LANGUAGE: str = Field(default="en")
+    YOUTUBE_MIN_AGE_DAYS: float = Field(default=1.0, gt=0.0)
+    YOUTUBE_CACHE_TTL_HOURS: int = Field(default=168, ge=1)
 
     # -------------------------------------------------------------------------
     # Academic Feed Triage
@@ -273,7 +282,9 @@ class Settings(BaseSettings):
         else:
             status["searxng"] = "disabled"
 
-        if self.YOUTUBE_API_KEY and self.YOUTUBE_API_KEY.get_secret_value().strip():
+        if not self.YOUTUBE_ENABLED:
+            status["youtube"] = "disabled"
+        elif self.YOUTUBE_API_KEY and self.YOUTUBE_API_KEY.get_secret_value().strip():
             status["youtube"] = "ready"
         else:
             status["youtube"] = "degraded (enrichment disabled, missing YOUTUBE_API_KEY)"

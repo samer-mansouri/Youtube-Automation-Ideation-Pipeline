@@ -11,7 +11,7 @@ This tracker records the implementation status of all fifteen sequential build s
 | **05** | **RSS ingestion and configurable feed registry** | **Complete** | Yes | 9 seed feeds, academic triage, bounded matching, conditional caching, offline fixtures, 121 tests passing |
 | **06** | **NASA topic adapter** | **Complete** | Yes | APOD metadata adapter, bounded lookback, safe key handling, caching, offline fixtures, 141 tests passing |
 | **07** | **SearXNG-only Docker setup and budgeted web search** | **Complete** | Yes | compose.yml (127.0.0.1:8080), setup_searxng.py, SearxngClient, TavilyClient, WebSearchService; live container verified, 158 tests passing |
-| 08 | YouTube public-metadata research with quota limits | Pending | — | Public metadata signals, strict per-candidate queries and daily ceilings |
+| **08** | **YouTube public-metadata research with quota limits** | **Complete** | Yes | search.list & videos.list, quota segregation, lifetime rate metrics, 174 tests passing |
 | 09 | Candidate normalization, filtering, ranking | Pending | — | Preliminary ranking, frozen top-5 shortlist, separate enriched scores |
 | 10 | Explainable exact and near-duplicate detection | Pending | — | Lexical and semantic seams, deduplication reasons |
 | 11 | Safe source retrieval, research, claim grounding | Pending | — | SSRF-safe retrieval, extraction model routing (`gpt-4o-mini`), claim ledger |
@@ -23,5 +23,5 @@ This tracker records the implementation status of all fifteen sequential build s
 ---
 
 ## Current Status Summary
-- **Active Stage**: Stage 07 Complete.
-- **Next Stage**: Stage 08 — YouTube public-metadata research with quota limits.
+- **Active Stage**: Stage 08 Complete.
+- **Next Stage**: Stage 09 — Candidate normalization, filtering, ranking.
