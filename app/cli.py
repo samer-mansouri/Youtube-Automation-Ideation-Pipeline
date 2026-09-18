@@ -66,6 +66,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Validate feed configurations and endpoint reachability.",
     )
+    discover_parser.add_argument(
+        "--nasa", action="store_true", help="Discover space candidates from NASA APOD."
+    )
+    discover_parser.add_argument(
+        "--lookback-days", type=int, default=None, help="Lookback window in days for discovery."
+    )
 
     subparsers.add_parser("shortlist", help="Display current ranked candidate shortlist.")
 
@@ -107,10 +113,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         service = FeedDiscoveryService(db_manager=db)
 
         if getattr(args, "health", False):
+            from app.providers.nasa import NasaClient
+
             reports = service.check_feed_health(live=getattr(args, "live", False))
             for r in reports:
                 status_label = "OK" if r.get("accessible") else "FAIL"
                 sys.stdout.write(f"[{status_label}] {r['name']} ({r['url']}): {r['status']}\n")
+
+            nasa_client = NasaClient(db_manager=db)
+            nasa_health = nasa_client.check_health(live=getattr(args, "live", False))
+            nasa_status_label = (
+                "OK" if nasa_health["status"] == "ok" else nasa_health["status"].upper()
+            )
+            sys.stdout.write(
+                f"[{nasa_status_label}] nasa_apod ({nasa_health['endpoint']}): {nasa_health['detail']}\n"
+            )
             return 0
 
         if getattr(args, "fixtures", False):
@@ -121,20 +138,59 @@ def main(argv: Sequence[str] | None = None) -> int:
                     is_acad = "arxiv" in f.name.lower()
                     default_fixtures.append((f.stem, f, "future_science", is_acad))
 
+            total_discovered = 0
+            total_persisted = 0
+            feeds_count = 0
+
+            if default_fixtures and not getattr(args, "nasa", False):
+                res = service.ingest_fixtures(default_fixtures)
+                total_discovered += res.candidates_discovered
+                total_persisted += res.candidates_persisted
+                feeds_count += res.total_feeds_processed
+
+            # Ingest NASA fixture if --nasa requested or general fixtures run
+            nasa_fixture = Path("tests/fixtures/nasa/apod_sample.json")
+            if (getattr(args, "nasa", False) or not default_fixtures) and nasa_fixture.exists():
+                from app.providers.nasa import NasaClient
+
+                nasa_client = NasaClient(db_manager=db)
+                nasa_res = nasa_client.load_from_fixture(nasa_fixture)
+                total_discovered += len(nasa_res.candidates)
+                total_persisted += len(nasa_res.candidates)
+                sys.stdout.write(
+                    f"Discovered {len(nasa_res.candidates)} NASA APOD candidates from fixture.\n"
+                )
+                return 0
+
             if not default_fixtures:
                 sys.stdout.write("No XML fixtures found in tests/fixtures/feeds.\n")
                 return 0
 
-            res = service.ingest_fixtures(default_fixtures)
             sys.stdout.write(
-                f"Discovered {res.candidates_discovered} entries, "
-                f"persisted {res.candidates_persisted} candidates across {res.total_feeds_processed} fixture feeds.\n"
+                f"Discovered {total_discovered} entries, "
+                f"persisted {total_persisted} candidates across {feeds_count} fixture feeds.\n"
             )
             return 0
 
         if getattr(args, "live", False):
+            if getattr(args, "nasa", False):
+                from app.providers.nasa import NasaClient
+
+                nasa_client = NasaClient(db_manager=db)
+                nasa_res = nasa_client.discover(lookback_days=getattr(args, "lookback_days", None))
+                if nasa_res.disabled:
+                    sys.stdout.write("NASA adapter is disabled (missing credentials).\n")
+                    return 1
+                sys.stdout.write(
+                    f"NASA live discovery complete: {len(nasa_res.candidates)} candidates discovered "
+                    f"(from_cache={nasa_res.from_cache}, is_demo_key={nasa_res.is_demo_key}).\n"
+                )
+                return 0
+
             feeds = [args.feed] if getattr(args, "feed", None) else None
-            res = service.discover(feed_names=feeds)
+            res = service.discover(
+                feed_names=feeds, lookback_days=getattr(args, "lookback_days", None)
+            )
             sys.stdout.write(
                 f"Live discovery complete: {res.candidates_discovered} discovered, "
                 f"{res.candidates_persisted} persisted across {res.total_feeds_processed} feeds.\n"

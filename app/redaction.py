@@ -60,6 +60,9 @@ class Redactor:
         for secret in sorted(self._secrets, key=len, reverse=True):
             result = result.replace(secret, "[REDACTED]")
 
+        # Redact SecretStr('...') first so its structured representation is preserved safely
+        result = _SECRET_STR_PATTERN.sub("SecretStr('**********')", result)
+
         # Redact headers and tokens
         result = _AUTH_HEADER_PATTERN.sub(r"\1[REDACTED]", result)
         result = _BEARER_PATTERN.sub(r"\1[REDACTED]", result)
@@ -69,9 +72,6 @@ class Redactor:
 
         # Redact sensitive query parameters: ?key=xyz -> ?key=[REDACTED]
         result = _QUERY_PARAM_PATTERN.sub(r"\1=[REDACTED]", result)
-
-        # Redact SecretStr('...')
-        result = _SECRET_STR_PATTERN.sub("SecretStr('**********')", result)
 
         return result
 
@@ -91,6 +91,11 @@ def redact_text(text: str, extra_secrets: Iterable[str] | None = None) -> str:
         temp_redactor = Redactor(set(_GLOBAL_REDACTOR._secrets) | set(extra_secrets))
         return temp_redactor.redact(text)
     return _GLOBAL_REDACTOR.redact(text)
+
+
+def redact_secrets(text: str, extra_secrets: Iterable[str] | None = None) -> str:
+    """Alias for redact_text."""
+    return redact_text(text, extra_secrets=extra_secrets)
 
 
 def safe_format_exception(

@@ -9,7 +9,7 @@ This tracker records the implementation status of all fifteen sequential build s
 | **03** | **Typed domain models and shared text utilities** | **Complete** | Yes | Pydantic v2 schemas, draft schemas, Unicode tokenizer, trigger offset matching, 78 tests passing |
 | **04** | **SQLite storage, cache, persistent usage budgets** | **Complete** | Yes | SQLAlchemy 2, WAL pragmas, candidate upsert, shortlist snapshots, cache isolation, quota ledgers, 101 tests passing |
 | **05** | **RSS ingestion and configurable feed registry** | **Complete** | Yes | 9 seed feeds, academic triage, bounded matching, conditional caching, offline fixtures, 121 tests passing |
-| 06 | NASA topic adapter | Pending | — | Documented NASA endpoints, topic normalization |
+| **06** | **NASA topic adapter** | **Complete** | Yes | APOD metadata adapter, bounded lookback, safe key handling, caching, offline fixtures, 141 tests passing |
 | 07 | SearXNG-only Docker setup and budgeted web search | Pending | — | `compose.yml` (SearXNG only on 127.0.0.1:8080), Tavily fallback |
 | 08 | YouTube public-metadata research with quota limits | Pending | — | Public metadata signals, strict per-candidate queries and daily ceilings |
 | 09 | Candidate normalization, filtering, ranking | Pending | — | Preliminary ranking, frozen top-5 shortlist, separate enriched scores |
@@ -23,5 +23,5 @@ This tracker records the implementation status of all fifteen sequential build s
 ---
 
 ## Current Status Summary
-- **Active Stage**: Stage 05 Complete.
-- **Next Stage**: Stage 06 — NASA topic adapter.
+- **Active Stage**: Stage 06 Complete.
+- **Next Stage**: Stage 07 — SearXNG-only Docker setup and budgeted web search.

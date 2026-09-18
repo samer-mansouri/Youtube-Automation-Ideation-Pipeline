@@ -59,6 +59,15 @@ class Settings(BaseSettings):
     SEARXNG_BASE_URL: str = "http://localhost:8080"
 
     # -------------------------------------------------------------------------
+    # NASA Discovery Adapter (APOD)
+    # -------------------------------------------------------------------------
+    NASA_ENABLED: bool = True
+    NASA_BASE_URL: str = "https://api.nasa.gov"
+    NASA_APOD_ENDPOINT: str = "/planetary/apod"
+    NASA_LOOKBACK_DAYS: int = Field(default=7, ge=1, le=30)
+    NASA_ALLOW_DEMO_KEY: bool = False
+
+    # -------------------------------------------------------------------------
     # Tavily Optional Fallback
     # -------------------------------------------------------------------------
     TAVILY_ENABLED: bool = False
@@ -264,10 +273,18 @@ class Settings(BaseSettings):
         else:
             status["youtube"] = "degraded (enrichment disabled, missing YOUTUBE_API_KEY)"
 
-        if self.NASA_API_KEY and self.NASA_API_KEY.get_secret_value().strip():
+        if not self.NASA_ENABLED:
+            status["nasa"] = "disabled"
+        elif self.NASA_API_KEY and self.NASA_API_KEY.get_secret_value().strip():
             status["nasa"] = "ready"
+        elif self.NASA_ALLOW_DEMO_KEY:
+            status["nasa"] = (
+                "demo (explicit DEMO_KEY with public rate limits: 30 req/hr, 50 req/day)"
+            )
         else:
-            status["nasa"] = "demo (using DEMO_KEY with public rate limits)"
+            status["nasa"] = (
+                "disabled (missing NASA_API_KEY; set NASA_ALLOW_DEMO_KEY=true for limited demo mode)"
+            )
 
         if self.TAVILY_ENABLED:
             if self.TAVILY_API_KEY and self.TAVILY_API_KEY.get_secret_value().strip():

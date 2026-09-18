@@ -1,0 +1,29 @@
+[
+  {
+    "copyright": "Synthetic Astrophotographer",
+    "date": "2026-09-15",
+    "explanation": "A massive stellar collision in the Carina nebula reveals extreme radiation pressure and orbital anomalies.",
+    "hdurl": "https://apod.nasa.gov/apod/image/2609/carina_hd.jpg",
+    "media_type": "image",
+    "service_version": "v1",
+    "title": "Stellar Collision in Carina",
+    "url": "https://apod.nasa.gov/apod/image/2609/carina_standard.jpg"
+  },
+  {
+    "date": "2026-09-16",
+    "explanation": "Time-lapse footage of solar plasma ejections captured by the Solar Dynamics Observatory.",
+    "media_type": "video",
+    "service_version": "v1",
+    "title": "Solar Dynamics Observatory Coronal Loop",
+    "url": "https://www.youtube.com/embed/synthetic_sdo_vid"
+  },
+  {
+    "copyright": "ESA/Hubble",
+    "date": "2026-09-17",
+    "explanation": "",
+    "media_type": "image",
+    "service_version": "v1",
+    "title": "Deep Gravitational Lens in Abell 2744",
+    "url": "https://apod.nasa.gov/apod/image/2609/abell2744.jpg"
+  }
+]
