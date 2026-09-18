@@ -7,6 +7,7 @@ without reading credentials, accessing databases, or contacting external network
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -52,13 +53,25 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     discover_parser = subparsers.add_parser(
-        "discover", help="Discover candidate topics from feeds."
+        "discover", help="Discover candidate topics from feeds and run explainable ranking."
     )
     discover_parser.add_argument(
         "--live", action="store_true", help="Query live discovery endpoints (requires opt-in)."
     )
     discover_parser.add_argument(
         "--fixtures", action="store_true", help="Ingest offline demo feeds from fixtures."
+    )
+    discover_parser.add_argument(
+        "--enrich",
+        action="store_true",
+        default=False,
+        help="Enrich frozen shortlist with YouTube comparison signals.",
+    )
+    discover_parser.add_argument(
+        "--no-enrich",
+        dest="enrich",
+        action="store_false",
+        help="Disable YouTube comparison enrichment.",
     )
     discover_parser.add_argument("--feed", type=str, help="Ingest from a specific named feed.")
     discover_parser.add_argument(
@@ -73,7 +86,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--lookback-days", type=int, default=None, help="Lookback window in days for discovery."
     )
 
-    subparsers.add_parser("shortlist", help="Display current ranked candidate shortlist.")
+    shortlist_parser = subparsers.add_parser(
+        "shortlist", help="Display current ranked candidate shortlist (offline)."
+    )
+    shortlist_parser.add_argument(
+        "--snapshot-id", type=str, default=None, help="Inspect a specific shortlist snapshot ID."
+    )
 
     generate_parser = subparsers.add_parser(
         "generate", help="Generate production package for a candidate."
@@ -105,16 +123,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     if args.command == "discover":
+        from app.discovery.orchestrator import DiscoveryOrchestrator
         from app.discovery.service import FeedDiscoveryService
         from app.storage.db import DatabaseManager
 
         db = DatabaseManager()
         db.initialize()
-        service = FeedDiscoveryService(db_manager=db)
 
         if getattr(args, "health", False):
             from app.providers.nasa import NasaClient
 
+            service = FeedDiscoveryService(db_manager=db)
             reports = service.check_feed_health(live=getattr(args, "live", False))
             for r in reports:
                 status_label = "OK" if r.get("accessible") else "FAIL"
@@ -130,80 +149,118 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             return 0
 
-        if getattr(args, "fixtures", False):
-            fixture_dir = Path("tests/fixtures/feeds")
-            default_fixtures: list[tuple[str, Path, str, bool]] = []
-            if fixture_dir.exists():
-                for f in fixture_dir.glob("*.xml"):
-                    is_acad = "arxiv" in f.name.lower()
-                    default_fixtures.append((f.stem, f, "future_science", is_acad))
+        if getattr(args, "fixtures", False) and getattr(args, "nasa", False):
+            from app.providers.nasa import NasaClient
 
-            total_discovered = 0
-            total_persisted = 0
-            feeds_count = 0
-
-            if default_fixtures and not getattr(args, "nasa", False):
-                res = service.ingest_fixtures(default_fixtures)
-                total_discovered += res.candidates_discovered
-                total_persisted += res.candidates_persisted
-                feeds_count += res.total_feeds_processed
-
-            # Ingest NASA fixture if --nasa requested or general fixtures run
             nasa_fixture = Path("tests/fixtures/nasa/apod_sample.json")
-            if (getattr(args, "nasa", False) or not default_fixtures) and nasa_fixture.exists():
-                from app.providers.nasa import NasaClient
-
+            if nasa_fixture.exists():
                 nasa_client = NasaClient(db_manager=db)
                 nasa_res = nasa_client.load_from_fixture(nasa_fixture)
-                total_discovered += len(nasa_res.candidates)
-                total_persisted += len(nasa_res.candidates)
                 sys.stdout.write(
                     f"Discovered {len(nasa_res.candidates)} NASA APOD candidates from fixture.\n"
                 )
                 return 0
 
-            if not default_fixtures:
-                sys.stdout.write("No XML fixtures found in tests/fixtures/feeds.\n")
-                return 0
+        is_live = getattr(args, "live", False)
+        enrich = getattr(args, "enrich", False)
+        lookback_days = getattr(args, "lookback_days", None)
 
-            sys.stdout.write(
-                f"Discovered {total_discovered} entries, "
-                f"persisted {total_persisted} candidates across {feeds_count} fixture feeds.\n"
-            )
-            return 0
+        orchestrator = DiscoveryOrchestrator(db_manager=db)
+        summary = orchestrator.discover(
+            live=is_live,
+            use_fixtures=not is_live or getattr(args, "fixtures", False),
+            lookback_days=lookback_days,
+            enrich=enrich,
+        )
 
-        if getattr(args, "live", False):
-            if getattr(args, "nasa", False):
-                from app.providers.nasa import NasaClient
+        sys.stdout.write("\n=== Discovery & Ranking Summary ===\n")
+        sys.stdout.write(f"Run ID:            {summary.run_id}\n")
+        sys.stdout.write(f"Total Discovered:  {summary.total_discovered}\n")
+        sys.stdout.write(f"Eligible Topics:   {summary.total_eligible}\n")
+        sys.stdout.write(f"Rejected Topics:   {summary.total_rejected}\n")
+        if summary.snapshot_id:
+            sys.stdout.write(f"Snapshot ID:       {summary.snapshot_id}\n")
 
-                nasa_client = NasaClient(db_manager=db)
-                nasa_res = nasa_client.discover(lookback_days=getattr(args, "lookback_days", None))
-                if nasa_res.disabled:
-                    sys.stdout.write("NASA adapter is disabled (missing credentials).\n")
-                    return 1
+        if summary.shortlist:
+            sys.stdout.write("\n--- Frozen Shortlist (Top Candidates) ---\n")
+            header = f"{'Rank':<5} {'Score':<8} {'Enriched':<9} {'Category':<18} {'Title'}\n"
+            sys.stdout.write(header)
+            sys.stdout.write("-" * 80 + "\n")
+            for rank_idx, cand in enumerate(summary.shortlist, 1):
+                prelim_str = (
+                    f"{cand.preliminary_score:.1f}" if cand.preliminary_score is not None else "N/A"
+                )
+                enrich_str = (
+                    f"{cand.enriched_score:.1f}" if cand.enriched_score is not None else "N/A"
+                )
+                title_trunc = cand.title[:45] + "..." if len(cand.title) > 48 else cand.title
                 sys.stdout.write(
-                    f"NASA live discovery complete: {len(nasa_res.candidates)} candidates discovered "
-                    f"(from_cache={nasa_res.from_cache}, is_demo_key={nasa_res.is_demo_key}).\n"
+                    f"{rank_idx:<5} {prelim_str:<8} {enrich_str:<9} {cand.category:<18} {title_trunc}\n"
+                )
+        else:
+            sys.stdout.write("\nNo eligible candidates met shortlist criteria.\n")
+
+        return 0
+
+    if args.command == "shortlist":
+        from app.storage.db import DatabaseManager
+        from app.storage.repository import CandidateRepository, ShortlistRepository
+
+        db = DatabaseManager()
+        db.initialize()
+
+        with db.session() as session:
+            shortlist_repo = ShortlistRepository(session)
+            cand_repo = CandidateRepository(session)
+
+            snapshot_id = getattr(args, "snapshot_id", None)
+            if snapshot_id:
+                snapshot = shortlist_repo.get_snapshot(snapshot_id)
+            else:
+                snapshot = shortlist_repo.get_latest_snapshot()
+
+            if not snapshot:
+                sys.stdout.write(
+                    "No shortlist snapshot found in database. Run 'python -m app discover' first.\n"
                 )
                 return 0
 
-            feeds = [args.feed] if getattr(args, "feed", None) else None
-            res = service.discover(
-                feed_names=feeds, lookback_days=getattr(args, "lookback_days", None)
-            )
-            sys.stdout.write(
-                f"Live discovery complete: {res.candidates_discovered} discovered, "
-                f"{res.candidates_persisted} persisted across {res.total_feeds_processed} feeds.\n"
-            )
-            return 0
+            cand_ids: list[str] = json.loads(snapshot.ranked_candidate_ids_json)
+            sys.stdout.write(f"\n=== Shortlist Snapshot: {snapshot.id} ===\n")
+            sys.stdout.write(f"Created At:      {snapshot.created_at.isoformat()}\n")
+            sys.stdout.write(f"Scoring Version: {snapshot.scoring_version}\n")
+            sys.stdout.write(f"Total Ranked:    {len(cand_ids)}\n\n")
 
-        sys.stdout.write(
-            "Feed discovery: specify --fixtures for offline demo ingestion, "
-            "--health for configuration checking, or --live for live network discovery.\n"
-        )
+            header = f"{'Rank':<5} {'Score':<8} {'Enriched':<9} {'Category':<18} {'Title'}\n"
+            sys.stdout.write(header)
+            sys.stdout.write("-" * 80 + "\n")
+
+            for rank_idx, cid in enumerate(cand_ids, 1):
+                cand_model = cand_repo.get_by_id(cid)
+                if not cand_model:
+                    continue
+                prelim_str = (
+                    f"{cand_model.preliminary_score:.1f}"
+                    if cand_model.preliminary_score is not None
+                    else "N/A"
+                )
+                enrich_str = (
+                    f"{cand_model.enriched_score:.1f}"
+                    if cand_model.enriched_score is not None
+                    else "N/A"
+                )
+                title_trunc = (
+                    cand_model.title[:45] + "..."
+                    if len(cand_model.title) > 48
+                    else cand_model.title
+                )
+                sys.stdout.write(
+                    f"{rank_idx:<5} {prelim_str:<8} {enrich_str:<9} {cand_model.category:<18} {title_trunc}\n"
+                )
+
         return 0
 
-    if args.command in {"health", "demo", "shortlist", "generate", "validate"}:
+    if args.command in {"health", "demo", "generate", "validate"}:
         sys.stdout.write(
             f"Command '{args.command}' is scheduled for implementation in a later build stage.\n"
         )

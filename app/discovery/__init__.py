@@ -1,4 +1,4 @@
-"""RSS and Atom feed discovery, academic triage filtering, and candidate persistence."""
+"""Discovery layer: ingestion, normalization, relevance filtering, explainable scoring, and orchestration."""
 
 from app.discovery.academic_filter import (
     AcademicFilter,
@@ -11,6 +11,25 @@ from app.discovery.feed_client import (
     FeedFetchResult,
     ParsedFeedEntry,
     clean_html_markup,
+)
+from app.discovery.normalization import (
+    CANONICALIZATION_VERSION,
+    canonicalize_url,
+    normalize_candidate_sighting,
+    normalize_text,
+)
+from app.discovery.orchestrator import (
+    DiscoveryOrchestrator,
+    DiscoverySummary,
+)
+from app.discovery.relevance import (
+    RelevanceDecision,
+    RelevanceFilter,
+)
+from app.discovery.scoring import (
+    CandidateScorer,
+    rank_candidates,
+    tie_break_key,
 )
 from app.discovery.service import (
     FeedConfig,
@@ -30,4 +49,15 @@ __all__ = [
     "FeedConfig",
     "FeedDiscoveryRunResult",
     "FeedDiscoveryService",
+    "CANONICALIZATION_VERSION",
+    "canonicalize_url",
+    "normalize_candidate_sighting",
+    "normalize_text",
+    "RelevanceDecision",
+    "RelevanceFilter",
+    "CandidateScorer",
+    "rank_candidates",
+    "tie_break_key",
+    "DiscoveryOrchestrator",
+    "DiscoverySummary",
 ]

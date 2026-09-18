@@ -138,4 +138,17 @@
   7. Implement local caching via `CacheService` with a 7-day TTL adhering to YouTube API Developer Terms of Service data refresh/purge guidelines.
 - **Consequences**: Rigorous, transparent comparison metrics without data fabrication, robust quota isolation, and full compliance with YouTube Developer Terms.
 
-
+## ADR 022: Discovery Orchestration, Canonical URL Versioning, and Available-Weight Renormalization
+- **Date**: 2026-09-18
+- **Context**: Uniting diverse discovery sources (RSS/Atom, NASA APOD, and optional search leads) into a cohesive local workflow requires deterministic URL canonicalization to avoid silent candidate ID drift, transparent relevance filtering against core editorial pillars, and explainable 0–100 component scoring. Preliminary local ranking must operate purely offline without contacting YouTube or LLMs. When YouTube metrics are unobserved, scores must not invent neutral or zero values. A frozen top-5 shortlist boundary must ensure outside candidates are never contacted.
+- **Decision**:
+  1. Implement `canonicalize_url` with version constant `CANONICALIZATION_VERSION = "1.0"`. Strips marketing/tracking query parameters (`utm_*`, `fbclid`, `gclid`, `ref`, `source`, `campaign`, `trk`) and URL fragments while strictly preserving meaningful content parameters (`?v=...`, `?id=...`, `?article=...`). Text normalization applies NFC Unicode normalization, HTML stripping, unescaping, and whitespace collapsing. Raw source titles and URLs are permanently retained in `CandidateProvenance` for auditability.
+  2. Implement `RelevanceFilter` enforcing the three core pillars (*future science*, *space*, *extreme engineering*, and scientifically grounded *extreme nature*), while rejecting politics, celebrity gossip, generic marketing, and sensational clickbait. Consumes Stage 05 academic triage metadata once without duplicate penalties. Supports manual inclusion overrides (`force_include=True` or explicit candidate ID set).
+  3. Implement explainable 0–100 component scoring via `CandidateScorer`:
+     $$\text{Score} = 0.25 \times \text{demand} + 0.20 \times \text{visual} + 0.15 \times \text{freshness} + 0.15 \times \text{novelty} + 0.15 \times \text{source\_priority} + 0.10 \times \text{curiosity} - 0.20 \times \text{competition}$$
+     - Preliminary local ranking uses available-weight renormalization: divides local weighted sum ($0.20 \times \text{visual} + 0.15 \times \text{freshness} + 0.15 \times \text{novelty} + 0.15 \times \text{source\_priority} + 0.10 \times \text{curiosity}$) by available weight sum ($0.75$).
+     - Missing competition penalty is 0, not a deduction. Evergreen science topics receive an evergreen freshness floor, preserving viability despite publication age.
+     - Stable tie-breaking resolves deterministically across `(score, novelty, visual, publication date/freshness, candidate ID)`.
+  4. Implement `DiscoveryOrchestrator` enforcing the frozen shortlist boundary (`YOUTUBE_ENRICH_TOP_N = 5`). Only the top 5 candidates are enriched; outside candidates remain untouched. Persists ranked snapshots in `ShortlistRepository`. Includes a clean interface seam for Stage 10 near-duplicate semantic clustering.
+  5. Provide offline CLI commands: `python -m app discover` (defaults to offline fixture discovery) and `python -m app shortlist` (100% offline snapshot inspection with zero network calls).
+- **Consequences**: Deterministic, drift-resistant candidate identities, strict failure isolation across providers, transparent explainable ranking, zero unbudgeted API calls, and full offline testability.
