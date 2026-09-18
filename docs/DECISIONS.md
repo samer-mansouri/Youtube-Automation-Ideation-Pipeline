@@ -258,3 +258,39 @@
      - Persists script variants, evaluations, style guide, and storyboard scenes in `ScriptVariantModel` (`scenes_json`, `style_guide_json`, `evaluation_json`).
 - **Consequences**: Deterministic, testable content-generation workflow that respects budgets, produces production-ready video scripts and visual prompt packages, guarantees zero narration drift or gap in scene timing, and strictly stays within pipeline scope boundaries.
 
+## ADR 027: Deterministic Validation, Semantic Quality Gates, Bounded Content Repair, and Pre-Audio Review Packaging
+- **Date**: 2026-09-18
+- **Context**: Stage 14 connects candidate discovery, deduplication, evidence synthesis, hook selection, script drafting, and storyboarding into a cohesive local service workflow. Content must undergo rigorous deterministic validation and source-grounded quality gates before human editorial packaging. Unbounded LLM retry loops, unverified scientific claims, invalid phrase trigger spans, or silent model escalation must be prevented without introducing heavyweight orchestration frameworks (e.g. LangGraph, Celery, Redis). Output readiness must never be confused with human publication approval.
+- **Decision**:
+  1. Deterministic Structural & Timing Validation:
+     - Implemented `validate_structural_integrity` in `app/validation/structural.py` returning structured `ValidationIssue` entries with codes, severity, field paths, and repair hints without calling an LLM.
+     - Enforces canonical script agreement (continuous narration equals concatenation of exact beat narrations).
+     - Derives word count and timing strictly in Python at configured WPM (155). Supported duration bounds (20–45s) trigger hard errors; preferred targets (30–40s, 65–90 words) trigger soft warnings.
+     - Banned openings check strips leading ASCII/Unicode quotes, punctuation, and whitespace before evaluating against `HOOK_BANNED_OPENINGS`.
+     - Scene count bounds enforce 6–14 scenes with duration-scaled density warnings.
+     - Phrase triggers must start at token 0 and character 0 for scene 1, be 3–6 tokens in length, appear in chronological order, and partition narration into adjacent spans with zero gaps and zero overlaps.
+     - Spoken triggers and narration must not introduce signed number or unit distortions.
+     - Power words validation requires 3–5 high-impact sensory/scientific power words from candidate list (`extract_candidate_power_words`).
+     - Claim reference integrity verifies that all cited claims exist in the research packet and are not `UNSUPPORTED` or `CONTRADICTED`.
+     - Prohibits forbidden media assets (generated video/audio binaries) and hardcoded audio timing.
+  2. Dual-Role Model Routing:
+     - Factual claim audit (`audit_script_claims`) routes to `TaskRole.EXTRACTION` (`EXTRACTION_MODEL` -> `gpt-4o-mini`) using `ScriptClaimAuditDraft`.
+     - Subjective editorial critique (`assess_editorial_quality`) and content rewrites route to `TaskRole.CREATIVE` (`CREATIVE_MODEL` -> `gpt-4o`) using `QualityAuditDraft`.
+     - Both roles share the unified run budget in `BudgetService`.
+  3. Bounded Workflow & Content Repair Loop:
+     - Implemented `WorkflowOrchestrator` in `app/workflow/orchestrator.py` using pure Python service coordination.
+     - Bounded repair loop allows at most 2 content rewrite attempts after the initial draft (maximum 3 generation passes total).
+     - Punctuation-only and formatting discrepancies between draft triggers and narration are repaired locally in Python via `repair_formatting_only_triggers` without consuming a content rewrite attempt.
+     - Stale storyboards are invalidated and regenerated/re-anchored upon script rewrites.
+     - Persistent validation failures halt at the 2-rewrite cap with `WorkflowStatus.NEEDS_REVIEW`.
+  4. Early Stopping & Failure Isolation:
+     - Insufficient evidence (research packet decision `reject` or central claim `UNSUPPORTED`) immediately stops execution with `WorkflowStatus.REJECTED` (zero hook or script calls dispatched).
+     - Early or final concept duplicate matches halt execution with `WorkflowStatus.NEEDS_REVIEW`.
+     - Budget exhaustion mid-pipeline halts gracefully with `WorkflowStatus.FAILED` and records stage diagnostics.
+  5. Pre-Audio Review Packaging & Persistence:
+     - `IdeationPayload` enforces `requires_human_review=True` as a strict invariant. Output readiness represents technical review readiness, not publication authorization.
+     - Projects in review or failure states (`needs_review`, `rejected`, `failed`) never expose an approved package.
+     - Execution diagnostics, validation issues, settings snapshots, and review readiness flags are persisted in `RunManifest` (`RunModel`) and `ProjectModel`.
+- **Consequences**: Provably bounded execution with zero infinite loops, strict separation of extraction and creative roles, mathematically verified storyboard timing spans, zero unverified claims reaching editorial review, and complete compliance with project boundaries and budget policies.
+
+

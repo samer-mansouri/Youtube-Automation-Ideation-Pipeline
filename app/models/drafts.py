@@ -263,6 +263,30 @@ class QualityAuditDraft(DraftBaseModel):
     )
 
 
+class ScriptClaimAuditDraft(DraftBaseModel):
+    """Draft schema for source-grounded semantic claim audit of a script variant."""
+
+    unsupported_claims_detected: bool = Field(
+        ..., description="Whether novel assertions unsupported by the research were detected"
+    )
+    dropped_uncertainty: bool = Field(
+        ..., description="Whether scientific qualifications, caveats, or uncertainties were dropped"
+    )
+    distorted_numbers_or_units: bool = Field(
+        ..., description="Whether quantitative measurements, units, or scales were distorted"
+    )
+    unfulfilled_payoff: bool = Field(
+        ..., description="Whether the core revelation promised by the hook was left undelivered"
+    )
+    passed: bool = Field(
+        ..., description="Whether the script passes factual grounding and qualification integrity"
+    )
+    audit_findings: list[str] = Field(
+        default_factory=list, description="Specific factual or qualification issues detected"
+    )
+    audit_notes: str = Field(..., description="Editorial explanation of factual findings")
+
+
 class EvidenceReferenceDraft(DraftBaseModel):
     """Draft schema for an exact excerpt citation linking to a source document."""
 

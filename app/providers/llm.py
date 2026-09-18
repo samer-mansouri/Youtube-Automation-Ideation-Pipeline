@@ -37,9 +37,12 @@ from app.models.drafts import (
     HookCritiqueItemDraft,
     HookFactualAuditDraft,
     HookGenerationDraft,
+    QualityAuditDraft,
+    QualityCriterionDraft,
     ResearchSynthesisDraft,
     SceneDraftItem,
     ScriptBeatDraft,
+    ScriptClaimAuditDraft,
     ScriptGenerationDraft,
     ScriptSelectionDraft,
     ScriptVariantDraft,
@@ -879,6 +882,74 @@ class FixtureLLMProvider:
                         ],
                         is_reused=False,
                     ),
+                ],
+            )
+
+        if issubclass(response_model, ScriptClaimAuditDraft):
+            return response_model(
+                unsupported_claims_detected=False,
+                dropped_uncertainty=False,
+                distorted_numbers_or_units=False,
+                unfulfilled_payoff=False,
+                passed=True,
+                audit_findings=[],
+                audit_notes="Synthetic fixture: Script narration is completely grounded in verified spectroscopy claims, preserves the starspot caveat, and maintains accurate physical temperature (430C) and distance (26 light-years).",
+            )
+
+        if issubclass(response_model, QualityAuditDraft):
+            return response_model(
+                overall_score=92.5,
+                criterion_scores=[
+                    QualityCriterionDraft(
+                        criterion_name="hook_clarity",
+                        score=94.0,
+                        explanation="Immediate, visceral contrast in simple global English.",
+                    ),
+                    QualityCriterionDraft(
+                        criterion_name="curiosity",
+                        score=95.0,
+                        explanation="Powerful gap between scorching temperature and water vapor presence.",
+                    ),
+                    QualityCriterionDraft(
+                        criterion_name="mechanism_clarity",
+                        score=92.0,
+                        explanation="Clean explanation of atmospheric pressure and volatile retention.",
+                    ),
+                    QualityCriterionDraft(
+                        criterion_name="narrative_progression",
+                        score=93.0,
+                        explanation="Seamless 5-beat progression from hook to satisfying resolution.",
+                    ),
+                    QualityCriterionDraft(
+                        criterion_name="payoff",
+                        score=91.0,
+                        explanation="Delivers on the promised explanation without overclaiming.",
+                    ),
+                    QualityCriterionDraft(
+                        criterion_name="global_english_readability",
+                        score=95.0,
+                        explanation="Short spoken sentences accessible to worldwide audience.",
+                    ),
+                    QualityCriterionDraft(
+                        criterion_name="visual_feasibility",
+                        score=90.0,
+                        explanation="Concrete scenes with clear focal points for vertical 9:16 viewing.",
+                    ),
+                    QualityCriterionDraft(
+                        criterion_name="originality",
+                        score=89.0,
+                        explanation="Fresh angle avoiding generic science video tropes.",
+                    ),
+                    QualityCriterionDraft(
+                        criterion_name="scientific_fidelity",
+                        score=94.0,
+                        explanation="Strictly respects starspot uncertainty and accurate exoplanet parameters.",
+                    ),
+                ],
+                passed=True,
+                summary="Exemplary Shorts ideation package with strong curiosity, tight pacing, and strict scientific accuracy.",
+                recommendations=[
+                    "Ensure caption styling highlights power words in the opening 3 seconds.",
                 ],
             )
 

@@ -30,7 +30,15 @@ from app.storage.models import (
     SourceDocumentModel,
 )
 
-VALID_PROJECT_STATUSES = {"drafting", "ready_for_review", "rejected", "published"}
+VALID_PROJECT_STATUSES = {
+    "drafting",
+    "validating",
+    "ready_for_review",
+    "needs_review",
+    "rejected",
+    "failed",
+    "published",
+}
 
 
 def _utcnow() -> datetime:
