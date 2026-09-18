@@ -1,0 +1,114 @@
+[
+  {
+    "case_id": "identical_url",
+    "description": "Exactly identical URL submitted twice",
+    "expected_decision": "exact_duplicate",
+    "item_a": {
+      "title": "NASA James Webb Space Telescope Finds Coldest Interstellar Ice",
+      "url": "https://www.nasa.gov/news/release-2026-ice",
+      "summary": "Spectroscopy confirms frozen methane and water in deep molecular cloud."
+    },
+    "item_b": {
+      "title": "NASA James Webb Space Telescope Finds Coldest Interstellar Ice",
+      "url": "https://www.nasa.gov/news/release-2026-ice",
+      "summary": "Spectroscopy confirms frozen methane and water in deep molecular cloud."
+    }
+  },
+  {
+    "case_id": "tracking_url_difference",
+    "description": "Same article URL with marketing tracking parameters and fragment differences",
+    "expected_decision": "exact_duplicate",
+    "item_a": {
+      "title": "MIT Synthesizes Room-Temperature Superconducting Thin Film",
+      "url": "https://news.mit.edu/2026/superconducting-film?utm_source=twitter&utm_medium=social#overview",
+      "summary": "Engineers fabricate stable hydride superlattice operating under low pressure."
+    },
+    "item_b": {
+      "title": "MIT Synthesizes Room-Temperature Superconducting Thin Film",
+      "url": "https://news.mit.edu/2026/superconducting-film?fbclid=IwAR23456&ref=rss",
+      "summary": "Engineers fabricate stable hydride superlattice operating under low pressure."
+    }
+  },
+  {
+    "case_id": "syndicated_press_release",
+    "description": "Verbatim title published across two distinct external publisher sources",
+    "expected_decision": "likely_duplicate",
+    "item_a": {
+      "title": "ITER Fusion Tokamak Completes Central Solenoid Magnet Assembly",
+      "url": "https://phys.org/news/iter-solenoid-assembly",
+      "source": "phys_org",
+      "summary": "The massive superconducting electromagnet is capable of lifting an aircraft carrier."
+    },
+    "item_b": {
+      "title": "ITER Fusion Tokamak Completes Central Solenoid Magnet Assembly",
+      "url": "https://sciencedaily.com/releases/iter-solenoid",
+      "source": "science_daily",
+      "summary": "The massive superconducting electromagnet is capable of lifting an aircraft carrier."
+    }
+  },
+  {
+    "case_id": "paraphrased_titles",
+    "description": "Two distinct reports describing the exact same event using paraphrased vocabulary",
+    "expected_decision": "likely_duplicate",
+    "item_a": {
+      "title": "Webb Telescope Detects Atmospheric Water Vapor on Rocky Exoplanet",
+      "url": "https://nasa.gov/news/webb-rocky-planet-vapor",
+      "summary": "Transmission spectra reveals substantial moisture atmosphere on Gliese 486 b."
+    },
+    "item_b": {
+      "title": "JWST Discovers Water Vapor in Atmosphere of Earth-Sized Exoplanet",
+      "url": "https://esa.int/news/jwst-terrestrial-water",
+      "summary": "Transmission spectra reveals substantial moisture atmosphere on Gliese 486 b."
+    }
+  },
+  {
+    "case_id": "unrelated_shared_keywords",
+    "description": "Two unrelated stories sharing a broad scientific keyword (Venus) but exploring different phenomena",
+    "expected_decision": "related_new_angle",
+    "item_a": {
+      "title": "Active Magma Caldera and Volcanic Eruption Observed on Venus",
+      "url": "https://nature.com/articles/venus-active-volcano",
+      "summary": "Radar surface topology confirms expanding lava flows on Sif Mons volcanic peak."
+    },
+    "item_b": {
+      "title": "Venus Atmospheric Chemistry Detects Enigmatic Phosphine Gas Layer",
+      "url": "https://science.org/articles/venus-cloud-phosphine",
+      "summary": "Millimeter-wavelength radio astronomy confirms phosphine biomarkers in clouds."
+    }
+  },
+  {
+    "case_id": "same_topic_different_payoff",
+    "description": "Same astronomical topic (Black Holes) with distinct mechanisms and cinematic payoffs",
+    "expected_decision": "related_new_angle",
+    "item_a": {
+      "title": "Event Horizon Telescope Produces First Polarized Image of Black Hole Magnetic Field",
+      "url": "https://eso.org/news/eht-polarized-field",
+      "summary": "Synchrotron radiation polarization details photon orbit around supermassive center."
+    },
+    "item_b": {
+      "title": "Tidal Disruption Event Shows Intermediate Black Hole Spaghettifying Passing Dwarf Star",
+      "url": "https://arxiv.org/abs/2609.0099",
+      "summary": "Relativistic plasma flare erupts as gravitational tidal forces shred stellar core."
+    }
+  },
+  {
+    "case_id": "rejected_draft_lookback_expired",
+    "description": "Topic previously rejected in early drafting beyond the 30-day lookback window",
+    "expected_decision": "needs_review",
+    "item_a": {
+      "title": "Geothermal Super-Hot Deep Rock Drilling Project in Krafla Caldera",
+      "url": "https://example.com/geothermal-krafla-2026",
+      "summary": "Drilling directly into 900-degree magma chamber to harness superheated steam."
+    }
+  },
+  {
+    "case_id": "published_history_collision",
+    "description": "Incoming candidate topic directly repeating a previously published channel video",
+    "expected_decision": "likely_duplicate",
+    "item_a": {
+      "title": "Supermassive Black Hole Relativistic Jet Destroys Passing Star",
+      "url": "https://example.com/tde-new-sighting",
+      "summary": "Relativistic plasma flare erupts as tidal forces shred stellar core."
+    }
+  }
+]

@@ -13,7 +13,7 @@ This tracker records the implementation status of all fifteen sequential build s
 | **07** | **SearXNG-only Docker setup and budgeted web search** | **Complete** | Yes | compose.yml (127.0.0.1:8080), setup_searxng.py, SearxngClient, TavilyClient, WebSearchService; live container verified, 158 tests passing |
 | **08** | **YouTube public-metadata research with quota limits** | **Complete** | Yes | search.list & videos.list, quota segregation, lifetime rate metrics, 174 tests passing |
 | **09** | **Candidate normalization, filtering, ranking** | **Complete** | Yes | URL canonicalizer 1.0, 3-pillar filter, explainable 0-100 scoring, top-5 frozen boundary, 189 tests passing |
-| 10 | Explainable exact and near-duplicate detection | Pending | — | Lexical and semantic seams, deduplication reasons |
+| **10** | **Explainable exact and near-duplicate detection** | **Complete** | Yes | Lexical/shingle engine, exact hashes, rejection lookback window, multi-stage checks, 208 tests passing |
 | 11 | Safe source retrieval, research, claim grounding | Pending | — | SSRF-safe retrieval, extraction model routing (`gpt-4o-mini`), claim ledger |
 | 12 | Hook generation and selection | Pending | — | Creative model routing (`gpt-4o`), 5 hook archetypes, rubric scoring |
 | 13 | Script variants and adaptive image-prompt storyboard | Pending | — | 2 script variants, dynamic 6–14 scene prompts, token phrase triggers |
@@ -23,5 +23,5 @@ This tracker records the implementation status of all fifteen sequential build s
 ---
 
 ## Current Status Summary
-- **Active Stage**: Stage 09 Complete.
-- **Next Stage**: Stage 10 — Explainable exact and near-duplicate detection.
+- **Active Stage**: Stage 10 Complete.
+- **Next Stage**: Stage 11 — Safe source retrieval, research, claim grounding.

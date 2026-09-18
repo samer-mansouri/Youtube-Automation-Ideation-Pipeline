@@ -5,6 +5,13 @@ from app.discovery.academic_filter import (
     AcademicFilterResult,
     clean_text_for_matching,
 )
+from app.discovery.deduplication import (
+    DuplicateDetector,
+    LexicalDuplicateDetector,
+    SemanticDuplicateDetectorInterface,
+    compute_title_hash,
+    normalize_title_for_hash,
+)
 from app.discovery.feed_client import (
     DEFAULT_USER_AGENT,
     FeedClient,
@@ -60,4 +67,9 @@ __all__ = [
     "tie_break_key",
     "DiscoveryOrchestrator",
     "DiscoverySummary",
+    "DuplicateDetector",
+    "LexicalDuplicateDetector",
+    "SemanticDuplicateDetectorInterface",
+    "compute_title_hash",
+    "normalize_title_for_hash",
 ]

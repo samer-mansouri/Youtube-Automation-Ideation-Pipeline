@@ -152,3 +152,20 @@
   4. Implement `DiscoveryOrchestrator` enforcing the frozen shortlist boundary (`YOUTUBE_ENRICH_TOP_N = 5`). Only the top 5 candidates are enriched; outside candidates remain untouched. Persists ranked snapshots in `ShortlistRepository`. Includes a clean interface seam for Stage 10 near-duplicate semantic clustering.
   5. Provide offline CLI commands: `python -m app discover` (defaults to offline fixture discovery) and `python -m app shortlist` (100% offline snapshot inspection with zero network calls).
 - **Consequences**: Deterministic, drift-resistant candidate identities, strict failure isolation across providers, transparent explainable ranking, zero unbudgeted API calls, and full offline testability.
+
+## ADR 023: Explainable Deduplication Engine, Exact Title Hashes, Lexical Shingles, and Rejection Lookback Windows
+- **Date**: 2026-09-18
+- **Context**: Preventing redundant research, content fatigue, and topic exhaustion requires detecting duplicates across both candidate discovery and downstream concept generation. Simple keyword overlap causes severe false-positive collisions on broad scientific topics (e.g. treating two completely different physics papers about Venus or black holes as duplicates), while permanently blacklisting previously rejected concepts permanently kills viable scientific domains. Vector databases or paid embedding APIs would violate the zero-cost offline CLI requirement.
+- **Decision**:
+  1. Implement `DuplicateDetector` running 100% offline via `LexicalDuplicateDetector` without vector databases or embedding APIs, exposing a typed `SemanticDuplicateDetectorInterface` protocol for future drop-in backends.
+  2. Formally distinguish three distinct deduplication cases:
+     - *Case 1 (Same item/URL observed again)*: Exact canonical URL match (`CANONICAL_URL`) yielding `EXACT_DUPLICATE`; upserts sighting and merges provenance without creating duplicate candidate records.
+     - *Case 2 (Different sources reporting same event or claim)*: Exact normalized title hash (`NORMALIZED_TITLE`) or high lexical similarity (`LEXICAL_SHINGLE` $\ge 0.75$) across different URLs/publishers yielding `LIKELY_DUPLICATE` (syndicated press releases / multi-source coverage), grouping evidence while preserving distinct sources.
+     - *Case 3 (New video concept too similar to past project history)*: Historical comparison against `ProjectModel` capturing lifecycle state (`draft`, `published`, `rejected`).
+  3. Implement Rejection Lookback Windows: Past rejected drafts are governed by `DEDUPLICATION_REJECTION_LOOKBACK_DAYS` (default 30 days). Inside the window, duplicates reference the active rejection; outside the window, topics are reclassified to `NEEDS_REVIEW` with an explicit reconsideration note, preventing permanent topic blacklisting.
+  4. Explanatory Angle & Payoff Differentiation: Candidates sharing broad scientific keywords (`BROAD_SUBJECT_KEYWORDS`) but possessing distinct physical mechanisms or explanatory payoffs are classified as `RELATED_NEW_ANGLE` (similarity $< 0.50$).
+  5. Two-Stage Deduplication Evaluation:
+     - Candidate-stage (`evaluate_candidate_pair`): Compares normalized title and summary using composite token Jaccard (45%), containment (35%), and 2-gram shingles (20%) with light stemming and reporting verb filtering.
+     - Concept-stage (`evaluate_concept_pair`): Compares `topic`, `central_claim` (45%), `angle` (25%), and `payoff` (15%) with auxiliary visual motif analysis. Hook or visual prompt variations alone never disguise an identical central claim.
+  6. Persistence & Auditability: Full decision records with structured JSON metadata are stored in `duplicate_decisions` via `DuplicateDecisionRepository`. Supports manual inclusion overrides (`is_override=True`).
+- **Consequences**: Deterministic, fully explainable deduplication, zero vector database dependencies, safe recovery of rejected concepts, and robust multi-source evidence grouping.

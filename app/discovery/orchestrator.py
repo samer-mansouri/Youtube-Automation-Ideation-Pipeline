@@ -17,6 +17,7 @@ from pathlib import Path
 
 from app.config import Settings, get_settings
 from app.discovery.academic_filter import AcademicFilter
+from app.discovery.deduplication import DuplicateDetector
 from app.discovery.feed_client import FeedClient
 from app.discovery.normalization import normalize_candidate_sighting
 from app.discovery.relevance import RelevanceFilter
@@ -24,6 +25,11 @@ from app.discovery.scoring import CandidateScorer, rank_candidates
 from app.discovery.service import FeedDiscoveryService
 from app.models.candidate import Candidate, ProcessingStatus
 from app.models.diagnostics import ProviderResult, ProviderStatusEnum
+from app.models.duplicate import (
+    ConceptComparisonInput,
+    DuplicateDecision,
+    HistoryState,
+)
 from app.models.youtube import YouTubeEnrichmentResult
 from app.providers.nasa import NasaClient
 from app.providers.search_clients import WebSearchService
@@ -50,6 +56,7 @@ class DiscoverySummary:
     shortlist: list[Candidate]
     outside_candidates: list[Candidate]
     rejected_candidates: list[Candidate]
+    duplicate_decisions: list[DuplicateDecision] = field(default_factory=list)
     enrichment_results: list[YouTubeEnrichmentResult] = field(default_factory=list)
     provider_results: list[ProviderResult] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
@@ -67,6 +74,7 @@ class DiscoveryOrchestrator:
         youtube_service: YouTubeEnrichmentService | None = None,
         relevance_filter: RelevanceFilter | None = None,
         scorer: CandidateScorer | None = None,
+        duplicate_detector: DuplicateDetector | None = None,
         settings: Settings | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
@@ -81,6 +89,11 @@ class DiscoveryOrchestrator:
         self.youtube_service = youtube_service
         self.relevance_filter = relevance_filter or RelevanceFilter()
         self.scorer = scorer or CandidateScorer()
+        self.duplicate_detector = duplicate_detector or DuplicateDetector(
+            db_manager=db_manager,
+            settings=self.settings,
+            clock=self._clock,
+        )
 
     @property
     def settings(self) -> Settings:
@@ -175,8 +188,8 @@ class DiscoveryOrchestrator:
         # 2. Exact URL Deduplication & Provenance Sighting Merging
         deduped_candidates = self.deduplicate_exact_candidates(raw_candidates)
 
-        # 3. Stage 10 Near-Duplicate Seam (Hook for future semantic embedding/clustering)
-        candidates = self.deduplicate_near_candidates(deduped_candidates)
+        # 3. Near-Duplicate Evaluation & Historical Collision Check
+        candidates, duplicate_decisions = self.deduplicate_near_candidates(deduped_candidates)
 
         total_discovered = len(candidates)
 
@@ -293,6 +306,7 @@ class DiscoveryOrchestrator:
             shortlist=shortlist,
             outside_candidates=outside_candidates,
             rejected_candidates=rejected,
+            duplicate_decisions=duplicate_decisions,
             enrichment_results=enrichment_results,
             provider_results=provider_results,
             errors=errors,
@@ -323,13 +337,37 @@ class DiscoveryOrchestrator:
 
         return list(by_id.values())
 
-    def deduplicate_near_candidates(self, candidates: list[Candidate]) -> list[Candidate]:
-        """Seam/hook for Stage 10 near-duplicate semantic embedding and clustering.
+    def deduplicate_near_candidates(
+        self, candidates: list[Candidate]
+    ) -> tuple[list[Candidate], list[DuplicateDecision]]:
+        """Evaluate candidates using lexical shingle overlap and historical project matching."""
+        unique, duplicates, decisions = self.duplicate_detector.process_candidate_batch(candidates)
+        if self.settings.DEDUPLICATION_ACTION == "skip":
+            for dup in duplicates:
+                dup.status = ProcessingStatus.REJECTED
+                dup.rejection_reason = "Excluded by duplicate detection."
+            return unique, decisions
+        return candidates, decisions
 
-        In Stage 09, candidates pass through exact deduplication. Stage 10 will integrate
-        near-duplicate clustering here without changing the orchestrator signature.
+    def evaluate_concept(
+        self,
+        concept_a: ConceptComparisonInput,
+        concept_b: ConceptComparisonInput,
+        matched_id: str | None = None,
+        candidate_id: str = "concept_eval",
+        history_state: HistoryState = HistoryState.NONE,
+    ) -> DuplicateDecision:
+        """Evaluate two concepts using topic, central claim, angle, and payoff.
+
+        Exposed for Stage 14 package validation.
         """
-        return candidates
+        return self.duplicate_detector.evaluate_concept_pair(
+            concept_a=concept_a,
+            concept_b=concept_b,
+            matched_id=matched_id,
+            candidate_id=candidate_id,
+            history_state=history_state,
+        )
 
     def load_offline_fixtures(self, fixture_dir: Path | None = None) -> list[Candidate]:
         """Load and normalize candidate records from local fixture files for offline use."""

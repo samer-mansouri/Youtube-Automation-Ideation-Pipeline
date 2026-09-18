@@ -7,6 +7,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+from pydantic import HttpUrl
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
@@ -48,6 +49,54 @@ class CandidateRepository:
     def get_by_canonical_url(self, canonical_url: str) -> CandidateModel | None:
         stmt = select(CandidateModel).where(CandidateModel.canonical_url == canonical_url)
         return self.session.scalars(stmt).first()
+
+    def to_domain(self, model: CandidateModel) -> Candidate:
+        """Convert a persisted CandidateModel to a validated Candidate domain instance."""
+        score_details = None
+        if model.score_details_json:
+            try:
+                score_details = CandidateScore.model_validate_json(model.score_details_json)
+            except Exception:
+                score_details = None
+
+        prov_list: list[CandidateProvenance] = []
+        if hasattr(model, "sightings") and model.sightings:
+            for s in model.sightings:
+                meta = json.loads(s.raw_metadata_json) if s.raw_metadata_json else {}
+                prov_list.append(
+                    CandidateProvenance(
+                        provider_name=s.provider_name,
+                        provider_item_id=s.provider_item_id,
+                        retrieved_at=s.retrieved_at,
+                        raw_metadata=meta,
+                    )
+                )
+
+        status_val = (
+            ProcessingStatus(model.status)
+            if model.status in ProcessingStatus._value2member_map_
+            else ProcessingStatus.DISCOVERED
+        )
+
+        return Candidate(
+            id=model.id,
+            provider=model.provider,
+            source=model.source,
+            canonical_url=HttpUrl(model.canonical_url),
+            title=model.title,
+            summary=model.summary or "",
+            published_at=model.published_at,
+            retrieved_at=model.retrieved_at,
+            category=model.category,
+            provenance=prov_list,
+            preliminary_score=model.preliminary_score,
+            enriched_score=model.enriched_score,
+            score_details=score_details,
+            status=status_val,
+            rejection_reason=model.rejection_reason,
+        )
+
+    _to_domain_candidate = to_domain
 
     def list_by_status(self, status: str | ProcessingStatus) -> list[CandidateModel]:
         status_val = status.value if isinstance(status, ProcessingStatus) else str(status)
@@ -195,6 +244,8 @@ class CandidateRepository:
             rejection_reason=model.rejection_reason,
             provenance=sightings,
         )
+
+    _to_domain_candidate = to_domain
 
 
 class SourceDocumentRepository:
@@ -529,6 +580,7 @@ class DuplicateDecisionRepository:
         decision: str,
         similarity_score: float,
         reason: str,
+        metadata: dict[str, Any] | None = None,
     ) -> DuplicateDecisionModel:
         model = DuplicateDecisionModel(
             candidate_id=candidate_id,
@@ -537,6 +589,7 @@ class DuplicateDecisionRepository:
             similarity_score=similarity_score,
             reason=reason,
             created_at=_utcnow(),
+            metadata_json=json.dumps(metadata) if metadata else None,
         )
         self.session.add(model)
         self.session.flush()
@@ -547,22 +600,38 @@ class DuplicateDecisionRepository:
         candidate_id: str,
         matched_candidate_id: str,
     ) -> DuplicateDecisionModel | None:
-        stmt = select(DuplicateDecisionModel).where(
-            (
-                (DuplicateDecisionModel.candidate_id == candidate_id)
-                & (DuplicateDecisionModel.matched_candidate_id == matched_candidate_id)
+        stmt = (
+            select(DuplicateDecisionModel)
+            .where(
+                (
+                    (DuplicateDecisionModel.candidate_id == candidate_id)
+                    & (DuplicateDecisionModel.matched_candidate_id == matched_candidate_id)
+                )
+                | (
+                    (DuplicateDecisionModel.candidate_id == matched_candidate_id)
+                    & (DuplicateDecisionModel.matched_candidate_id == candidate_id)
+                )
             )
-            | (
-                (DuplicateDecisionModel.candidate_id == matched_candidate_id)
-                & (DuplicateDecisionModel.matched_candidate_id == candidate_id)
-            )
+            .order_by(desc(DuplicateDecisionModel.created_at))
         )
         return self.session.scalars(stmt).first()
 
     def list_for_candidate(self, candidate_id: str) -> list[DuplicateDecisionModel]:
-        stmt = select(DuplicateDecisionModel).where(
-            (DuplicateDecisionModel.candidate_id == candidate_id)
-            | (DuplicateDecisionModel.matched_candidate_id == candidate_id)
+        stmt = (
+            select(DuplicateDecisionModel)
+            .where(
+                (DuplicateDecisionModel.candidate_id == candidate_id)
+                | (DuplicateDecisionModel.matched_candidate_id == candidate_id)
+            )
+            .order_by(desc(DuplicateDecisionModel.created_at))
+        )
+        return list(self.session.scalars(stmt).all())
+
+    def list_recent_decisions(self, limit: int = 50) -> list[DuplicateDecisionModel]:
+        stmt = (
+            select(DuplicateDecisionModel)
+            .order_by(desc(DuplicateDecisionModel.created_at))
+            .limit(limit)
         )
         return list(self.session.scalars(stmt).all())
 

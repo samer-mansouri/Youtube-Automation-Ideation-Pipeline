@@ -132,6 +132,15 @@ class Settings(BaseSettings):
     MAX_REWRITE_ATTEMPTS: int = Field(default=2, ge=0)
 
     # -------------------------------------------------------------------------
+    # Duplicate Detection & History Scoping
+    # -------------------------------------------------------------------------
+    DEDUPLICATION_LIKELY_THRESHOLD: float = Field(default=0.75, ge=0.0, le=1.0)
+    DEDUPLICATION_REVIEW_THRESHOLD: float = Field(default=0.50, ge=0.0, le=1.0)
+    DEDUPLICATION_NOVEL_THRESHOLD: float = Field(default=0.25, ge=0.0, le=1.0)
+    DEDUPLICATION_REJECTION_LOOKBACK_DAYS: int = Field(default=30, ge=1)
+    DEDUPLICATION_ACTION: Literal["flag", "skip", "review"] = "flag"
+
+    # -------------------------------------------------------------------------
     # Field Validators
     # -------------------------------------------------------------------------
     @field_validator(

@@ -36,6 +36,14 @@ from app.models.drafts import (
     ScriptVariantDraft,
     StoryboardDraft,
 )
+from app.models.duplicate import (
+    ConceptComparisonInput,
+    DuplicateDecision,
+    DuplicateDecisionType,
+    HistoryState,
+    SemanticBackendInfo,
+    SimilarityMethod,
+)
 from app.models.hook import (
     HookArchetype,
     HookCandidate,
@@ -136,4 +144,11 @@ __all__ = [
     "YouTubeVideoMetadata",
     "YouTubeComparisonSignals",
     "YouTubeEnrichmentResult",
+    # Duplicate Detection
+    "DuplicateDecisionType",
+    "SimilarityMethod",
+    "HistoryState",
+    "SemanticBackendInfo",
+    "ConceptComparisonInput",
+    "DuplicateDecision",
 ]

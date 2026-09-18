@@ -211,6 +211,7 @@ class DuplicateDecisionModel(Base):
     similarity_score: Mapped[float] = mapped_column(Float)
     reason: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(TZDateTime)
+    metadata_json: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
 
 
 class RunModel(Base):
