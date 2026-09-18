@@ -114,4 +114,15 @@
 - **Decision**: Implement `NasaClient` targeting the official Astronomy Picture of the Day endpoint (`https://api.nasa.gov/planetary/apod`) with bounded lookback (1–30 days, default 7). Canonical URLs point to authoritative permanent explanation pages (`https://apod.nasa.gov/apod/apYYMMDD.html`), storing media asset links (`url`, `hdurl`), media type (`image` or `video`), and copyright strictly in provenance metadata. Zero media bytes are downloaded. APOD selection dates represent NASA curation/feature dates and are explicitly marked as distinct from underlying observation/event dates. `NASA_API_KEY` is sent strictly to `api.nasa.gov` and redacted from all exceptions, logs, and query diagnostics. Missing credentials cleanly disable the adapter by default; demo key mode (`DEMO_KEY`) requires explicit opt-in (`NASA_ALLOW_DEMO_KEY=True`). Query responses are cached locally via `CacheService` with a 24-hour TTL. Multi-provider sightings (RSS vs. APOD) merge idempotently through `CandidateRepository.upsert_candidate()` without losing source provenance.
 - **Consequences**: Zero secret leakage, zero unbudgeted media downloads, robust rate limiting/error isolation, and seamless multi-provider deduplication.
 
+## ADR 020: SearXNG-Only Docker Scope, Secret-Safe Settings Setup, and Budgeted Tavily Fallback
+- **Date**: 2026-09-18
+- **Context**: Project requirements mandate local metasearch via SearXNG in Docker without container creep, Docker socket mounts, or exposed credentials. When local search fails or yields insufficient leads, an optional fallback to Tavily must enforce two-phase budget reservation without recursive calls or speculative double querying. Search snippets must be explicitly treated as discovery leads rather than verified evidence.
+- **Decision**:
+  1. Define `compose.yml` with exactly one service (`searxng`) bound exclusively to `127.0.0.1:8080:8080`. Never inject `.env` into the container. No privileged flags or docker socket mounts.
+  2. Implement `scripts/setup_searxng.py` generating untracked `searxng/settings.yml` from `searxng/settings.template.yml` with a 64-hex-char cryptographically random secret key, preserved idempotently across repeated runs without printing secrets.
+  3. Define `SearchResult` domain model treating snippets strictly as preliminary discovery leads, not verified scientific evidence.
+  4. Implement `WebSearchService` coordinating: Cache check → SearXNG query → Tavily fallback (only when explicitly enabled via `TAVILY_FALLBACK_ENABLED=True`, key configured, trigger met, and `BudgetService` reservation succeeds). Search queries are scrubbed of local file paths and credentials before dispatch.
+  5. Cost policy follows dated 2024-08 rates (1 credit basic, 2 credits advanced).
+- **Consequences**: Strict container isolation, zero credential leakage, robust local search with budgeted API fallback, and clear boundary between discovery leads and factual evidence.
+
 

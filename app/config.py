@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     # -------------------------------------------------------------------------
     SEARXNG_ENABLED: bool = True
     SEARXNG_BASE_URL: str = "http://localhost:8080"
+    SEARXNG_TIMEOUT_SECONDS: float = Field(default=15.0, gt=0)
+    SEARXNG_MAX_RESULTS: int = Field(default=10, ge=1, le=50)
 
     # -------------------------------------------------------------------------
     # NASA Discovery Adapter (APOD)
@@ -72,6 +74,9 @@ class Settings(BaseSettings):
     # -------------------------------------------------------------------------
     TAVILY_ENABLED: bool = False
     TAVILY_FALLBACK_ENABLED: bool = False
+    TAVILY_BASE_URL: str = "https://api.tavily.com"
+    TAVILY_SEARCH_DEPTH: Literal["basic", "advanced"] = "basic"
+    TAVILY_MAX_RESULTS: int = Field(default=10, ge=1, le=50)
     TAVILY_MAX_CREDITS_PER_RUN: int = Field(default=5, ge=0)
     TAVILY_MAX_CREDITS_PER_DAY: int = Field(default=20, ge=0)
 

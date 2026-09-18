@@ -1,0 +1,30 @@
+# Docker Compose configuration for Future Science Shorts Ideation Engine
+# SCOPE CONSTRAINT: This Docker setup is strictly for SearXNG metasearch on 127.0.0.1:8080.
+# The Python application, SQLite database, and pipeline execution run locally on the host.
+
+services:
+  searxng:
+    container_name: future_science_searxng
+    # Official SearXNG image. 'latest' is the primary continuously maintained tag.
+    # Safe update procedure: docker compose pull searxng && docker compose up -d searxng
+    image: searxng/searxng:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./searxng:/etc/searxng:rw
+    environment:
+      - SEARXNG_BASE_URL=http://localhost:8080/
+      - UWSGI_WORKERS=2
+      - UWSGI_THREADS=2
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"

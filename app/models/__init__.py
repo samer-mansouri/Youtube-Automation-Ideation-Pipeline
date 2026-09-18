@@ -61,6 +61,7 @@ from app.models.script import (
     ScriptBeat,
     ScriptVariant,
 )
+from app.models.search import SearchResult
 from app.models.source import (
     ExtractedPassage,
     ExtractionStatus,
@@ -75,6 +76,8 @@ __all__ = [
     "generate_project_id",
     "normalize_canonical_url",
     "utc_now",
+    # Search
+    "SearchResult",
     # Candidate
     "Candidate",
     "CandidateProvenance",
