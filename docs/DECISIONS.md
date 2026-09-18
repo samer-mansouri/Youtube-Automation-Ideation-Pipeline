@@ -193,3 +193,34 @@
      - Automatically flags arXiv preprints as `is_peer_reviewed=False`, requiring downstream caution.
      - Evaluates central claim grounding: if the central claim is unverified, editorial status is gated to `needs_more_evidence` or `rejected`.
 - **Consequences**: Provably safe source retrieval immune to SSRF and DNS rebinding, zero unexpected API billing, deterministic offline testability, and strict factual grounding that eliminates unverified claims from proceeding to script generation.
+
+## ADR 025: Grounded Hook Generation, Seven Narrative Archetypes, Deterministic Python Filtering, and Creative Rubric Critique
+- **Date**: 2026-09-18
+- **Context**: Opening hooks in short-form science video ideation are a central creative entryway, not decorative sentences appended after narration is written. Hooks must evoke intellectual curiosity and awe while honoring verified research facts. Purely heuristic or keyword-based scoring fails to evaluate narrative tension, while unconstrained LLM generation risks sensational misinformation, unsupported superlatives, banned openings (`Did you know`), and invented deadlines.
+- **Decision**:
+  1. Implement `generate_hooks(research_packet, context)` in `app/generation/hooks.py` with explicit task-role model routing:
+     - Hook generation uses `TaskRole.CREATIVE` (`CREATIVE_MODEL` / `gpt-4o`).
+     - Editorial creative critique uses `TaskRole.CREATIVE` (`CREATIVE_MODEL` / `gpt-4o`).
+     - Optional semantic claim support audits use `TaskRole.EXTRACTION` (`EXTRACTION_MODEL` / `gpt-4o-mini`).
+     - Deterministic checks (banned openings, word count bounds, duplicate detection, claim integrity) use **neither** model.
+  2. Implement 7 editorial narrative archetypes:
+     - *Hostile Environment*: a machine or organism against extreme conditions.
+     - *Inverse Reality*: a supported fact that reverses a familiar expectation.
+     - *Scale Shock*: an intelligible, source-supported scale comparison.
+     - *Engineering Against Nature*: a specific physical obstacle and attempted solution.
+     - *Hidden Threat*: a real, proportionate hazard, not invented panic.
+     - *Future Threshold*: a clearly qualified prototype/proposal and what it could enable.
+     - *Calm-to-Tension Contrast*: a truthful contrast that leads into explanation.
+     Preserved legacy aliases (`CONTRADICTION`, `FORBIDDEN_TECH`, `EXISTENTIAL_WONDER`, `EXTREME_CHALLENGE`) to ensure complete backward compatibility.
+  3. Strict Python deterministic checks:
+     - Banned openings (`Did you know`, `Imagine`, `Have you ever wondered`, `In this video`, `Today we will`, `Scientists have discovered something amazing`) stripped of leading ASCII/Unicode quotes (`"`, `'`, `“`, `”`, `‘`, `’`, `«`, `»`), punctuation, and whitespace, without rejecting later sentence occurrences.
+     - Spoken dialogue bounds: 6–16 words style preference, enforced hard bounds (4–25 words).
+     - Reference integrity: all cited claim IDs must exist in the research packet.
+     - Qualification mismatch: speculative proposals/prototypes described as operational reality without required qualification are rejected.
+  4. Explicit 6-dimension creative rubric:
+     $$\text{Composite} = 0.25 \times \text{faithfulness} + 0.20 \times \text{curiosity} + 0.15 \times \text{clarity} + 0.15 \times \text{visual} + 0.15 \times \text{payoff} + 0.10 \times \text{originality}$$
+     - Factual hard gate: any hook with ungrounded claims or factual faithfulness $< 50.0$ is excluded from selection regardless of creative score.
+     - Deterministic fallback scoring when critic is disabled or fallback triggered.
+  5. Reproducible multi-criteria tie-breaking across `(-composite_score, -factual_faithfulness, -curiosity_gap, -visual_strength, -immediate_clarity, id)`.
+  6. Explicit failure/review states (`needs_review` / `failed`) with zero unhandled crashing on exhausted budgets or total candidate rejection.
+- **Consequences**: Rigorous creative generation grounded in verified science, elimination of clickbait tropes and banned openings, deterministic offline testability, and explainable audit trails for every retained hook option.

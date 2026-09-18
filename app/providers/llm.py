@@ -32,6 +32,11 @@ from app.models.base import utc_now
 from app.models.drafts import (
     ClaimDraft,
     EvidenceReferenceDraft,
+    HookBatchCritiqueDraft,
+    HookCandidateDraft,
+    HookCritiqueItemDraft,
+    HookFactualAuditDraft,
+    HookGenerationDraft,
     ResearchSynthesisDraft,
 )
 from app.storage.budget import BudgetService
@@ -503,6 +508,133 @@ class FixtureLLMProvider:
                     "Primary spectroscopy from authoritative agency confirms observable atmospheric signature.",
                     "Concrete visual mechanics for transmission spectroscopy and exoplanetary atmospheres.",
                 ],
+            )
+
+        if issubclass(response_model, HookGenerationDraft):
+            return response_model(
+                hooks=[
+                    HookCandidateDraft(
+                        id="hook_1",
+                        text="This super-Earth is hotter than an oven, yet its sky is loaded with water.",
+                        archetype="inverse_reality",
+                        curiosity_gap="Why would an infernal 430C planet hold onto water vapor without boiling away?",
+                        promised_payoff="Explains how intense stellar radiation creates high-temperature atmospheric moisture signatures.",
+                        opening_visual_concept="Glowing red exoplanet rim surrounded by shimmering steam backlit by a flare star.",
+                        claim_references=["claim_1", "claim_2"],
+                        qualification="Stellar flares on the host star could mimic or contaminate atmospheric water signals.",
+                    ),
+                    HookCandidateDraft(
+                        id="hook_2",
+                        text="A scorched iron crust orbits so close its atmosphere should not exist.",
+                        archetype="hostile_environment",
+                        curiosity_gap="How can a planetary atmosphere survive orbiting in extreme stellar proximity?",
+                        promised_payoff="Reveals how planetary gravity fights ferocious stellar winds to retain heavy vapor.",
+                        opening_visual_concept="Molten volcanic plains trembling under a massive low-hanging red dwarf sun.",
+                        claim_references=["claim_2"],
+                        qualification=None,
+                    ),
+                    HookCandidateDraft(
+                        id="hook_3",
+                        text="Webb caught an exoplanet 430 degrees hot holding pure vapor in its clouds.",
+                        archetype="calm_to_tension_contrast",
+                        curiosity_gap="How did modern telescopes spot water on a world hot enough to melt lead?",
+                        promised_payoff="Demonstrates precision infrared transmission spectroscopy isolating molecular absorption lines.",
+                        opening_visual_concept="Golden hexagonal mirror array reflecting starlight split into absorption spectra bands.",
+                        claim_references=["claim_1"],
+                        qualification="Requires follow-up high-contrast imaging to definitively rule out stellar spot contamination.",
+                    ),
+                    HookCandidateDraft(
+                        id="hook_4",
+                        text="Three times heavier than Earth, this world turns water into superheated atmospheric gas.",
+                        archetype="scale_shock",
+                        curiosity_gap="What happens to water on a super-Earth with immense surface gravity and searing heat?",
+                        promised_payoff="Shows how super-Earth density and high temperatures change atmospheric chemistry.",
+                        opening_visual_concept="Split-screen size comparison between blue Earth and violent orange super-Earth.",
+                        claim_references=["claim_1", "claim_2"],
+                        qualification=None,
+                    ),
+                    HookCandidateDraft(
+                        id="hook_5",
+                        text="Astronomers built instruments precise enough to weigh steam across twenty-six light years.",
+                        archetype="engineering_against_nature",
+                        curiosity_gap="How can human technology isolate minute chemical traces across interstellar space?",
+                        promised_payoff="Details the engineering feat of James Webb Space Telescope spectrographs.",
+                        opening_visual_concept="Microscopic optical diffraction grating filtering infrared photons against deep cosmic blackness.",
+                        claim_references=["claim_1"],
+                        qualification="Spectral signal could originate from cool starspots rather than true planetary atmosphere.",
+                    ),
+                ]
+            )
+
+        if issubclass(response_model, HookBatchCritiqueDraft):
+            return response_model(
+                evaluations=[
+                    HookCritiqueItemDraft(
+                        hook_id="hook_1",
+                        immediate_clarity=92.0,
+                        curiosity_gap=94.0,
+                        visual_strength=90.0,
+                        factual_faithfulness=95.0,
+                        achievable_payoff=91.0,
+                        originality=88.0,
+                        critique="Outstanding inverse reality hook; sharp contrast between 430C heat and water vapor with strong visual imagery.",
+                        unsupported_claim_detected=False,
+                    ),
+                    HookCritiqueItemDraft(
+                        hook_id="hook_2",
+                        immediate_clarity=88.0,
+                        curiosity_gap=86.0,
+                        visual_strength=89.0,
+                        factual_faithfulness=90.0,
+                        achievable_payoff=85.0,
+                        originality=84.0,
+                        critique="Strong hostile environment motif with good physical grounding, though slightly less punchy than hook 1.",
+                        unsupported_claim_detected=False,
+                    ),
+                    HookCritiqueItemDraft(
+                        hook_id="hook_3",
+                        immediate_clarity=89.0,
+                        curiosity_gap=88.0,
+                        visual_strength=87.0,
+                        factual_faithfulness=92.0,
+                        achievable_payoff=88.0,
+                        originality=82.0,
+                        critique="Good contrast and technical accuracy, though referencing telescope name in first word slightly slows momentum.",
+                        unsupported_claim_detected=False,
+                    ),
+                    HookCritiqueItemDraft(
+                        hook_id="hook_4",
+                        immediate_clarity=86.0,
+                        curiosity_gap=82.0,
+                        visual_strength=85.0,
+                        factual_faithfulness=91.0,
+                        achievable_payoff=84.0,
+                        originality=80.0,
+                        critique="Intelligible scale comparison with clean phrasing, but lower emotional curiosity than hook 1.",
+                        unsupported_claim_detected=False,
+                    ),
+                    HookCritiqueItemDraft(
+                        hook_id="hook_5",
+                        immediate_clarity=84.0,
+                        curiosity_gap=85.0,
+                        visual_strength=83.0,
+                        factual_faithfulness=90.0,
+                        achievable_payoff=82.0,
+                        originality=85.0,
+                        critique="Compelling engineering angle focusing on detection instruments across 26 light years.",
+                        unsupported_claim_detected=False,
+                    ),
+                ],
+                editorial_summary="High-quality batch with zero ungrounded claims. Hook 1 leads on curiosity gap and visual intrigue.",
+            )
+
+        if issubclass(response_model, HookFactualAuditDraft):
+            return response_model(
+                hook_id="hook_1",
+                is_supported=True,
+                exaggeration_detected=False,
+                missing_qualification=False,
+                audit_notes="Synthetic fixture: Hook claim is backed by verified spectroscopy findings and notes starspot caveat.",
             )
 
         try:

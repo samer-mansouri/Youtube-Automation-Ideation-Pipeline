@@ -384,6 +384,7 @@ class ContentRepository:
                 existing.claim_references_json = json.dumps(h.claim_references)
                 existing.rubric_scores_json = rubric_json
                 existing.score_explanation = h.score_explanation
+                existing.qualification = h.qualification
                 models.append(existing)
             else:
                 m = HookModel(
@@ -397,6 +398,7 @@ class ContentRepository:
                     claim_references_json=json.dumps(h.claim_references),
                     rubric_scores_json=rubric_json,
                     score_explanation=h.score_explanation,
+                    qualification=h.qualification,
                 )
                 self.session.add(m)
                 models.append(m)
@@ -406,6 +408,43 @@ class ContentRepository:
     def get_hooks_for_candidate(self, candidate_id: str) -> list[HookModel]:
         stmt = select(HookModel).where(HookModel.candidate_id == candidate_id)
         return list(self.session.scalars(stmt).all())
+
+    def get_hook_candidates_for_candidate(self, candidate_id: str) -> list[HookCandidate]:
+        models = self.get_hooks_for_candidate(candidate_id)
+        results: list[HookCandidate] = []
+        for m in models:
+            claim_refs = json.loads(m.claim_references_json) if m.claim_references_json else []
+            rubric = None
+            if m.rubric_scores_json:
+                try:
+                    rubric_data = json.loads(m.rubric_scores_json)
+                    from app.models.hook import RubricScores
+
+                    rubric = RubricScores.model_validate(rubric_data)
+                except Exception:
+                    pass
+            from app.models.hook import HookArchetype
+
+            try:
+                arch = HookArchetype(m.archetype)
+            except ValueError:
+                arch = HookArchetype.INVERSE_REALITY
+
+            results.append(
+                HookCandidate(
+                    id=m.id,
+                    text=m.text,
+                    archetype=arch,
+                    curiosity_gap=m.curiosity_gap,
+                    promised_payoff=m.promised_payoff,
+                    opening_visual_concept=m.opening_visual_concept,
+                    claim_references=claim_refs,
+                    qualification=m.qualification,
+                    rubric_scores=rubric,
+                    score_explanation=m.score_explanation,
+                )
+            )
+        return results
 
     def save_script_variant(self, candidate_id: str, variant: ScriptVariant) -> ScriptVariantModel:
         existing = self.session.get(ScriptVariantModel, variant.id)

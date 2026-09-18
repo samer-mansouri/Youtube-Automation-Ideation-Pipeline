@@ -28,7 +28,10 @@ from app.models.diagnostics import (
 from app.models.drafts import (
     ClaimDraft,
     EvidenceReferenceDraft,
+    HookBatchCritiqueDraft,
     HookCandidateDraft,
+    HookCritiqueItemDraft,
+    HookFactualAuditDraft,
     HookGenerationDraft,
     QualityAuditDraft,
     QualityCriterionDraft,
@@ -48,8 +51,11 @@ from app.models.duplicate import (
     SimilarityMethod,
 )
 from app.models.hook import (
+    HOOK_ARCHETYPE_DESCRIPTIONS,
     HookArchetype,
     HookCandidate,
+    HookDecisionReport,
+    HookGenerationResult,
     RubricScores,
 )
 from app.models.payload import (
@@ -110,8 +116,11 @@ __all__ = [
     "EvidenceStatus",
     "ResearchPacket",
     # Hook
+    "HOOK_ARCHETYPE_DESCRIPTIONS",
     "HookArchetype",
     "HookCandidate",
+    "HookDecisionReport",
+    "HookGenerationResult",
     "RubricScores",
     # Script
     "NarrativeRole",
@@ -136,7 +145,10 @@ __all__ = [
     # Drafts
     "ClaimDraft",
     "EvidenceReferenceDraft",
+    "HookBatchCritiqueDraft",
     "HookCandidateDraft",
+    "HookCritiqueItemDraft",
+    "HookFactualAuditDraft",
     "HookGenerationDraft",
     "QualityAuditDraft",
     "QualityCriterionDraft",

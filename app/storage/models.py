@@ -152,6 +152,7 @@ class HookModel(Base):
     claim_references_json: Mapped[str] = mapped_column(Text, default="[]")
     rubric_scores_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     score_explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
+    qualification: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class ScriptVariantModel(Base):

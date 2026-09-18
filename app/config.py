@@ -150,6 +150,26 @@ class Settings(BaseSettings):
     RETRIEVAL_USER_AGENT: str = "FutureScienceShortsEngine/1.0 (Research Lead Ingestion; +https://github.com/samer-mansouri)"
 
     # -------------------------------------------------------------------------
+    # Hook Generation & Evaluation
+    # -------------------------------------------------------------------------
+    HOOK_BANNED_OPENINGS: list[str] = Field(
+        default_factory=lambda: [
+            "Did you know",
+            "Imagine",
+            "Have you ever wondered",
+            "In this video",
+            "Today we will",
+            "Scientists have discovered something amazing",
+        ]
+    )
+    HOOK_TARGET_MIN_WORDS: int = Field(default=6, gt=0)
+    HOOK_TARGET_MAX_WORDS: int = Field(default=16, gt=0)
+    HOOK_MIN_WORDS: int = Field(default=4, gt=0)
+    HOOK_MAX_WORDS: int = Field(default=25, gt=0)
+    HOOK_CRITIC_ENABLED: bool = Field(default=True)
+    HOOK_MAX_CORRECTION_ATTEMPTS: int = Field(default=1, ge=0, le=3)
+
+    # -------------------------------------------------------------------------
     # Field Validators
     # -------------------------------------------------------------------------
     @field_validator(

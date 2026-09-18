@@ -1,0 +1,118 @@
+{
+  "description": "Human-review rubric fixtures for hook evaluation and prose quality auditing. Note: LLM model selection and rubric scoring are qualitative editorial aids, not predictive measurements of future audience retention.",
+  "synthetic": true,
+  "label": "SYNTHETIC_DATA_FOR_TESTING_ONLY",
+  "cases": [
+    {
+      "case_id": "case_gliese_486b_water",
+      "topic": "Super-Earth Gliese 486 b atmospheric water signature",
+      "central_claim": "James Webb Space Telescope transmission spectroscopy confirms water vapor signatures on 430C exoplanet Gliese 486 b.",
+      "qualification": "Host star stellar flares or starspots could contribute unconstrained spectral contamination.",
+      "winning_hook_id": "hook_1",
+      "winning_reason": "Masterful inverse reality archetype with sharp contrast between 430C oven heat and water vapor, supported by verified spectroscopy and clear visual imagery.",
+      "hooks": [
+        {
+          "id": "hook_1",
+          "text": "This super-Earth is hotter than an oven, yet its sky is loaded with water.",
+          "archetype": "inverse_reality",
+          "word_count": 14,
+          "curiosity_gap": "Why would an infernal 430C planet hold onto water vapor without boiling away?",
+          "promised_payoff": "Explains how intense stellar radiation creates high-temperature atmospheric moisture signatures.",
+          "opening_visual_concept": "Glowing red exoplanet rim surrounded by shimmering steam backlit by a flare star.",
+          "claim_references": ["claim_1", "claim_2"],
+          "qualification": "Stellar flares on the host star could mimic or contaminate atmospheric water signals.",
+          "expected_composite_score": 92.2,
+          "expected_status": "selected"
+        },
+        {
+          "id": "hook_2",
+          "text": "A scorched iron crust orbits so close its atmosphere should not exist.",
+          "archetype": "hostile_environment",
+          "word_count": 12,
+          "curiosity_gap": "How can a planetary atmosphere survive orbiting in extreme stellar proximity?",
+          "promised_payoff": "Reveals how planetary gravity fights ferocious stellar winds to retain heavy vapor.",
+          "opening_visual_concept": "Molten volcanic plains trembling under a massive low-hanging red dwarf sun.",
+          "claim_references": ["claim_2"],
+          "qualification": null,
+          "expected_composite_score": 87.8,
+          "expected_status": "runner_up"
+        },
+        {
+          "id": "hook_3",
+          "text": "Webb caught an exoplanet 430 degrees hot holding pure vapor in its clouds.",
+          "archetype": "calm_to_tension_contrast",
+          "word_count": 13,
+          "curiosity_gap": "How did modern telescopes spot water on a world hot enough to melt lead?",
+          "promised_payoff": "Demonstrates precision infrared transmission spectroscopy isolating molecular absorption lines.",
+          "opening_visual_concept": "Golden hexagonal mirror array reflecting starlight split into absorption spectra bands.",
+          "claim_references": ["claim_1"],
+          "qualification": "Requires follow-up high-contrast imaging to definitively rule out stellar spot contamination.",
+          "expected_composite_score": 88.6,
+          "expected_status": "runner_up"
+        },
+        {
+          "id": "hook_4",
+          "text": "Three times heavier than Earth, this world turns water into superheated atmospheric gas.",
+          "archetype": "scale_shock",
+          "word_count": 13,
+          "curiosity_gap": "What happens to water on a super-Earth with immense surface gravity and searing heat?",
+          "promised_payoff": "Shows how super-Earth density and high temperatures change atmospheric chemistry.",
+          "opening_visual_concept": "Split-screen size comparison between blue Earth and violent orange super-Earth.",
+          "claim_references": ["claim_1", "claim_2"],
+          "qualification": null,
+          "expected_composite_score": 84.8,
+          "expected_status": "runner_up"
+        },
+        {
+          "id": "hook_5",
+          "text": "Astronomers built instruments precise enough to weigh steam across twenty-six light years.",
+          "archetype": "engineering_against_nature",
+          "word_count": 12,
+          "curiosity_gap": "How can human technology isolate minute chemical traces across interstellar space?",
+          "promised_payoff": "Details the engineering feat of James Webb Space Telescope spectrographs.",
+          "opening_visual_concept": "Microscopic optical diffraction grating filtering infrared photons against deep cosmic blackness.",
+          "claim_references": ["claim_1"],
+          "qualification": "Spectral signal could originate from cool starspots rather than true planetary atmosphere.",
+          "expected_composite_score": 85.9,
+          "expected_status": "runner_up"
+        }
+      ]
+    },
+    {
+      "case_id": "case_tokamak_fusion_containment",
+      "topic": "High-temperature superconducting spherical tokamak plasma containment",
+      "central_claim": "Spherical tokamak prototype sustains 100-million-degree plasma using high-temperature superconducting magnetic coils.",
+      "qualification": "Net energy gain Q>1 remains an unproven laboratory target scheduled for next-generation facilities.",
+      "winning_hook_id": "hook_1",
+      "winning_reason": "Compelling engineering against nature archetype that establishes extreme temperature difference without falsely claiming commercial power generation.",
+      "hooks": [
+        {
+          "id": "hook_1",
+          "text": "Engineers are trapping a star hotter than the Sun inside a cage of freezing magnets.",
+          "archetype": "engineering_against_nature",
+          "word_count": 15,
+          "curiosity_gap": "How do near-absolute-zero superconducting magnets survive inches from 100-million-degree plasma?",
+          "promised_payoff": "Explains cryogenic vacuum insulation and magnetic confinement topology.",
+          "opening_visual_concept": "Cross-section of vacuum vessel showing glowing purple plasma torus insulated from chilled copper-silver coils.",
+          "claim_references": ["claim_1"],
+          "qualification": "Net energy gain remains unproven in current prototype.",
+          "expected_composite_score": 93.5,
+          "expected_status": "selected"
+        },
+        {
+          "id": "hook_2",
+          "text": "Did you know that fusion reactors are already generating endless free power?",
+          "archetype": "future_threshold",
+          "word_count": 11,
+          "curiosity_gap": "Invalid",
+          "promised_payoff": "Invalid",
+          "opening_visual_concept": "Generic futuristic city skyline.",
+          "claim_references": ["claim_1"],
+          "qualification": null,
+          "expected_composite_score": 0.0,
+          "expected_status": "rejected_banned_opening_and_factual_hard_gate"
+        }
+      ]
+    }
+  ]
+}
