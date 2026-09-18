@@ -224,3 +224,37 @@
   5. Reproducible multi-criteria tie-breaking across `(-composite_score, -factual_faithfulness, -curiosity_gap, -visual_strength, -immediate_clarity, id)`.
   6. Explicit failure/review states (`needs_review` / `failed`) with zero unhandled crashing on exhausted budgets or total candidate rejection.
 - **Consequences**: Rigorous creative generation grounded in verified science, elimination of clickbait tropes and banned openings, deterministic offline testability, and explainable audit trails for every retained hook option.
+
+## ADR 026: Script Variant Generation, Verbatim Hook Contract, and Adaptive 9:16 Storyboard Trigger Re-Anchoring
+- **Date**: 2026-09-18
+- **Context**: In Stage 13, the primary content-generation subsystem transforms an accepted research packet and winning hook into structured creative briefs, narrative script variants, and dynamic visual storyboards. The system must produce production text materials only (never calling image/video/audio APIs), strictly preserve the chosen hook in beat 1, derive continuous narration metrics in Python, generate adaptive 9:16 vertical scene prompts (6-14 scenes), and re-anchor phrase triggers locally to guarantee zero gaps and zero overlaps across adjacent scenes.
+- **Decision**:
+  1. Primary Content-Generation Subsystem:
+     - Pure text-generation only: produces narration beats, continuous voiceover, visual prompts, negative prompts, camera motions, and manual overlay notes. Never calls image/video/audio generation APIs.
+     - Routes narration variants, visual prompts, style guide, and editorial critiques through `TaskRole.CREATIVE` (`CREATIVE_MODEL` -> `gpt-4o`).
+     - Preserves all scientific uncertainties and caveats from research packet without converting tentative findings into certainties.
+  2. Structured Creative Brief & 5-Beat Progression:
+     - `build_creative_brief`: encapsulates topic, supported claims, uncertainties, visual facts, chosen hook, promised payoff, audience (`"global English"`), target duration (35s), target WPM (155), and bounds (20-45s).
+     - 5 ordered narrative beats: `hook` -> `setup` -> `escalation` -> `payoff` -> `resolution`.
+     - Verbatim Hook Contract: Beat 1 strictly contains the chosen hook verbatim; Python overwrites any LLM drift to guarantee the contract.
+     - Generates 2 variants by default with distinct storytelling angles (e.g. awe/scale, engineering limit, mechanism); supports configured third variant.
+     - Derives continuous narration, word count (`count_words`), and duration (`calculate_estimated_duration` at 155 WPM) strictly in Python.
+  3. Editorial Critique & Selection:
+     - Multi-criteria rubric evaluating narrative flow, factual integration, pacing, and payoff delivery.
+     - Deterministic fallback scoring if critic is disabled or run budget is exhausted.
+  4. Adaptive Dynamic Storyboarding (9:16 Vertical Framing):
+     - Duration-scaled density bounds: 20-25s -> 6-8 scenes, 25-35s -> 8-12 scenes, 35-45s -> 10-14 scenes (clamped 6-14).
+     - Composed specifically for vertical 9:16 framing with explicit focal points (`top`, `center`, `bottom`) and camera motions.
+     - Text, equations, and technical diagrams strictly relegated to `manual_overlay_notes` rather than prompted inside image generators.
+     - Intentional image reuse (crop/zoom) explicitly supported and tracked via `is_reused: bool` and `reused_from_scene_id: int`.
+     - Compact `VisualStyleGuide` covering subject design, materials, environment, lighting, color language, and scale cues.
+  5. Phrase Trigger Re-anchoring & Adjacent Spans:
+     - Spoken phrase triggers (3-6 tokens) matched and re-anchored locally in Python using `app.text` canonical utilities without consuming LLM retries.
+     - Scene 1 strictly starts at token 0 and character 0.
+     - Adjacent spans partition the continuous narration from token 0 to end with zero gaps and zero overlaps.
+     - Detects and rejects ambiguous (repeated) triggers, out-of-order triggers, and triggers skipping leading words.
+     - Invalidation check: `is_storyboard_valid_for_narration` flags existing storyboards as invalidated if narration is rewritten.
+  6. SQLite Persistence:
+     - Persists script variants, evaluations, style guide, and storyboard scenes in `ScriptVariantModel` (`scenes_json`, `style_guide_json`, `evaluation_json`).
+- **Consequences**: Deterministic, testable content-generation workflow that respects budgets, produces production-ready video scripts and visual prompt packages, guarantees zero narration drift or gap in scene timing, and strictly stays within pipeline scope boundaries.
+

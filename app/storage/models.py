@@ -170,6 +170,9 @@ class ScriptVariantModel(Base):
     full_script_continuous: Mapped[str] = mapped_column(Text)
     word_count: Mapped[int] = mapped_column(Integer)
     estimated_duration_seconds: Mapped[float] = mapped_column(Float)
+    scenes_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    style_guide_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    evaluation_json: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class ShortlistSnapshotModel(Base):

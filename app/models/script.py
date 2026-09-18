@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Any
 
 from pydantic import Field, model_validator
 
@@ -93,3 +94,78 @@ class ScriptVariant(DomainBaseModel):
         if not derived:
             raise ValueError("Continuous narration from beats cannot be empty.")
         return self
+
+
+class CreativeBrief(DomainBaseModel):
+    """Structured creative brief anchoring script and storyboard generation."""
+
+    candidate_id: str = Field(..., min_length=1, description="Candidate topic ID")
+    topic_title: str = Field(..., min_length=1, description="Working topic title")
+    topic_summary: str = Field(
+        ..., min_length=1, description="Topic overview and core significance"
+    )
+    selected_hook_id: str = Field(..., min_length=1, description="ID of winning opening hook")
+    selected_hook_text: str = Field(
+        ..., min_length=1, description="Verbatim dialogue of winning hook"
+    )
+    promised_payoff: str = Field(..., min_length=1, description="Payoff promised to the audience")
+    supported_claims: list[dict[str, Any]] = Field(
+        default_factory=list, description="Verified claims supporting narration"
+    )
+    uncertainties: list[str] = Field(
+        default_factory=list, description="Scientific uncertainties and caveats"
+    )
+    visual_facts: list[str] = Field(
+        default_factory=list, description="Confirmed visual elements and concrete mechanics"
+    )
+    audience: str = Field(default="global English", description="Target audience language/tone")
+    target_duration_seconds: int = Field(
+        default=35, ge=20, le=45, description="Target duration in seconds"
+    )
+    target_wpm: int = Field(default=155, gt=0, description="Target narration speaking rate")
+    preferred_word_bounds: tuple[int, int] = Field(
+        default=(65, 90), description="Preferred word count range (style preference)"
+    )
+    allowed_duration_bounds: tuple[int, int] = Field(
+        default=(20, 45), description="Hard allowed duration bounds in seconds"
+    )
+
+
+class ScriptVariantEvaluation(DomainBaseModel):
+    """Editorial rubric evaluation of a single script variant."""
+
+    variant_id: str = Field(..., min_length=1, description="Evaluated variant ID")
+    narrative_flow_score: float = Field(
+        ..., ge=0.0, le=100.0, description="Smoothness of transitions"
+    )
+    factual_integration_score: float = Field(
+        ..., ge=0.0, le=100.0, description="Natural incorporation of claims"
+    )
+    pacing_score: float = Field(
+        ..., ge=0.0, le=100.0, description="Word count and duration suitability"
+    )
+    payoff_delivery_score: float = Field(
+        ..., ge=0.0, le=100.0, description="Fulfillment of promised revelation"
+    )
+    composite_score: float = Field(
+        ..., ge=0.0, le=100.0, description="Weighted editorial quality score"
+    )
+    critique: str = Field(..., min_length=1, description="Editorial explanation of marks")
+
+
+class ScriptSelectionResult(DomainBaseModel):
+    """Result of script variant generation, evaluation, and selection."""
+
+    creative_brief: CreativeBrief = Field(..., description="Creative brief used for generation")
+    variants: list[ScriptVariant] = Field(
+        ..., min_length=1, description="Generated script variants"
+    )
+    chosen_variant: ScriptVariant = Field(
+        ..., description="Selected script variant for storyboard generation"
+    )
+    evaluations: list[ScriptVariantEvaluation] = Field(
+        ..., description="Rubric evaluations for all variants"
+    )
+    selection_reason: str = Field(
+        ..., min_length=1, description="Rationale for choosing the winning variant"
+    )

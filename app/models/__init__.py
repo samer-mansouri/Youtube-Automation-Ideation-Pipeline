@@ -39,8 +39,11 @@ from app.models.drafts import (
     SceneDraftItem,
     ScriptBeatDraft,
     ScriptGenerationDraft,
+    ScriptSelectionDraft,
     ScriptVariantDraft,
+    ScriptVariantEvaluationDraft,
     StoryboardDraft,
+    VisualStyleGuideDraft,
 )
 from app.models.duplicate import (
     ConceptComparisonInput,
@@ -71,12 +74,17 @@ from app.models.scene import (
     DepictionType,
     FocusPoint,
     SceneDraft,
+    StoryboardResult,
     VisualRole,
+    VisualStyleGuide,
 )
 from app.models.script import (
+    CreativeBrief,
     NarrativeRole,
     ScriptBeat,
+    ScriptSelectionResult,
     ScriptVariant,
+    ScriptVariantEvaluation,
 )
 from app.models.search import SearchResult
 from app.models.source import (
@@ -123,14 +131,19 @@ __all__ = [
     "HookGenerationResult",
     "RubricScores",
     # Script
+    "CreativeBrief",
     "NarrativeRole",
     "ScriptBeat",
+    "ScriptSelectionResult",
     "ScriptVariant",
+    "ScriptVariantEvaluation",
     # Scene
     "DepictionType",
     "FocusPoint",
     "SceneDraft",
+    "StoryboardResult",
     "VisualRole",
+    "VisualStyleGuide",
     # Payload
     "IdeationPayload",
     # Diagnostics
@@ -156,8 +169,11 @@ __all__ = [
     "SceneDraftItem",
     "ScriptBeatDraft",
     "ScriptGenerationDraft",
+    "ScriptSelectionDraft",
     "ScriptVariantDraft",
+    "ScriptVariantEvaluationDraft",
     "StoryboardDraft",
+    "VisualStyleGuideDraft",
     # YouTube Public Metadata
     "YouTubeVideoMetadata",
     "YouTubeComparisonSignals",

@@ -89,6 +89,15 @@ class SceneDraft(DomainBaseModel):
     scientific_cautions: list[str] = Field(
         default_factory=list, description="Mandatory constraints to avoid misleading visuals"
     )
+    is_reused: bool = Field(
+        default=False, description="Whether this scene reuses an earlier image with crop/zoom"
+    )
+    reused_from_scene_id: int | None = Field(
+        default=None, description="The 1-based scene_id being reused if is_reused is True"
+    )
+    manual_overlay_notes: str | None = Field(
+        default=None, description="Notes for manual labels, diagrams, or overlay graphics"
+    )
 
     @classmethod
     def from_narration_trigger(
@@ -105,6 +114,9 @@ class SceneDraft(DomainBaseModel):
         motif_ids: list[str] | None = None,
         claim_references: list[str] | None = None,
         scientific_cautions: list[str] | None = None,
+        is_reused: bool = False,
+        reused_from_scene_id: int | None = None,
+        manual_overlay_notes: str | None = None,
     ) -> SceneDraft:
         """Create SceneDraft by resolving trigger against narration in Python to compute exact offsets."""
         matched_slice, t_start, t_end, c_start, c_end = reanchor_phrase_trigger(narration, trigger)
@@ -124,6 +136,9 @@ class SceneDraft(DomainBaseModel):
             claim_references=claim_references or [],
             depiction_type=depiction_type,
             scientific_cautions=scientific_cautions or [],
+            is_reused=is_reused,
+            reused_from_scene_id=reused_from_scene_id,
+            manual_overlay_notes=manual_overlay_notes,
         )
 
     @model_validator(mode="after")
@@ -139,3 +154,47 @@ class SceneDraft(DomainBaseModel):
                 f"char_end_offset ({self.char_end_offset})."
             )
         return self
+
+
+class VisualStyleGuide(DomainBaseModel):
+    """Compact visual style guide ensuring aesthetic and scientific continuity across scenes."""
+
+    subject_design: str = Field(
+        ...,
+        min_length=1,
+        description="Consistent visual design of main recurring subject or machine",
+    )
+    materials: str = Field(
+        ..., min_length=1, description="Surface materials, textures, and physical finishes"
+    )
+    environment: str = Field(
+        ...,
+        min_length=1,
+        description="Cosmic or planetary environment aesthetic and atmospheric qualities",
+    )
+    lighting: str = Field(
+        ..., min_length=1, description="Key light source, contrast, exposure, and color temperature"
+    )
+    color_language: str = Field(
+        ..., min_length=1, description="Controlled color palette and thematic color coding"
+    )
+    scale_cues: str = Field(
+        ...,
+        min_length=1,
+        description="Visual references used to anchor intelligible physical scale",
+    )
+
+
+class StoryboardResult(DomainBaseModel):
+    """Container for the generated storyboard scenes, visual style guide, and trigger metrics."""
+
+    scenes: list[SceneDraft] = Field(
+        ..., min_length=1, description="Ordered scenes partitioning the narration"
+    )
+    style_guide: VisualStyleGuide = Field(
+        ..., description="Visual style guide anchoring generation"
+    )
+    scene_count: int = Field(..., ge=1, description="Total number of generated visual scenes")
+    narration: str = Field(
+        ..., min_length=1, description="Full script narration anchored by scenes"
+    )

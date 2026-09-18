@@ -164,13 +164,80 @@ class SceneDraftItem(DraftBaseModel):
     scientific_cautions: list[str] = Field(
         default_factory=list, description="Scientific visual caveats"
     )
+    is_reused: bool = Field(
+        default=False, description="Whether this scene reuses an earlier image with crop/zoom"
+    )
+    reused_from_scene_id: int | None = Field(
+        default=None, description="The 1-based scene_id being reused if is_reused is True"
+    )
+    manual_overlay_notes: str | None = Field(
+        default=None, description="Notes for manual labels, diagrams, or overlay graphics"
+    )
+
+
+class VisualStyleGuideDraft(DraftBaseModel):
+    """Draft schema for the project visual style guide."""
+
+    subject_design: str = Field(
+        ..., description="Consistent visual design of main recurring subject or machine"
+    )
+    materials: str = Field(..., description="Surface materials, textures, and physical finishes")
+    environment: str = Field(
+        ..., description="Cosmic or planetary environment aesthetic and atmospheric qualities"
+    )
+    lighting: str = Field(
+        ..., description="Key light source, contrast, exposure, and color temperature"
+    )
+    color_language: str = Field(
+        ..., description="Controlled color palette and thematic color coding"
+    )
+    scale_cues: str = Field(
+        ..., description="Visual references used to anchor intelligible physical scale"
+    )
 
 
 class StoryboardDraft(DraftBaseModel):
     """Container schema for generated storyboard scene drafts."""
 
+    style_guide: VisualStyleGuideDraft | None = Field(
+        default=None, description="Visual style guide ensuring aesthetic and scientific continuity"
+    )
     scenes: list[SceneDraftItem] = Field(
         ..., description="Adaptive list of 6-14 scene visual prompts"
+    )
+
+
+class ScriptVariantEvaluationDraft(DraftBaseModel):
+    """Initial lightweight evaluation of a single script variant."""
+
+    variant_id: str = Field(..., description="ID of the evaluated script variant")
+    narrative_flow_score: float = Field(
+        ..., ge=0.0, le=100.0, description="Flow and transition quality"
+    )
+    factual_integration_score: float = Field(
+        ..., ge=0.0, le=100.0, description="Accuracy of incorporated claims"
+    )
+    pacing_score: float = Field(
+        ..., ge=0.0, le=100.0, description="Pacing and word count suitability"
+    )
+    payoff_delivery_score: float = Field(
+        ..., ge=0.0, le=100.0, description="Fulfillment of promised revelation"
+    )
+    composite_score: float = Field(
+        ..., ge=0.0, le=100.0, description="Overall weighted quality mark"
+    )
+    critique: str = Field(..., description="Editorial rationale for evaluation marks")
+
+
+class ScriptSelectionDraft(DraftBaseModel):
+    """Editorial selection of the best script variant."""
+
+    evaluations: list[ScriptVariantEvaluationDraft] = Field(
+        ..., description="Evaluations of all variants"
+    )
+    chosen_variant_id: str = Field(..., description="ID of chosen script variant")
+    selection_reason: str = Field(
+        ..., description="Editorial justification for the winning variant"
     )
 
 

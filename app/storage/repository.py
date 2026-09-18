@@ -446,9 +446,42 @@ class ContentRepository:
             )
         return results
 
-    def save_script_variant(self, candidate_id: str, variant: ScriptVariant) -> ScriptVariantModel:
+    def save_script_variant(
+        self,
+        candidate_id: str,
+        variant: ScriptVariant,
+        scenes: list[Any] | None = None,
+        style_guide: Any | None = None,
+        evaluation: Any | None = None,
+    ) -> ScriptVariantModel:
         existing = self.session.get(ScriptVariantModel, variant.id)
         beats_json = json.dumps([b.model_dump(mode="json") for b in variant.beats])
+        scenes_json = (
+            json.dumps(
+                [s.model_dump(mode="json") if hasattr(s, "model_dump") else s for s in scenes]
+            )
+            if scenes is not None
+            else None
+        )
+        style_guide_json = (
+            json.dumps(
+                style_guide.model_dump(mode="json")
+                if hasattr(style_guide, "model_dump")
+                else style_guide
+            )
+            if style_guide is not None
+            else None
+        )
+        eval_json = (
+            json.dumps(
+                evaluation.model_dump(mode="json")
+                if hasattr(evaluation, "model_dump")
+                else evaluation
+            )
+            if evaluation is not None
+            else None
+        )
+
         if existing:
             existing.narrative_angle = variant.narrative_angle
             existing.selected_hook_id = variant.selected_hook_id
@@ -456,6 +489,12 @@ class ContentRepository:
             existing.full_script_continuous = variant.full_script_continuous
             existing.word_count = variant.word_count
             existing.estimated_duration_seconds = variant.estimated_duration_seconds
+            if scenes_json is not None:
+                existing.scenes_json = scenes_json
+            if style_guide_json is not None:
+                existing.style_guide_json = style_guide_json
+            if eval_json is not None:
+                existing.evaluation_json = eval_json
             self.session.flush()
             return existing
 
@@ -468,10 +507,34 @@ class ContentRepository:
             full_script_continuous=variant.full_script_continuous,
             word_count=variant.word_count,
             estimated_duration_seconds=variant.estimated_duration_seconds,
+            scenes_json=scenes_json,
+            style_guide_json=style_guide_json,
+            evaluation_json=eval_json,
         )
         self.session.add(m)
         self.session.flush()
         return m
+
+    def save_storyboard(
+        self,
+        variant_id: str,
+        scenes: list[Any],
+        style_guide: Any | None = None,
+    ) -> ScriptVariantModel | None:
+        existing = self.session.get(ScriptVariantModel, variant_id)
+        if not existing:
+            return None
+        existing.scenes_json = json.dumps(
+            [s.model_dump(mode="json") if hasattr(s, "model_dump") else s for s in scenes]
+        )
+        if style_guide is not None:
+            existing.style_guide_json = json.dumps(
+                style_guide.model_dump(mode="json")
+                if hasattr(style_guide, "model_dump")
+                else style_guide
+            )
+        self.session.flush()
+        return existing
 
     def get_script_variants_for_candidate(self, candidate_id: str) -> list[ScriptVariantModel]:
         stmt = select(ScriptVariantModel).where(ScriptVariantModel.candidate_id == candidate_id)

@@ -16,12 +16,13 @@ This tracker records the implementation status of all fifteen sequential build s
 | **10** | **Explainable exact and near-duplicate detection** | **Complete** | Yes | Lexical/shingle engine, exact hashes, rejection lookback window, multi-stage checks, 208 tests passing |
 | **11** | **Safe source retrieval, research, claim grounding** | **Complete** | Yes | SSRF/DNS-rebinding defense, OpenAI gateway (`gpt-4o-mini`), factual claim verification, 238 tests passing |
 | **12** | **Hook generation and selection** | **Complete** | Yes | 7 archetypes, CREATIVE routing (`gpt-4o`), deterministic checks, factual gates, 253 tests passing |
-| 13 | Script variants and adaptive image-prompt storyboard | Pending | — | 2 script variants, dynamic 6–14 scene prompts, token phrase triggers |
+| **13** | **Script variants and adaptive image-prompt storyboard** | **Complete** | Yes | 2-3 variants, verbatim hook beat 1, 155 WPM metrics, adaptive 6-14 scenes (9:16), trigger re-anchoring, zero-gap adjacent spans, 272 tests passing |
 | 14 | Validation, quality checks, bounded generation workflow | Pending | — | Structural rules, evidence audit, bounded retry loop, atomic JSON/MD export |
 | 15 | Final CLI wiring, exports, CI, documentation, acceptance | Pending | — | CLI commands (`health`, `demo`, `discover`, `shortlist`, `generate`, `validate`) |
 
 ---
 
 ## Current Status Summary
-- **Active Stage**: Stage 12 Complete.
-- **Next Stage**: Stage 13 — Script variants and adaptive image-prompt storyboard.
+- **Active Stage**: Stage 13 Complete.
+- **Next Stage**: Stage 14 — Validation, quality checks, bounded generation workflow.
+
