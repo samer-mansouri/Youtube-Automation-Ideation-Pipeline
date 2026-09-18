@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>arXiv Astrophysics</title>
+  <link rel="self" href="http://rss.arxiv.org/rss/astro-ph"/>
+  <updated>2026-09-17T12:00:00Z</updated>
+  <entry>
+    <id>oai:arXiv.org:2609.01234v1</id>
+    <title>Relativistic Jet Propulsion in Supermassive Black Hole Mergers</title>
+    <link rel="alternate" href="https://arxiv.org/abs/2609.01234"/>
+    <published>2026-09-16T18:45:00Z</published>
+    <updated>2026-09-16T18:45:00Z</updated>
+    <summary>&lt;p&gt;We analyze relativistic jet propulsion where mass ratio $q = M_1 / M_2 &gt; 0.8$ produces magnetic collimation. Our MHD models show a physical pressure threshold of $P \sim 10^4\text{ Pa}$. Using \cite{thorne2024}, we show orbital momentum transfer.&lt;/p&gt;</summary>
+    <author>
+      <name>E. Vance</name>
+    </author>
+    <category term="astro-ph.HE"/>
+  </entry>
+  <entry>
+    <id>oai:arXiv.org:2609.05678v1</id>
+    <title>Dyson Sphere Swarm Signatures around Late-Type Stars</title>
+    <link rel="alternate" href="https://arxiv.org/abs/2609.05678"/>
+    <published>2026-09-17T08:15:00Z</published>
+    <summary>Infrared excess candidate survey detects an orbital megastructure candidate with 4.2% periodic transit dip.</summary>
+    <author>
+      <name>C. Sagan</name>
+    </author>
+    <category term="astro-ph.EP"/>
+  </entry>
+</feed>

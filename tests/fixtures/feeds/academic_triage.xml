@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>arXiv Triage Test Feed</title>
+  <link rel="self" href="http://rss.arxiv.org/rss/physics"/>
+  
+  <!-- 1. Abstract-only propulsion signal -->
+  <entry>
+    <id>triage:propulsion_abstract_only</id>
+    <title>Deep Space Experimental Test Campaign</title>
+    <link rel="alternate" href="https://arxiv.org/abs/2609.90001"/>
+    <published>2026-09-17T10:00:00Z</published>
+    <summary>Testing magnetoplasmadynamic propulsion hardware in a hyperbaric vacuum test facility.</summary>
+  </entry>
+
+  <!-- 2. Theory-only paper -->
+  <entry>
+    <id>triage:theory_only</id>
+    <title>Existence Theorems in Riemannian Manifolds</title>
+    <link rel="alternate" href="https://arxiv.org/abs/2609.90002"/>
+    <published>2026-09-17T10:05:00Z</published>
+    <summary>We provide a formal proof for parameter bounds and establish asymptotic convergence under perturbation theory.</summary>
+  </entry>
+
+  <!-- 3. Applied atmosphere paper containing spectral analysis (mixed signals) -->
+  <entry>
+    <id>triage:applied_atmosphere_spectral</id>
+    <title>Exoplanet Atmospheric Pressure Profile</title>
+    <link rel="alternate" href="https://arxiv.org/abs/2609.90003"/>
+    <published>2026-09-17T10:10:00Z</published>
+    <summary>Direct atmospheric measurements of cloud deck pressure using transmission spectral analysis.</summary>
+  </entry>
+
+  <!-- 4. Thermal engineering paper containing numerical analysis (mixed signals) -->
+  <entry>
+    <id>triage:thermal_numerical</id>
+    <title>Hypersonic Thermal Protection Materials</title>
+    <link rel="alternate" href="https://arxiv.org/abs/2609.90004"/>
+    <published>2026-09-17T10:15:00Z</published>
+    <summary>Ablative thermal shield testing coupled with boundary layer numerical analysis.</summary>
+  </entry>
+
+  <!-- 5. Missing abstract -->
+  <entry>
+    <id>triage:missing_abstract</id>
+    <title>Laser Fusion Anomaly Measurements</title>
+    <link rel="alternate" href="https://arxiv.org/abs/2609.90005"/>
+    <published>2026-09-17T10:20:00Z</published>
+    <summary></summary>
+  </entry>
+
+  <!-- 6. Plural variants -->
+  <entry>
+    <id>triage:plural_variants</id>
+    <title>High Energy Asteroid Collisions and Orbital Anomalies</title>
+    <link rel="alternate" href="https://arxiv.org/abs/2609.90006"/>
+    <published>2026-09-17T10:25:00Z</published>
+    <summary>Surveying orbital collisions and unexpected gravitational anomalies around metallic asteroids.</summary>
+  </entry>
+
+  <!-- 7. No keywords / generic paper -->
+  <entry>
+    <id>triage:no_keywords</id>
+    <title>Historical Perspectives on Laboratory Methods</title>
+    <link rel="alternate" href="https://arxiv.org/abs/2609.90007"/>
+    <published>2026-09-17T10:30:00Z</published>
+    <summary>A general commentary on nineteenth century laboratory maintenance and archival record keeping.</summary>
+  </entry>
+</feed>

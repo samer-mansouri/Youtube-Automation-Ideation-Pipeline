@@ -616,7 +616,7 @@ def test_shared_openai_run_ceiling_across_roles(temp_db: DatabaseManager, monkey
 
     run_id = "run_shared_ceiling_test"
     with temp_db.session() as session:
-        budget = BudgetService(session)
+        budget = BudgetService(session, settings=Settings(OPENAI_MAX_CALLS_PER_RUN=3))
 
         # Call 1: extraction
         r1 = budget.check_and_reserve(run_id, "openai", task_role="extraction")

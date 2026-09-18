@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Malformed Feed</title>
+    <link>https://malformed.example.com/</link>
+    <item>
+      <title>Unclosed Tag Example</title>
+      <link>https://malformed.example.com/item1</link>
+      <description>This item has an unclosed tag &lt;b&gt;bold text without closing.
+    </item>
+    <!-- Truncated feed without closing channel or rss -->

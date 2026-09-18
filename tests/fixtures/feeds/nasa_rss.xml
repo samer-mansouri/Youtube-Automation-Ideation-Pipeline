@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>NASA Breaking News</title>
+    <link>https://www.nasa.gov/</link>
+    <description>The latest news from NASA</description>
+    <item>
+      <title>NASA Artemis Mission Prepares Lunar Reactor Prototype</title>
+      <link>https://www.nasa.gov/news/artemis-reactor-prototype</link>
+      <guid>https://www.nasa.gov/news/artemis-reactor-prototype</guid>
+      <pubDate>Wed, 16 Sep 2026 14:00:00 GMT</pubDate>
+      <description>&lt;p&gt;Engineers have begun vacuum testing on a prototype &lt;strong&gt;nuclear thermal propulsion&lt;/strong&gt; system designed for deep space missions.&lt;/p&gt;</description>
+      <dc:creator>NASA Headquarters</dc:creator>
+    </item>
+    <item>
+      <title>James Webb Space Telescope Detects Atmospheric Anomaly</title>
+      <link>https://www.nasa.gov/news/webb-atmospheric-anomaly</link>
+      <guid>https://www.nasa.gov/news/webb-atmospheric-anomaly</guid>
+      <pubDate>Thu, 17 Sep 2026 09:30:00 GMT</pubDate>
+      <description>Spectroscopic measurements reveal an unexpected chemical anomaly in the upper atmosphere of a gas giant.</description>
+    </item>
+    <item>
+      <title>Asteroid Deflection Radar Update</title>
+      <link>https://www.nasa.gov/news/asteroid-radar-update</link>
+      <guid>https://www.nasa.gov/news/asteroid-radar-update</guid>
+      <description>Ground-based planetary radar confirms orbital trajectory change following kinetic impact experiment.</description>
+    </item>
+  </channel>
+</rss>

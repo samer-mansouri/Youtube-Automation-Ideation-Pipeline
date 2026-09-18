@@ -93,7 +93,7 @@ class Settings(BaseSettings):
     # -------------------------------------------------------------------------
     DATABASE_URL: str = "sqlite:///data/ideation.db"
     OUTPUT_DIRECTORY: Path = Path("output")
-    RSS_CONFIG_PATH: Path = Path("config/feeds.yml")
+    RSS_CONFIG_PATH: Path = Path("config/rss_feeds.yml")
     HTTP_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0)
     HTTP_MAX_RETRIES: int = Field(default=3, ge=0)
 

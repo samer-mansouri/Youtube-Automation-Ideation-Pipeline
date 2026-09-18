@@ -1,17 +1,27 @@
 # Academic feed triage filter configuration
-# Mode: soft (penalize score) or hard (reject candidate)
+# Mode: soft (promotes priority or marks for review; never a single-word veto) or strict (explicit exclusion)
 version: "1.0"
 mode: "soft"
-thresholds:
-  min_relevance_score: 50
-  soft_penalty_weight: 15
 
-# Positive terms indicating cinematic, visual, experimental, or hardware feasibility
+thresholds:
+  min_relevance_score: 50.0
+  positive_boost: 20.0
+  negative_penalty: 15.0
+
+# Initial positive visual signals (indicates concrete, physical, or cinematic research)
 positive_terms:
+  - "megastructure"
+  - "collision"
+  - "propulsion"
+  - "atmospheric"
+  - "trench"
+  - "pressure"
+  - "thermal"
+  - "asteroid"
+  - "orbital"
+  - "anomaly"
   - "prototype"
   - "hardware"
-  - "megastructure"
-  - "propulsion"
   - "tokamak"
   - "fusion reactor"
   - "space elevator"
@@ -29,9 +39,14 @@ positive_terms:
   - "interstellar"
   - "asteroid mining"
 
-# Negative/abstract terms that indicate non-visual mathematical or purely incremental paper topics
+# Initial negative abstraction signals (indicates purely mathematical, incremental, or abstract theory)
 negative_terms:
+  - "parameter"
+  - "numerical analysis"
+  - "theorem"
+  - "perturbation"
   - "spectral analysis"
+  - "proof"
   - "parameter estimation"
   - "numerical simulation"
   - "asymptotic convergence"
@@ -42,8 +57,11 @@ negative_terms:
   - "statistical distribution"
   - "literature review"
 
-# Feeds to which academic triage is applied
+# Named feeds to which academic triage is applied
 applicable_sources:
+  - "arxiv_astrophysics"
+  - "arxiv_materials"
+  - "arxiv_physics"
   - "arxiv"
   - "nature"
   - "science"

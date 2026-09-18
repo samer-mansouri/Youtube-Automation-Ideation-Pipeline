@@ -96,4 +96,16 @@
 - **Decision**: Implement `BudgetService` using a two-phase reservation protocol (`check_and_reserve` -> `commit_reservation` / `fail_reservation`). Both OpenAI roles share a single run ceiling. Retries create separate attempts preserving prior audit records. Ambiguous network failures (timeouts, mid-stream disconnects) are committed as `uncertain` to prevent upstream quota leaks. YouTube daily quota resets at midnight US Pacific Time (`America/Los_Angeles`) rather than UTC midnight. Pricing table follows dated 2024-08 rates with separate input, cached-input, and output token accounting. Total package estimates enforce a $0.01 floor when LLM calls are made.
 - **Consequences**: Zero accidental quota overages, robust retry accounting, and accurate billing audit trails.
 
+## ADR 017: RSS/Atom Ingestion, In-Memory Feed Parsing, and Conditional HTTP Caching
+- **Date**: 2026-09-18
+- **Context**: Ingesting RSS and Atom feeds across diverse scientific sources (NASA, ESA, arXiv, MIT News, NOAA, USGS) requires robust network safety, prevention of hidden network requests, and avoidance of redundant downloads.
+- **Decision**: Fetch raw feed bytes strictly via `httpx.Client` with timeout ceilings (10s connect, 15s read), maximum 3 redirects, and a 5MB payload limit. Pass bytes directly to `feedparser.parse(content)` to prevent feedparser's internal network fetching logic from executing. Support conditional GET requests using `If-None-Match` (ETag) and `If-Modified-Since` cached headers. Handle HTTP 304 Not Modified without reprocessing entries. Isolate per-feed exceptions so that failure of an individual feed records a `ProviderResult` failure without aborting healthy feeds. Missing publication dates remain `None` rather than falling back to current retrieval time.
+- **Consequences**: Zero accidental network leaks from feedparser, efficient bandwidth usage via conditional caching, and robust per-feed fault isolation.
+
+## ADR 018: Academic Feed Triage with Bounded Regex Matching and Soft Mode Scoring
+- **Date**: 2026-09-18
+- **Context**: Pre-print academic feeds (e.g. arXiv) frequently contain highly theoretical, formulaic papers without empirical or engineering substance. Simple substring searches cause false positives (e.g., matching `pressure` inside `depressurization`, or `proof` inside `waterproof`), while overly aggressive negative vetoes discard valuable applied research.
+- **Decision**: Implement `AcademicFilter` using bounded regex word boundary matching with constrained English inflection rules (e.g., `-y` to `-ies`, `-sis` to `-ses`, optional trailing `-s`). Strip HTML and LaTeX math prior to analysis. By default, operate in soft mode: no single negative term vetoes a candidate. Mixed signals (both positive and negative matches present) yield a `needs_review` decision (`passed=True`) to allow editorial inspection. Candidates with short or missing abstracts yield `low_information` (`passed=False`). Strict mode is opt-in and reversible via configuration or CLI flags.
+- **Consequences**: High-precision filtering of academic candidates, zero false-positive substring collisions, and preservation of nuanced applied research.
+
 

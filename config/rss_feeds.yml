@@ -1,0 +1,76 @@
+# RSS & Atom Feed Registry for Future Science Shorts Engine
+# Configurable seed sources, categories, priority hints, and provenance classifications.
+version: "1.0"
+
+feeds:
+  - name: nasa
+    url: "https://www.nasa.gov/feed/"
+    category: "space"
+    enabled: true
+    source_type: "institutional_release"
+    source_priority: 1
+    is_academic: false
+
+  - name: nasa_releases
+    url: "https://www.nasa.gov/news-release/feed/"
+    category: "space"
+    enabled: true
+    source_type: "institutional_release"
+    source_priority: 1
+    is_academic: false
+
+  - name: esa_space_science
+    url: "https://www.esa.int/rssfeed/Our_Activities/Space_Science"
+    category: "space"
+    enabled: true
+    source_type: "institutional_release"
+    source_priority: 2
+    is_academic: false
+
+  - name: arxiv_astrophysics
+    url: "https://rss.arxiv.org/rss/astro-ph"
+    category: "space"
+    enabled: true
+    source_type: "preprint"
+    source_priority: 3
+    is_academic: true
+
+  - name: arxiv_materials
+    url: "https://rss.arxiv.org/rss/cond-mat.mtrl-sci"
+    category: "future_science"
+    enabled: true
+    source_type: "preprint"
+    source_priority: 3
+    is_academic: true
+
+  - name: arxiv_physics
+    url: "https://rss.arxiv.org/rss/physics"
+    category: "future_science"
+    enabled: true
+    source_type: "preprint"
+    source_priority: 3
+    is_academic: true
+
+  - name: mit_news
+    url: "https://news.mit.edu/rss/feed"
+    category: "extreme_engineering"
+    enabled: true
+    source_type: "institutional_release"
+    source_priority: 2
+    is_academic: false
+
+  - name: noaa
+    url: "https://www.noaa.gov/news/feed"
+    category: "extreme_nature"
+    enabled: true
+    source_type: "institutional_release"
+    source_priority: 4
+    is_academic: false
+
+  - name: usgs
+    url: "https://www.usgs.gov/news/all-news/feed"
+    category: "extreme_nature"
+    enabled: true
+    source_type: "institutional_release"
+    source_priority: 4
+    is_academic: false

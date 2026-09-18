@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 from app import __version__
 
@@ -54,7 +55,16 @@ def build_parser() -> argparse.ArgumentParser:
         "discover", help="Discover candidate topics from feeds."
     )
     discover_parser.add_argument(
-        "--live", action="store_true", help="Query live discovery endpoints."
+        "--live", action="store_true", help="Query live discovery endpoints (requires opt-in)."
+    )
+    discover_parser.add_argument(
+        "--fixtures", action="store_true", help="Ingest offline demo feeds from fixtures."
+    )
+    discover_parser.add_argument("--feed", type=str, help="Ingest from a specific named feed.")
+    discover_parser.add_argument(
+        "--health",
+        action="store_true",
+        help="Validate feed configurations and endpoint reachability.",
     )
 
     subparsers.add_parser("shortlist", help="Display current ranked candidate shortlist.")
@@ -88,7 +98,56 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.print_help()
         return 0
 
-    if args.command in {"health", "demo", "discover", "shortlist", "generate", "validate"}:
+    if args.command == "discover":
+        from app.discovery.service import FeedDiscoveryService
+        from app.storage.db import DatabaseManager
+
+        db = DatabaseManager()
+        db.initialize()
+        service = FeedDiscoveryService(db_manager=db)
+
+        if getattr(args, "health", False):
+            reports = service.check_feed_health(live=getattr(args, "live", False))
+            for r in reports:
+                status_label = "OK" if r.get("accessible") else "FAIL"
+                sys.stdout.write(f"[{status_label}] {r['name']} ({r['url']}): {r['status']}\n")
+            return 0
+
+        if getattr(args, "fixtures", False):
+            fixture_dir = Path("tests/fixtures/feeds")
+            default_fixtures: list[tuple[str, Path, str, bool]] = []
+            if fixture_dir.exists():
+                for f in fixture_dir.glob("*.xml"):
+                    is_acad = "arxiv" in f.name.lower()
+                    default_fixtures.append((f.stem, f, "future_science", is_acad))
+
+            if not default_fixtures:
+                sys.stdout.write("No XML fixtures found in tests/fixtures/feeds.\n")
+                return 0
+
+            res = service.ingest_fixtures(default_fixtures)
+            sys.stdout.write(
+                f"Discovered {res.candidates_discovered} entries, "
+                f"persisted {res.candidates_persisted} candidates across {res.total_feeds_processed} fixture feeds.\n"
+            )
+            return 0
+
+        if getattr(args, "live", False):
+            feeds = [args.feed] if getattr(args, "feed", None) else None
+            res = service.discover(feed_names=feeds)
+            sys.stdout.write(
+                f"Live discovery complete: {res.candidates_discovered} discovered, "
+                f"{res.candidates_persisted} persisted across {res.total_feeds_processed} feeds.\n"
+            )
+            return 0
+
+        sys.stdout.write(
+            "Feed discovery: specify --fixtures for offline demo ingestion, "
+            "--health for configuration checking, or --live for live network discovery.\n"
+        )
+        return 0
+
+    if args.command in {"health", "demo", "shortlist", "generate", "validate"}:
         sys.stdout.write(
             f"Command '{args.command}' is scheduled for implementation in a later build stage.\n"
         )
