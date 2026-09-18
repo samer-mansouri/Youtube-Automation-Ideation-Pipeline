@@ -1,5 +1,17 @@
 """Provider interfaces and adapters for Future Science Shorts Ideation Engine."""
 
+from app.providers.llm import (
+    FixtureLLMProvider,
+    LLMAuthenticationError,
+    LLMError,
+    LLMGatewayInterface,
+    LLMRefusalError,
+    LLMResponseValidationError,
+    LLMTruncationError,
+    LLMUnsupportedFeatureError,
+    OpenAITextGateway,
+    TaskRole,
+)
 from app.providers.nasa import (
     NasaClient,
     NasaDiscoveryResult,
@@ -35,6 +47,17 @@ from app.providers.youtube_metrics import (
 )
 
 __all__ = [
+    # LLM
+    "TaskRole",
+    "LLMError",
+    "LLMAuthenticationError",
+    "LLMRefusalError",
+    "LLMTruncationError",
+    "LLMResponseValidationError",
+    "LLMUnsupportedFeatureError",
+    "LLMGatewayInterface",
+    "OpenAITextGateway",
+    "FixtureLLMProvider",
     # NASA
     "NasaClient",
     "NasaDiscoveryResult",

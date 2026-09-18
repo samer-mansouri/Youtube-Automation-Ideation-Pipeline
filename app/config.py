@@ -141,6 +141,15 @@ class Settings(BaseSettings):
     DEDUPLICATION_ACTION: Literal["flag", "skip", "review"] = "flag"
 
     # -------------------------------------------------------------------------
+    # Public Source Retrieval & Safety
+    # -------------------------------------------------------------------------
+    RETRIEVAL_TIMEOUT_SECONDS: float = Field(default=15.0, gt=0)
+    RETRIEVAL_MAX_BYTES: int = Field(default=2_000_000, gt=0)
+    RETRIEVAL_MAX_REDIRECTS: int = Field(default=3, ge=0, le=10)
+    RETRIEVAL_ALLOWLIST_PATH: Path = Path("config/authoritative_sources.yml")
+    RETRIEVAL_USER_AGENT: str = "FutureScienceShortsEngine/1.0 (Research Lead Ingestion; +https://github.com/samer-mansouri)"
+
+    # -------------------------------------------------------------------------
     # Field Validators
     # -------------------------------------------------------------------------
     @field_validator(

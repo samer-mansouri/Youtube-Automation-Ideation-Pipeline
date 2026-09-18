@@ -1,0 +1,88 @@
+# Authoritative Scientific Source Registry
+# Used by SafeSourceFetcher and ResearchService for domain classification and authority tiering.
+
+sources:
+  - domain: "nasa.gov"
+    publisher: "NASA"
+    source_type: "institutional_release"
+    authority_tier: 1
+    requires_qualification: false
+
+  - domain: "esa.int"
+    publisher: "European Space Agency"
+    source_type: "institutional_release"
+    authority_tier: 1
+    requires_qualification: false
+
+  - domain: "noaa.gov"
+    publisher: "NOAA"
+    source_type: "institutional_release"
+    authority_tier: 1
+    requires_qualification: false
+
+  - domain: "usgs.gov"
+    publisher: "USGS"
+    source_type: "institutional_release"
+    authority_tier: 1
+    requires_qualification: false
+
+  - domain: "cern.ch"
+    publisher: "CERN"
+    source_type: "institutional_release"
+    authority_tier: 1
+    requires_qualification: false
+
+  - domain: "eso.org"
+    publisher: "European Southern Observatory"
+    source_type: "institutional_release"
+    authority_tier: 1
+    requires_qualification: false
+
+  - domain: "arxiv.org"
+    publisher: "arXiv"
+    source_type: "preprint"
+    authority_tier: 2
+    requires_qualification: true
+    qualification_note: "Preprint publication; not yet formally peer-reviewed."
+
+  - domain: "nature.com"
+    publisher: "Nature"
+    source_type: "academic_paper"
+    authority_tier: 2
+    requires_qualification: false
+
+  - domain: "science.org"
+    publisher: "Science / AAAS"
+    source_type: "academic_paper"
+    authority_tier: 2
+    requires_qualification: false
+
+  - domain: "pnas.org"
+    publisher: "PNAS"
+    source_type: "academic_paper"
+    authority_tier: 2
+    requires_qualification: false
+
+  - domain: "mit.edu"
+    publisher: "MIT News"
+    source_type: "technical_article"
+    authority_tier: 3
+    requires_qualification: false
+
+  - domain: "caltech.edu"
+    publisher: "Caltech"
+    source_type: "technical_article"
+    authority_tier: 3
+    requires_qualification: false
+
+  - domain: "phys.org"
+    publisher: "Phys.org"
+    source_type: "news_coverage"
+    authority_tier: 3
+    requires_qualification: false
+
+  - domain: "sciencedaily.com"
+    publisher: "ScienceDaily"
+    source_type: "news_coverage"
+    authority_tier: 3
+    requires_qualification: false

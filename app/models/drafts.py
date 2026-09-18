@@ -130,3 +130,69 @@ class QualityAuditDraft(DraftBaseModel):
     recommendations: list[str] = Field(
         default_factory=list, description="Actionable revision recommendations"
     )
+
+
+class EvidenceReferenceDraft(DraftBaseModel):
+    """Draft schema for an exact excerpt citation linking to a source document."""
+
+    source_document_id: str = Field(..., description="ID of the cited source document, e.g. src_1")
+    exact_excerpt: str = Field(
+        ..., description="Short verbatim excerpt from the source text supporting the claim"
+    )
+    locator: str | None = Field(
+        default=None, description="Section, paragraph, or page locator within the source"
+    )
+
+
+class ClaimDraft(DraftBaseModel):
+    """Draft schema for an individual factual claim extracted from sources."""
+
+    claim_id: str = Field(..., description="Unique claim identifier, e.g. claim_1")
+    claim_text: str = Field(..., description="The factual claim statement")
+    evidence_references: list[EvidenceReferenceDraft] = Field(
+        default_factory=list, description="Linked verbatim excerpts from source documents"
+    )
+    status: str = Field(
+        default="supported",
+        description="Evidentiary support: supported, qualified, unsupported, contradicted",
+    )
+    qualification: str | None = Field(
+        default=None, description="Contextual caveats, boundary conditions, or limitations"
+    )
+    uncertainty_notes: str | None = Field(
+        default=None, description="Scientific uncertainties or competing hypotheses"
+    )
+
+
+class ResearchSynthesisDraft(DraftBaseModel):
+    """Draft schema for LLM factual synthesis of research documents."""
+
+    central_claim: ClaimDraft = Field(
+        ..., description="The primary scientific claim anchoring the topic"
+    )
+    supporting_claims: list[ClaimDraft] = Field(
+        default_factory=list, description="Additional verified or qualified supporting claims"
+    )
+    visual_facts: list[str] = Field(
+        default_factory=list,
+        description="Concrete physical, observable, or visual details confirmed in sources",
+    )
+    uncertainties: list[str] = Field(
+        default_factory=list,
+        description="Key scientific ambiguities, experimental limits, or unresolved questions",
+    )
+    rejected_claims: list[str] = Field(
+        default_factory=list,
+        description="Sensational, misleading, or unsupported claims explicitly rejected",
+    )
+    technology_or_mission_stage: str = Field(
+        default="observational_finding",
+        description="Stage: proposed_mission, active_mission, lab_experiment, deployed_technology, simulation, observational_finding, theoretical_hypothesis",
+    )
+    decision_recommendation: str = Field(
+        default="proceed",
+        description="Editorial recommendation: proceed, needs_more_evidence, reject",
+    )
+    decision_reasons: list[str] = Field(
+        default_factory=list, description="Editorial rationale explaining the decision"
+    )

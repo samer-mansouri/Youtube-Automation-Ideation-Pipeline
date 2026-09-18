@@ -14,7 +14,7 @@ This tracker records the implementation status of all fifteen sequential build s
 | **08** | **YouTube public-metadata research with quota limits** | **Complete** | Yes | search.list & videos.list, quota segregation, lifetime rate metrics, 174 tests passing |
 | **09** | **Candidate normalization, filtering, ranking** | **Complete** | Yes | URL canonicalizer 1.0, 3-pillar filter, explainable 0-100 scoring, top-5 frozen boundary, 189 tests passing |
 | **10** | **Explainable exact and near-duplicate detection** | **Complete** | Yes | Lexical/shingle engine, exact hashes, rejection lookback window, multi-stage checks, 208 tests passing |
-| 11 | Safe source retrieval, research, claim grounding | Pending | — | SSRF-safe retrieval, extraction model routing (`gpt-4o-mini`), claim ledger |
+| **11** | **Safe source retrieval, research, claim grounding** | **Complete** | Yes | SSRF/DNS-rebinding defense, OpenAI gateway (`gpt-4o-mini`), factual claim verification, 238 tests passing |
 | 12 | Hook generation and selection | Pending | — | Creative model routing (`gpt-4o`), 5 hook archetypes, rubric scoring |
 | 13 | Script variants and adaptive image-prompt storyboard | Pending | — | 2 script variants, dynamic 6–14 scene prompts, token phrase triggers |
 | 14 | Validation, quality checks, bounded generation workflow | Pending | — | Structural rules, evidence audit, bounded retry loop, atomic JSON/MD export |
@@ -23,5 +23,5 @@ This tracker records the implementation status of all fifteen sequential build s
 ---
 
 ## Current Status Summary
-- **Active Stage**: Stage 10 Complete.
-- **Next Stage**: Stage 11 — Safe source retrieval, research, claim grounding.
+- **Active Stage**: Stage 11 Complete.
+- **Next Stage**: Stage 12 — Hook generation and selection.

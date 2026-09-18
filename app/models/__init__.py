@@ -26,10 +26,13 @@ from app.models.diagnostics import (
     ValidationSeverity,
 )
 from app.models.drafts import (
+    ClaimDraft,
+    EvidenceReferenceDraft,
     HookCandidateDraft,
     HookGenerationDraft,
     QualityAuditDraft,
     QualityCriterionDraft,
+    ResearchSynthesisDraft,
     SceneDraftItem,
     ScriptBeatDraft,
     ScriptGenerationDraft,
@@ -131,10 +134,13 @@ __all__ = [
     "ValidationIssue",
     "ValidationSeverity",
     # Drafts
+    "ClaimDraft",
+    "EvidenceReferenceDraft",
     "HookCandidateDraft",
     "HookGenerationDraft",
     "QualityAuditDraft",
     "QualityCriterionDraft",
+    "ResearchSynthesisDraft",
     "SceneDraftItem",
     "ScriptBeatDraft",
     "ScriptGenerationDraft",

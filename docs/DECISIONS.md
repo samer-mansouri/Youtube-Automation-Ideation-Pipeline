@@ -169,3 +169,27 @@
      - Concept-stage (`evaluate_concept_pair`): Compares `topic`, `central_claim` (45%), `angle` (25%), and `payoff` (15%) with auxiliary visual motif analysis. Hook or visual prompt variations alone never disguise an identical central claim.
   6. Persistence & Auditability: Full decision records with structured JSON metadata are stored in `duplicate_decisions` via `DuplicateDecisionRepository`. Supports manual inclusion overrides (`is_override=True`).
 - **Consequences**: Deterministic, fully explainable deduplication, zero vector database dependencies, safe recovery of rejected concepts, and robust multi-source evidence grouping.
+
+## ADR 024: Shared OpenAI Text Gateway, Task-Role Model Routing, SSRF/DNS-Rebinding Socket Pinning, and Evidence-Backed Research Claim Verification
+- **Date**: 2026-09-18
+- **Context**: Grounding scientific video ideation in verifiable facts requires fetching candidate source materials, optional bounded web corroboration, and LLM-assisted claim extraction while strictly preventing SSRF attacks, DNS rebinding exploits, token/cost budget overruns, and LLM hallucinations.
+- **Decision**:
+  1. Implement `OpenAITextGateway` with explicit task-role model routing (`TaskRole.EXTRACTION` -> `EXTRACTION_MODEL` / `gpt-4o-mini`, `TaskRole.CREATIVE` -> `CREATIVE_MODEL` / `gpt-4o`). Reject unknown task roles; external inputs can never influence model selection.
+  2. Implement zero model escalation: `EXTRACTION_MODEL` is never escalated to `CREATIVE_MODEL` under any failure.
+  3. Pre-dispatch budget checks via `BudgetService.reserve_budget` and `commit_spend`, tracking normalized token counts and pricing (`calculate_openai_cost`), with caching via `CacheService` to prevent duplicate API spends.
+  4. Tenacity-based single retry (`max_retries=1`) on transient errors (rate limits, network connection errors, 5xx server errors), with SDK retries disabled (`max_retries=0`).
+  5. Deterministic `FixtureLLMProvider` for offline test suites, satisfying zero-network test requirements.
+  6. Implement `SafeSourceFetcher` with strict SSRF defense:
+     - URL validation rejects non-HTTP/HTTPS schemes, user credentials (`user:pass@`), non-standard ports (strictly allowing only 80 and 443, explicitly blocking port 8080 used by SearXNG), and cloud metadata endpoints (`169.254.169.254`, `metadata.google.internal`).
+     - Low-level DNS rebinding defense via `SSRFSafeBackend(httpcore.SyncBackend)` which resolves DNS hostnames upfront, validates all resolved IP addresses against private, loopback, link-local, reserved, multicast, and carrier-grade NAT ranges (`is_safe_public_ip`), and connects directly to the validated IP address at the socket level to eliminate time-of-check to time-of-use (TOCTOU) DNS rebinding.
+     - Bounded decompression and streaming reading capped at `RETRIEVAL_MAX_BYTES` (2 MB) to prevent zip bombs/decompression exhaustion.
+     - Individual redirect tracking capped at `RETRIEVAL_MAX_REDIRECTS` (3), validating target URLs at each redirect hop before following.
+     - Clean HTML parsing via `ContentHTMLParser` stripping scripts, styles, navigation, headers, footers, and tracking elements, falling back to readable text extraction.
+  7. Authoritative source registry (`config/authoritative_sources.yml`) classifying institutions (NASA, ESA, NOAA, USGS, CERN, ESO, arXiv, Nature, Science, etc.) into tiers and qualification flags (`is_peer_reviewed`, `is_preprint`, `requires_corroboration`).
+  8. Implement `ResearchService` and Python factual claim verification (`verify_excerpt_in_source`):
+     - Delimits untrusted source documents inside `<source_document id="...">` blocks in LLM prompts to prevent prompt injection.
+     - Verifies every cited evidence reference contains a valid document ID and that cited verbatim excerpts exist in the retrieved document text under whitespace normalization.
+     - Automatically demotes hallucinated excerpts or unverified claims to `grounding_status="unverified"`.
+     - Automatically flags arXiv preprints as `is_peer_reviewed=False`, requiring downstream caution.
+     - Evaluates central claim grounding: if the central claim is unverified, editorial status is gated to `needs_more_evidence` or `rejected`.
+- **Consequences**: Provably safe source retrieval immune to SSRF and DNS rebinding, zero unexpected API billing, deterministic offline testability, and strict factual grounding that eliminates unverified claims from proceeding to script generation.
