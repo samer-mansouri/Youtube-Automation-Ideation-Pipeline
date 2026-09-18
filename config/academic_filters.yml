@@ -1,0 +1,50 @@
+# Academic feed triage filter configuration
+# Mode: soft (penalize score) or hard (reject candidate)
+version: "1.0"
+mode: "soft"
+thresholds:
+  min_relevance_score: 50
+  soft_penalty_weight: 15
+
+# Positive terms indicating cinematic, visual, experimental, or hardware feasibility
+positive_terms:
+  - "prototype"
+  - "hardware"
+  - "megastructure"
+  - "propulsion"
+  - "tokamak"
+  - "fusion reactor"
+  - "space elevator"
+  - "dyson sphere"
+  - "terraforming"
+  - "superconductor"
+  - "laser propulsion"
+  - "exoplanet atmosphere"
+  - "james webb"
+  - "particle accelerator"
+  - "nanomaterials"
+  - "quantum computer"
+  - "deep space probe"
+  - "nuclear thermal"
+  - "interstellar"
+  - "asteroid mining"
+
+# Negative/abstract terms that indicate non-visual mathematical or purely incremental paper topics
+negative_terms:
+  - "spectral analysis"
+  - "parameter estimation"
+  - "numerical simulation"
+  - "asymptotic convergence"
+  - "error bound"
+  - "finite element analysis"
+  - "monte carlo study"
+  - "perturbation theory"
+  - "statistical distribution"
+  - "literature review"
+
+# Feeds to which academic triage is applied
+applicable_sources:
+  - "arxiv"
+  - "nature"
+  - "science"
+  - "phys_org"

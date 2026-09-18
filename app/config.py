@@ -1,9 +1,349 @@
-"""Configuration module placeholder for Future Science Shorts Ideation Engine.
+"""Configuration management and settings for Future Science Shorts Ideation Engine.
 
-Full Pydantic settings loading and safe secret importer will be implemented in Stage 02.
-Importing this module must not perform environment parsing or network access.
+Uses Pydantic v2 and pydantic-settings with lazy evaluation.
+No environment parsing, provider construction, or network access occurs at import time.
 """
 
 from __future__ import annotations
 
-# Stage 02 will define Settings schema and lazy-loading mechanisms.
+import warnings
+from pathlib import Path
+from typing import Any, Literal
+
+import yaml
+from pydantic import (
+    Field,
+    SecretStr,
+    field_validator,
+    model_validator,
+)
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.redaction import register_secret
+
+
+class ConfigurationError(ValueError):
+    """Raised when application configuration is contradictory or missing required values."""
+
+    pass
+
+
+class Settings(BaseSettings):
+    """Application settings with strict validation, model routing, and quota ceilings."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # -------------------------------------------------------------------------
+    # API Credentials (secret-aware, None when unconfigured)
+    # -------------------------------------------------------------------------
+    OPENAI_API_KEY: SecretStr | None = None
+    YOUTUBE_API_KEY: SecretStr | None = None
+    NASA_API_KEY: SecretStr | None = None
+    TAVILY_API_KEY: SecretStr | None = None
+
+    # -------------------------------------------------------------------------
+    # Model Routing (Extraction vs. Creative roles, sharing OPENAI_API_KEY)
+    # -------------------------------------------------------------------------
+    EXTRACTION_MODEL: str = "gpt-4o-mini"
+    CREATIVE_MODEL: str = "gpt-4o"
+    OPENAI_MODEL: str | None = None  # Deprecated legacy fallback
+
+    # -------------------------------------------------------------------------
+    # SearXNG Metasearch (Local Docker service)
+    # -------------------------------------------------------------------------
+    SEARXNG_ENABLED: bool = True
+    SEARXNG_BASE_URL: str = "http://localhost:8080"
+
+    # -------------------------------------------------------------------------
+    # Tavily Optional Fallback
+    # -------------------------------------------------------------------------
+    TAVILY_ENABLED: bool = False
+    TAVILY_FALLBACK_ENABLED: bool = False
+    TAVILY_MAX_CREDITS_PER_RUN: int = Field(default=5, ge=0)
+    TAVILY_MAX_CREDITS_PER_DAY: int = Field(default=20, ge=0)
+
+    # -------------------------------------------------------------------------
+    # Shared OpenAI Ceilings (Ceilings, not dollar budgets)
+    # -------------------------------------------------------------------------
+    OPENAI_MAX_CALLS_PER_RUN: int = Field(default=12, gt=0)
+    OPENAI_MAX_INPUT_TOKENS_PER_RUN: int = Field(default=40000, gt=0)
+    OPENAI_MAX_OUTPUT_TOKENS_PER_RUN: int = Field(default=16000, gt=0)
+
+    # -------------------------------------------------------------------------
+    # YouTube Public Metadata & Quota Controls
+    # -------------------------------------------------------------------------
+    YOUTUBE_ENRICH_TOP_N: int = Field(default=5, ge=0)
+    YOUTUBE_SEARCH_QUERIES_PER_CANDIDATE: int = Field(default=1, ge=0)
+    YOUTUBE_SEARCH_MAX_PAGES: int = Field(default=1, ge=0)
+    YOUTUBE_SEARCH_ATTEMPTS_PER_RUN: int = Field(default=5, ge=0)
+    YOUTUBE_SEARCH_CALLS_PER_DAY: int = Field(default=20, ge=0)
+
+    # -------------------------------------------------------------------------
+    # Academic Feed Triage
+    # -------------------------------------------------------------------------
+    ACADEMIC_FILTER_MODE: Literal["soft", "hard"] = "soft"
+    ACADEMIC_FILTER_PATH: Path = Path("config/academic_filters.yml")
+
+    # -------------------------------------------------------------------------
+    # Storage & Network
+    # -------------------------------------------------------------------------
+    DATABASE_URL: str = "sqlite:///data/ideation.db"
+    OUTPUT_DIRECTORY: Path = Path("output")
+    RSS_CONFIG_PATH: Path = Path("config/feeds.yml")
+    HTTP_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0)
+    HTTP_MAX_RETRIES: int = Field(default=3, ge=0)
+
+    # -------------------------------------------------------------------------
+    # Editorial Parameters
+    # -------------------------------------------------------------------------
+    TARGET_DURATION_SECONDS: int = Field(default=35, ge=20, le=45)
+    TARGET_WPM: int = Field(default=155, gt=0)
+    MIN_IMAGE_PROMPTS: int = Field(default=6, gt=0)
+    MAX_IMAGE_PROMPTS: int = Field(default=14, gt=0)
+    HOOK_CANDIDATES: int = Field(default=5, gt=0)
+    SCRIPT_VARIANTS: int = Field(default=2, gt=0)
+    MAX_REWRITE_ATTEMPTS: int = Field(default=2, ge=0)
+
+    # -------------------------------------------------------------------------
+    # Field Validators
+    # -------------------------------------------------------------------------
+    @field_validator(
+        "OPENAI_API_KEY",
+        "YOUTUBE_API_KEY",
+        "NASA_API_KEY",
+        "TAVILY_API_KEY",
+        mode="before",
+    )
+    @classmethod
+    def _normalize_secrets(cls, value: Any) -> SecretStr | None:
+        if value is None:
+            return None
+        if isinstance(value, SecretStr):
+            return value if value.get_secret_value().strip() else None
+        if isinstance(value, str):
+            cleaned = value.strip()
+            return SecretStr(cleaned) if cleaned else None
+        return value
+
+    @field_validator("SEARXNG_BASE_URL")
+    @classmethod
+    def _validate_searxng_url(cls, v: str) -> str:
+        cleaned = v.strip().rstrip("/")
+        if not (cleaned.startswith("http://") or cleaned.startswith("https://")):
+            raise ConfigurationError(f"SEARXNG_BASE_URL must begin with http:// or https://: {v}")
+        return cleaned
+
+    # -------------------------------------------------------------------------
+    # Model Validators: Model Routing & Precedence
+    # -------------------------------------------------------------------------
+    @model_validator(mode="before")
+    @classmethod
+    def _resolve_model_routing(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+
+        # Normalize legacy fallback
+        legacy = data.get("OPENAI_MODEL")
+        if legacy is not None and not str(legacy).strip():
+            legacy = None
+
+        extraction = data.get("EXTRACTION_MODEL")
+        if extraction is not None and not str(extraction).strip():
+            extraction = None
+
+        creative = data.get("CREATIVE_MODEL")
+        if creative is not None and not str(creative).strip():
+            creative = None
+
+        used_legacy = False
+
+        if extraction is None:
+            if legacy is not None:
+                data["EXTRACTION_MODEL"] = str(legacy).strip()
+                used_legacy = True
+            else:
+                data["EXTRACTION_MODEL"] = "gpt-4o-mini"
+        else:
+            data["EXTRACTION_MODEL"] = str(extraction).strip()
+
+        if creative is None:
+            if legacy is not None:
+                data["CREATIVE_MODEL"] = str(legacy).strip()
+                used_legacy = True
+            else:
+                data["CREATIVE_MODEL"] = "gpt-4o"
+        else:
+            data["CREATIVE_MODEL"] = str(creative).strip()
+
+        if used_legacy:
+            warnings.warn(
+                "OPENAI_MODEL is deprecated and will be removed in a future release. "
+                "Specify EXTRACTION_MODEL and CREATIVE_MODEL explicitly instead.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+
+        return data
+
+    @model_validator(mode="after")
+    def _validate_bounds(self) -> Settings:
+        if self.MIN_IMAGE_PROMPTS > self.MAX_IMAGE_PROMPTS:
+            raise ConfigurationError(
+                f"Contradictory image prompt bounds: MIN_IMAGE_PROMPTS ({self.MIN_IMAGE_PROMPTS}) "
+                f"cannot exceed MAX_IMAGE_PROMPTS ({self.MAX_IMAGE_PROMPTS})."
+            )
+
+        if not (20 <= self.TARGET_DURATION_SECONDS <= 45):
+            raise ConfigurationError(
+                f"TARGET_DURATION_SECONDS ({self.TARGET_DURATION_SECONDS}) must be between 20 and 45 seconds."
+            )
+
+        return self
+
+    # -------------------------------------------------------------------------
+    # Helper Methods: Role Routing & Operational Validation
+    # -------------------------------------------------------------------------
+    def get_model_for_role(self, role: str) -> str:
+        """Resolve model identifier for a specific pipeline task role.
+
+        Raises ValueError if an unknown role is requested.
+        """
+        role_key = role.strip().lower()
+        if role_key in {
+            "extraction",
+            "audit",
+            "evidence_extraction",
+            "support_audit",
+            "claim_extraction",
+        }:
+            return self.EXTRACTION_MODEL
+        elif role_key in {
+            "creative",
+            "hooks",
+            "hook_generation",
+            "scripts",
+            "script_variants",
+            "storyboard",
+            "visual_prompts",
+            "critique",
+            "editorial_critique",
+        }:
+            return self.CREATIVE_MODEL
+        else:
+            raise ValueError(
+                f"Unknown task role: '{role}'. Supported roles are 'extraction' and 'creative'."
+            )
+
+    def validate_for_live_generation(self) -> None:
+        """Ensure credentials required for live LLM generation are present."""
+        if not self.OPENAI_API_KEY or not self.OPENAI_API_KEY.get_secret_value().strip():
+            raise ConfigurationError(
+                "OPENAI_API_KEY is required for live text generation. "
+                "Provide it via .env or environment variable."
+            )
+
+    def get_provider_status(self) -> dict[str, str]:
+        """Report degraded or operational status for all configured providers."""
+        status = {}
+        if self.OPENAI_API_KEY and self.OPENAI_API_KEY.get_secret_value().strip():
+            status["openai"] = "ready"
+        else:
+            status["openai"] = "unconfigured (live generation disabled)"
+
+        if self.SEARXNG_ENABLED:
+            status["searxng"] = f"enabled ({self.SEARXNG_BASE_URL})"
+        else:
+            status["searxng"] = "disabled"
+
+        if self.YOUTUBE_API_KEY and self.YOUTUBE_API_KEY.get_secret_value().strip():
+            status["youtube"] = "ready"
+        else:
+            status["youtube"] = "degraded (enrichment disabled, missing YOUTUBE_API_KEY)"
+
+        if self.NASA_API_KEY and self.NASA_API_KEY.get_secret_value().strip():
+            status["nasa"] = "ready"
+        else:
+            status["nasa"] = "demo (using DEMO_KEY with public rate limits)"
+
+        if self.TAVILY_ENABLED:
+            if self.TAVILY_API_KEY and self.TAVILY_API_KEY.get_secret_value().strip():
+                status["tavily"] = "ready"
+            else:
+                status["tavily"] = "degraded (enabled but missing TAVILY_API_KEY)"
+        else:
+            status["tavily"] = "disabled"
+
+        return status
+
+    def validate_academic_filters(self) -> dict[str, Any]:
+        """Validate and return academic filters YAML configuration."""
+        path = self.ACADEMIC_FILTER_PATH
+        if not path.is_file():
+            raise ConfigurationError(f"Academic filter configuration not found at: {path}")
+
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = yaml.safe_load(f)
+        except Exception as e:
+            raise ConfigurationError(f"Failed to parse academic filters YAML: {e}") from e
+
+        if not isinstance(data, dict):
+            raise ConfigurationError(f"Academic filters YAML must contain a dictionary: {path}")
+
+        mode = data.get("mode")
+        if mode not in {"soft", "hard"}:
+            raise ConfigurationError(
+                f"Academic filter file mode must be 'soft' or 'hard', got: '{mode}'"
+            )
+
+        if "positive_terms" not in data or not isinstance(data["positive_terms"], list):
+            raise ConfigurationError("Academic filters file missing 'positive_terms' list")
+
+        if "negative_terms" not in data or not isinstance(data["negative_terms"], list):
+            raise ConfigurationError("Academic filters file missing 'negative_terms' list")
+
+        return data
+
+
+# -----------------------------------------------------------------------------
+# Lazy Singleton Management
+# -----------------------------------------------------------------------------
+_SETTINGS_INSTANCE: Settings | None = None
+
+
+def get_settings(**overrides: Any) -> Settings:
+    """Retrieve application settings instance (lazy loaded, cached unless overrides provided).
+
+    Args:
+        **overrides: Explicit overrides (e.g. during testing). When provided,
+                     returns a new Settings instance without mutating the cache.
+    """
+    global _SETTINGS_INSTANCE
+
+    if overrides:
+        instance = Settings(**overrides)
+        _register_secrets_from_settings(instance)
+        return instance
+
+    if _SETTINGS_INSTANCE is None:
+        _SETTINGS_INSTANCE = Settings()
+        _register_secrets_from_settings(_SETTINGS_INSTANCE)
+
+    return _SETTINGS_INSTANCE
+
+
+def reset_settings() -> None:
+    """Reset the cached settings instance. Primarily used in test isolation."""
+    global _SETTINGS_INSTANCE
+    _SETTINGS_INSTANCE = None
+
+
+def _register_secrets_from_settings(s: Settings) -> None:
+    """Register all non-empty API keys with the redaction utility."""
+    for key in (s.OPENAI_API_KEY, s.YOUTUBE_API_KEY, s.NASA_API_KEY, s.TAVILY_API_KEY):
+        if key:
+            register_secret(key.get_secret_value())

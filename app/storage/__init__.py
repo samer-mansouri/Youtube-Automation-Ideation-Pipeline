@@ -1,1 +1,81 @@
-"""Persistence, SQLite database models, cache, and usage ledger storage."""
+"""SQLite storage layer, repositories, cache service, and budget ledger."""
+
+from app.storage.budget import (
+    OPENAI_PRICING_2024_08,
+    BudgetExceededError,
+    BudgetService,
+    calculate_openai_cost,
+    estimate_package_cost,
+    get_quota_date,
+)
+from app.storage.cache import CacheService
+from app.storage.db import (
+    CURRENT_SCHEMA_VERSION,
+    DatabaseManager,
+    DatabaseSchemaMismatchError,
+)
+from app.storage.models import (
+    Base,
+    BudgetReservationModel,
+    CandidateModel,
+    CandidateSightingModel,
+    DailyUsageModel,
+    DuplicateDecisionModel,
+    HookModel,
+    ProjectModel,
+    ProviderCacheModel,
+    ResearchPacketModel,
+    RunModel,
+    SchemaVersionModel,
+    ScriptVariantModel,
+    ShortlistSnapshotModel,
+    SourceDocumentModel,
+)
+from app.storage.repository import (
+    CandidateRepository,
+    ContentRepository,
+    DuplicateDecisionRepository,
+    ProjectRepository,
+    ResearchRepository,
+    RunRepository,
+    ShortlistRepository,
+    SourceDocumentRepository,
+    StorageRepository,
+)
+
+__all__ = [
+    "CURRENT_SCHEMA_VERSION",
+    "DatabaseManager",
+    "DatabaseSchemaMismatchError",
+    "Base",
+    "CandidateModel",
+    "CandidateSightingModel",
+    "DailyUsageModel",
+    "DuplicateDecisionModel",
+    "HookModel",
+    "ProjectModel",
+    "ProviderCacheModel",
+    "ResearchPacketModel",
+    "RunModel",
+    "SchemaVersionModel",
+    "ScriptVariantModel",
+    "ShortlistSnapshotModel",
+    "SourceDocumentModel",
+    "BudgetReservationModel",
+    "CandidateRepository",
+    "ContentRepository",
+    "DuplicateDecisionRepository",
+    "ProjectRepository",
+    "ResearchRepository",
+    "RunRepository",
+    "ShortlistRepository",
+    "SourceDocumentRepository",
+    "StorageRepository",
+    "CacheService",
+    "BudgetService",
+    "BudgetExceededError",
+    "calculate_openai_cost",
+    "estimate_package_cost",
+    "get_quota_date",
+    "OPENAI_PRICING_2024_08",
+]

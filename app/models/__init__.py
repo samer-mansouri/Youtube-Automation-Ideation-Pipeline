@@ -1,1 +1,127 @@
-"""Domain models and schemas for Future Science Shorts Ideation Engine."""
+"""Domain models, schemas, and typed contracts for Future Science Shorts Engine."""
+
+from __future__ import annotations
+
+from app.models.base import (
+    DomainBaseModel,
+    generate_candidate_id,
+    generate_project_id,
+    normalize_canonical_url,
+    utc_now,
+)
+from app.models.candidate import (
+    Candidate,
+    CandidateProvenance,
+    CandidateScore,
+    ProcessingStatus,
+)
+from app.models.diagnostics import (
+    ProviderResult,
+    ProviderStatusEnum,
+    QualityAssessment,
+    QualityCriterionScore,
+    RunManifest,
+    UsageRecord,
+    ValidationIssue,
+    ValidationSeverity,
+)
+from app.models.drafts import (
+    HookCandidateDraft,
+    HookGenerationDraft,
+    QualityAuditDraft,
+    QualityCriterionDraft,
+    SceneDraftItem,
+    ScriptBeatDraft,
+    ScriptGenerationDraft,
+    ScriptVariantDraft,
+    StoryboardDraft,
+)
+from app.models.hook import (
+    HookArchetype,
+    HookCandidate,
+    RubricScores,
+)
+from app.models.payload import (
+    IdeationPayload,
+)
+from app.models.research import (
+    ClaimEvidence,
+    EvidenceReference,
+    EvidenceStatus,
+    ResearchPacket,
+)
+from app.models.scene import (
+    DepictionType,
+    FocusPoint,
+    SceneDraft,
+    VisualRole,
+)
+from app.models.script import (
+    NarrativeRole,
+    ScriptBeat,
+    ScriptVariant,
+)
+from app.models.source import (
+    ExtractedPassage,
+    ExtractionStatus,
+    SourceDocument,
+    SourceType,
+)
+
+__all__ = [
+    # Base helpers
+    "DomainBaseModel",
+    "generate_candidate_id",
+    "generate_project_id",
+    "normalize_canonical_url",
+    "utc_now",
+    # Candidate
+    "Candidate",
+    "CandidateProvenance",
+    "CandidateScore",
+    "ProcessingStatus",
+    # Source
+    "SourceDocument",
+    "SourceType",
+    "ExtractionStatus",
+    "ExtractedPassage",
+    # Research
+    "ClaimEvidence",
+    "EvidenceReference",
+    "EvidenceStatus",
+    "ResearchPacket",
+    # Hook
+    "HookArchetype",
+    "HookCandidate",
+    "RubricScores",
+    # Script
+    "NarrativeRole",
+    "ScriptBeat",
+    "ScriptVariant",
+    # Scene
+    "DepictionType",
+    "FocusPoint",
+    "SceneDraft",
+    "VisualRole",
+    # Payload
+    "IdeationPayload",
+    # Diagnostics
+    "ProviderResult",
+    "ProviderStatusEnum",
+    "QualityAssessment",
+    "QualityCriterionScore",
+    "RunManifest",
+    "UsageRecord",
+    "ValidationIssue",
+    "ValidationSeverity",
+    # Drafts
+    "HookCandidateDraft",
+    "HookGenerationDraft",
+    "QualityAuditDraft",
+    "QualityCriterionDraft",
+    "SceneDraftItem",
+    "ScriptBeatDraft",
+    "ScriptGenerationDraft",
+    "ScriptVariantDraft",
+    "StoryboardDraft",
+]
