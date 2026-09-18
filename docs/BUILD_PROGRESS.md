@@ -1,0 +1,27 @@
+# Build Progress Tracker — Future Science Shorts Engine
+
+This tracker records the implementation status of all fifteen sequential build stages.
+
+| Stage | Deliverable / Focus | Status | Tests Passed | Notes |
+| :---: | :--- | :---: | :---: | :--- |
+| **01** | **Repository foundation, packaging, offline test baseline** | **Complete** | Yes | pyproject.toml, app modules, zero-network CLI, conftest guard, secret protection |
+| 02 | Configuration, safe secret import, redacted diagnostics | Pending | — | Pydantic settings, `scripts/setup_env_from_keys.py`, log redaction |
+| 03 | Typed domain models and shared text utilities | Pending | — | Pydantic v2 schemas, Unicode tokenizer, trigger offset matching |
+| 04 | SQLite storage, cache, persistent usage budgets | Pending | — | SQLAlchemy 2, quota ledgers, shared OpenAI ceilings |
+| 05 | RSS ingestion and configurable feed registry | Pending | — | Academic triage with soft/hard scoring, feed registry |
+| 06 | NASA topic adapter | Pending | — | Documented NASA endpoints, topic normalization |
+| 07 | SearXNG-only Docker setup and budgeted web search | Pending | — | `compose.yml` (SearXNG only on 127.0.0.1:8080), Tavily fallback |
+| 08 | YouTube public-metadata research with quota limits | Pending | — | Public metadata signals, strict per-candidate queries and daily ceilings |
+| 09 | Candidate normalization, filtering, ranking | Pending | — | Preliminary ranking, frozen top-5 shortlist, separate enriched scores |
+| 10 | Explainable exact and near-duplicate detection | Pending | — | Lexical and semantic seams, deduplication reasons |
+| 11 | Safe source retrieval, research, claim grounding | Pending | — | SSRF-safe retrieval, extraction model routing (`gpt-4o-mini`), claim ledger |
+| 12 | Hook generation and selection | Pending | — | Creative model routing (`gpt-4o`), 5 hook archetypes, rubric scoring |
+| 13 | Script variants and adaptive image-prompt storyboard | Pending | — | 2 script variants, dynamic 6–14 scene prompts, token phrase triggers |
+| 14 | Validation, quality checks, bounded generation workflow | Pending | — | Structural rules, evidence audit, bounded retry loop, atomic JSON/MD export |
+| 15 | Final CLI wiring, exports, CI, documentation, acceptance | Pending | — | CLI commands (`health`, `demo`, `discover`, `shortlist`, `generate`, `validate`) |
+
+---
+
+## Current Status Summary
+- **Active Stage**: Stage 01 Complete.
+- **Next Stage**: Stage 02 — Configuration and safe `keys.txt` import.

@@ -1,0 +1,33 @@
+# Defense in depth: Never include secrets or local environment in Docker builds
+keys.txt
+keys.*.txt
+*.key
+*.pem
+secrets.*
+.env
+.env.*
+!.env.example
+
+# Local environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local data, outputs, and logs
+data/
+output/
+logs/
+*.log
+
+# Git repository
+.git/
+.gitignore
+
+# Tests and documentation
+tests/
+docs/
