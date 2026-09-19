@@ -127,6 +127,38 @@ class DatabaseManager:
                         f"Expected: '{CURRENT_SCHEMA_VERSION}'. "
                         f"Please back up your database file at '{backup_target}' before migrating."
                     )
+            # Apply additive column migrations for databases created before
+            # these columns were added (safe to run on every startup).
+            self._apply_additive_migrations()
+
+    def _apply_additive_migrations(self) -> None:
+        """Apply safe, additive ALTER TABLE migrations for pre-existing databases.
+
+        Each statement is run independently. SQLite raises ``OperationalError``
+        when a column already exists, so we catch and ignore that specific error
+        to make every migration idempotent (safe to re-run on every startup).
+        """
+        additive_stmts = [
+            # Stage 10: metadata_json added to duplicate_decisions
+            "ALTER TABLE duplicate_decisions ADD COLUMN metadata_json TEXT",
+            # Stage 12: qualification added to hooks
+            "ALTER TABLE hooks ADD COLUMN qualification TEXT",
+            # Stage 13: scenes_json, style_guide_json, evaluation_json added to script_variants
+            "ALTER TABLE script_variants ADD COLUMN scenes_json TEXT",
+            "ALTER TABLE script_variants ADD COLUMN style_guide_json TEXT",
+            "ALTER TABLE script_variants ADD COLUMN evaluation_json TEXT",
+        ]
+        with self.engine.connect() as conn:
+            for stmt in additive_stmts:
+                try:
+                    conn.exec_driver_sql(stmt)
+                    conn.exec_driver_sql("COMMIT")
+                except Exception:
+                    # Column already exists or table doesn't exist yet — both fine.
+                    try:
+                        conn.exec_driver_sql("ROLLBACK")
+                    except Exception:
+                        pass
 
     @contextmanager
     def session(self) -> Generator[Session, None, None]:

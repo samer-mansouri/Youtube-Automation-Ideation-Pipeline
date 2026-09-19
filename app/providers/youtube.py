@@ -78,6 +78,40 @@ class YouTubeClient:
             return self._external_client
         return httpx.Client(timeout=self.timeout_seconds)
 
+    def check_health(self, live: bool = False) -> dict[str, Any]:
+        """Check YouTube API configuration and endpoint reachability."""
+        if not self.api_key or not self.api_key.strip():
+            return {"status": "disabled", "detail": "Missing or empty YOUTUBE_API_KEY."}
+        if not live:
+            return {"status": "ok", "detail": "Configuration valid (offline check)."}
+        client = self._get_client()
+        try:
+            resp = client.get(
+                f"{self.base_url}/videos",
+                params={
+                    "part": "id",
+                    "chart": "mostPopular",
+                    "maxResults": 1,
+                    "key": self.api_key,
+                },
+            )
+            if resp.status_code == 200:
+                return {"status": "ok", "detail": "YouTube Data API reachable and key accepted."}
+            err_data = {}
+            try:
+                err_data = resp.json().get("error", {})
+            except Exception:
+                pass
+            return {
+                "status": "failed",
+                "detail": err_data.get("message", f"HTTP {resp.status_code}"),
+            }
+        except Exception as exc:
+            return {"status": "failed", "detail": str(exc)}
+        finally:
+            if self._external_client is None:
+                client.close()
+
     def search_video_ids(
         self,
         query: str,

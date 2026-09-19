@@ -148,6 +148,21 @@ class SearxngClient:
             headers={"User-Agent": "FutureScienceShortsEngine/1.0"},
         )
 
+    def check_health(self) -> bool:
+        """Check if SearXNG service is reachable."""
+        client = self._get_client()
+        try:
+            resp = client.get(f"{self.base_url}/healthz")
+            if resp.status_code == 200:
+                return True
+            resp = client.get(f"{self.base_url}/")
+            return resp.status_code in (200, 301, 302)
+        except Exception:
+            return False
+        finally:
+            if self._external_client is None:
+                client.close()
+
     def search(
         self,
         query: str,
@@ -350,6 +365,20 @@ class TavilyClient:
             follow_redirects=False,
             headers={"User-Agent": "FutureScienceShortsEngine/1.0"},
         )
+
+    def check_health(self) -> bool:
+        """Check if Tavily client is configured and endpoint is reachable."""
+        if not self.api_key:
+            return False
+        client = self._get_client()
+        try:
+            resp = client.get(self.base_url)
+            return resp.status_code < 500
+        except Exception:
+            return False
+        finally:
+            if self._external_client is None:
+                client.close()
 
     def search(
         self,

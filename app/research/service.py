@@ -15,11 +15,12 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
+import unicodedata
 from collections.abc import Callable
 from datetime import UTC, datetime
 
 from app.config import Settings, get_settings
-from app.discovery.normalization import normalize_text
 from app.models.base import utc_now
 from app.models.candidate import Candidate
 from app.models.drafts import ResearchSynthesisDraft
@@ -27,6 +28,7 @@ from app.models.research import (
     ClaimEvidence,
     EvidenceReference,
     EvidenceStatus,
+    ExcerptMatchClassification,
     ResearchPacket,
 )
 from app.models.source import ExtractionStatus, SourceDocument, SourceType
@@ -53,15 +55,96 @@ CRITICAL SECURITY RULES:
 """
 
 
-def verify_excerpt_in_source(excerpt: str, source_text: str) -> bool:
-    """Check whether a quoted excerpt exists verbatim in the source document under whitespace normalization."""
+def normalize_text_for_exact_match(text: str) -> str:
+    """Normalize text while strictly preserving words, negation, numbers, decimals, signs, percentages, and units."""
+    if not text:
+        return ""
+    # Unicode NFKC normalization
+    s = unicodedata.normalize("NFKC", text)
+    # Smart quotes and prime symbols to standard ascii quotes
+    s = re.sub(r"[\u201c\u201d\u201e\u201f\u00ab\u00bb\u2033\u2036]", '"', s)
+    s = re.sub(r"[\u2018\u2019\u201a\u201b\u2032\u2035`]", "'", s)
+    # Dashes and minus to hyphen
+    s = re.sub(r"[\u2013\u2014\u2015\u2212]", "-", s)
+    # Collapse whitespace
+    s = re.sub(r"\s+", " ", s)
+    return s.strip()
+
+
+def classify_excerpt_match(
+    excerpt: str, source_text: str
+) -> tuple[ExcerptMatchClassification, str | None]:
+    """Classify the match quality of a quoted excerpt against source text.
+
+    Tiers:
+    - EXACT: Literal verbatim substring exists in the retrieved source.
+    - NORMALIZED_EXACT: Matches after Unicode NFKC, smart quotes, line-breaks,
+      and whitespace collapsing, strictly preserving words, negation, numbers,
+      decimals, signs, percentages, and units (including harmless trailing sentence punct).
+    - FUZZY_CANDIDATE: Heuristic overlap locating a probable passage for human review,
+      but cannot independently support a factual claim.
+    - NOT_FOUND: Excerpt has no substantial presence in source.
+
+    Returns:
+        (classification: ExcerptMatchClassification, matched_span: str | None)
+    """
     if not excerpt or not source_text:
-        return False
+        return ExcerptMatchClassification.NOT_FOUND, None
 
-    norm_excerpt = " ".join(normalize_text(excerpt).lower().split())
-    norm_source = " ".join(normalize_text(source_text).lower().split())
+    # Tier 1: Literal exact match
+    if excerpt in source_text:
+        return ExcerptMatchClassification.EXACT, excerpt
 
-    return norm_excerpt in norm_source
+    norm_source = normalize_text_for_exact_match(source_text)
+    norm_excerpt = normalize_text_for_exact_match(excerpt)
+
+    # Tier 2: Normalized exact match (case-insensitive substring)
+    idx = norm_source.lower().find(norm_excerpt.lower())
+    if idx != -1:
+        matched = norm_source[idx : idx + len(norm_excerpt)]
+        return ExcerptMatchClassification.NORMALIZED_EXACT, matched
+
+    # Tier 2b: Harmless trailing sentence punctuation difference (.,;: )
+    trimmed_excerpt = norm_excerpt.rstrip(".,;: ")
+    if len(trimmed_excerpt) >= 4:
+        pattern = r"(?:\b|(?<=\W))" + re.escape(trimmed_excerpt) + r"(?:\b|(?=\W))"
+        m = re.search(pattern, norm_source, flags=re.IGNORECASE)
+        if m:
+            return ExcerptMatchClassification.NORMALIZED_EXACT, m.group(0)
+
+    # Tier 2c: Quote punctuation tolerance (single/double quotes around terms)
+    s_no_quotes = re.sub(r"['\"]", "", norm_source)
+    e_no_quotes = re.sub(r"['\"]", "", norm_excerpt)
+    if len(e_no_quotes) >= 4 and e_no_quotes.lower() in s_no_quotes.lower():
+        return ExcerptMatchClassification.NORMALIZED_EXACT, e_no_quotes
+
+    # Tier 3: Fuzzy candidate match (for human/model review assistance only)
+    e_words = [w for w in re.sub(r"[^\w\s]", " ", norm_excerpt.lower()).split() if w]
+    s_words = [w for w in re.sub(r"[^\w\s]", " ", norm_source.lower()).split() if w]
+    n = len(e_words)
+    if n >= 2 and len(s_words) >= 1:
+        e_set = set(e_words)
+        window_size = min(n, len(s_words))
+        for i in range(len(s_words) - window_size + 1):
+            window = s_words[i : i + window_size]
+            overlap = sum(1 for w in window if w in e_set)
+            if overlap / n >= 0.60:
+                return ExcerptMatchClassification.FUZZY_CANDIDATE, " ".join(window)
+
+    return ExcerptMatchClassification.NOT_FOUND, None
+
+
+def verify_excerpt_in_source(excerpt: str, source_text: str) -> bool:
+    """Check whether a quoted excerpt is verified verbatim or normalized-exact in source.
+
+    Accepts ONLY EXACT and NORMALIZED_EXACT classifications.
+    FUZZY_CANDIDATE and NOT_FOUND return False.
+    """
+    classification, _ = classify_excerpt_match(excerpt, source_text)
+    return classification in (
+        ExcerptMatchClassification.EXACT,
+        ExcerptMatchClassification.NORMALIZED_EXACT,
+    )
 
 
 class ResearchService:
@@ -132,11 +215,12 @@ class ResearchService:
         if self.search_service and max_corroborating_sources > 0:
             search_query = f"{candidate.title} {candidate.category or ''}".strip()
             try:
-                search_results, _ = self.search_service.search(
+                search_exec = self.search_service.search(
                     query=search_query,
                     run_id=run_id,
                     max_results=max_corroborating_sources,
                 )
+                search_results = search_exec.results
                 for res in search_results:
                     if str(res.url) == str(candidate.canonical_url):
                         continue
@@ -181,7 +265,9 @@ class ResearchService:
         # 3. Format source documents for LLM extraction prompt
         source_prompt_parts = []
         for doc in extracted_docs:
-            doc_text = doc.relevant_passages[0].text if doc.relevant_passages else ""
+            doc_text = (
+                "\n\n".join(p.text for p in doc.relevant_passages) if doc.relevant_passages else ""
+            )
             source_prompt_parts.append(
                 f'<source_document id="{doc.id}" publisher="{doc.publisher}" type="{doc.source_type.value}">\n'
                 f"<url>{doc.url}</url>\n"
@@ -216,6 +302,7 @@ class ResearchService:
         for c_draft in all_draft_claims:
             verified_refs: list[EvidenceReference] = []
             has_hallucinated_excerpt = False
+            has_fuzzy_only_excerpt = False
             has_preprint_source = False
 
             for ref_draft in c_draft.evidence_references:
@@ -231,16 +318,28 @@ class ResearchService:
                     continue
 
                 doc_full_text = (
-                    target_doc.relevant_passages[0].text if target_doc.relevant_passages else ""
+                    " ".join(p.text for p in target_doc.relevant_passages)
+                    if target_doc.relevant_passages
+                    else ""
                 )
-                if not verify_excerpt_in_source(ref_draft.exact_excerpt, doc_full_text):
+                classification, match_span = classify_excerpt_match(
+                    ref_draft.exact_excerpt, doc_full_text
+                )
+                if classification not in (
+                    ExcerptMatchClassification.EXACT,
+                    ExcerptMatchClassification.NORMALIZED_EXACT,
+                ):
                     logger.warning(
-                        "Claim '%s' cited excerpt not found in document '%s': '%s'",
+                        "Claim '%s' cited excerpt not verified (tier=%s) in doc '%s': '%s'",
                         c_draft.claim_id,
+                        classification.value,
                         target_doc.id,
                         ref_draft.exact_excerpt[:50],
                     )
-                    has_hallucinated_excerpt = True
+                    if classification == ExcerptMatchClassification.FUZZY_CANDIDATE:
+                        has_fuzzy_only_excerpt = True
+                    else:
+                        has_hallucinated_excerpt = True
                     continue
 
                 if target_doc.source_type == SourceType.PREPRINT:
@@ -249,8 +348,9 @@ class ResearchService:
                 verified_refs.append(
                     EvidenceReference(
                         source_document_id=ref_draft.source_document_id,
-                        exact_excerpt=ref_draft.exact_excerpt,
+                        exact_excerpt=match_span or ref_draft.exact_excerpt,
                         locator=ref_draft.locator,
+                        match_classification=classification,
                     )
                 )
 
@@ -262,12 +362,15 @@ class ResearchService:
 
             final_status = raw_status
             qualification = c_draft.qualification
-
             uncertainty_notes = c_draft.uncertainty_notes
+
             if not verified_refs:
                 final_status = EvidenceStatus.UNSUPPORTED
-                uncertainty_notes = f"{uncertainty_notes or ''} [No cited quotes could be verified in source documents]".strip()
-            elif has_hallucinated_excerpt:
+                if has_fuzzy_only_excerpt:
+                    uncertainty_notes = f"{uncertainty_notes or ''} [Fuzzy candidate quote only; exact quote not verified in source]".strip()
+                else:
+                    uncertainty_notes = f"{uncertainty_notes or ''} [No cited quotes could be verified in source documents]".strip()
+            elif has_fuzzy_only_excerpt or has_hallucinated_excerpt:
                 final_status = EvidenceStatus.QUALIFIED
                 qualification = f"{qualification or ''} [Note: some cited excerpts were not verified in source text]".strip()
 

@@ -278,6 +278,9 @@ def generate_script_variants(
     uncertainties_text = "\n".join(f"- {u}" for u in brief.uncertainties) or "- None stated"
     visuals_text = "\n".join(f"- {v}" for v in brief.visual_facts) or "- None stated"
 
+    valid_claim_ids = [c["claim_id"] for c in brief.supported_claims]
+    valid_ids_str = ", ".join(valid_claim_ids) if valid_claim_ids else "None"
+
     user_prompt = (
         f"Topic: {brief.topic_title}\n"
         f"Summary: {brief.topic_summary}\n\n"
@@ -287,12 +290,14 @@ def generate_script_variants(
         f"Supported Scientific Claims:\n{claims_text}\n\n"
         f"Uncertainties & Caveats (must NOT be erased):\n{uncertainties_text}\n\n"
         f"Confirmed Visual Facts:\n{visuals_text}\n\n"
+        f"Allowed Claim IDs: [{valid_ids_str}]\n\n"
         f"Requirements:\n"
         f"- Generate {requested_variants} distinct script variants.\n"
         f"- Target duration: {brief.target_duration_seconds}s (bounds: {brief.allowed_duration_bounds[0]}-{brief.allowed_duration_bounds[1]}s).\n"
         f"- Target words: {brief.preferred_word_bounds[0]}-{brief.preferred_word_bounds[1]} words total at {brief.target_wpm} WPM.\n"
         f"- Exactly 5 beats per variant: hook -> setup -> escalation -> payoff -> resolution.\n"
         f"- Beat 1 MUST use the exact chosen hook text verbatim.\n"
+        f"- Only cite valid claim IDs from [{valid_ids_str}]. Do NOT invent new claim IDs.\n"
     )
 
     # 2. Call LLM for Structured Script Variants

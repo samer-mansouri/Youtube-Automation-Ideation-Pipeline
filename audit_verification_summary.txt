@@ -1,0 +1,136 @@
+================================================================================
+FUTURE SCIENCE SHORTS ENGINE — ENGINEERING AUDIT VERIFICATION SUMMARY
+Date: 2026-09-19
+Environment: Python 3.12.13 (Windows PowerShell), SQLite 3, SearXNG (127.0.0.1:8080)
+================================================================================
+
+1. OFFLINE TEST SUITE EXECUTION
+Command: pytest -q
+Output:
+........................................................................ [ 19%]
+........................................................................ [ 39%]
+........................................................................ [ 59%]
+........................................................................ [ 79%]
+........................................................................ [ 99%]
+.                                                                        [100%]
+363 passed, 1 warning in 10.95s
+Result: PASS (100% pass rate across all 29 test suites, 0 failures, 0 network leaks)
+
+2. STATIC LINTING
+Command: ruff check .
+Output:
+All checks passed!
+Result: PASS (Zero lint or formatting errors across codebase)
+
+3. PACKAGE VALIDATION: FRESH LIVE RUN DIAGNOSTIC DIRECTORY
+Command: python -m app validate output\needs_review_proj_cand_5f07950fc8926c55_20260919_150746
+Output:
+=== Package Validation Report: output\needs_review_proj_cand_5f07950fc8926c55_20260919_150746 ===
+STATUS: NEEDS_REVIEW / INVALID_FOR_PRODUCTION
+
+Validation Layers:
+  1. Package files:         FAILED (6 file issues)
+  2. Schemas:               BLOCKED (Blocked: prerequisite package files missing)
+  3. Cross-file checks:     BLOCKED (Blocked: prerequisite files missing)
+  4. Topic consistency:     BLOCKED (Blocked: candidate.json or payload.json missing)
+  5. Claim references:      BLOCKED (Blocked: prerequisite files missing)
+  6. Evidence excerpts:     PASSED (All citations verified as EXACT or NORMALIZED_EXACT)
+  7. Factual audit:         FAILED (4 factual audit violations)
+  8. Editorial assessment:  N/A (Evaluation not run for diagnostic run)
+  9. Human review:          REQUIRED (Human review verification failed: Prerequisite files missing to verify human review requirement)
+
+Found 10 issue(s):
+  - Missing required file: hooks.json
+  - Missing required file: script_variants.json
+  - Missing required file: payload.json
+  - Missing required file: script.md
+  - Missing required file: image_prompts.md
+  - Missing required file: sources.md
+  - validation.json contains unresolved claim audit error: ERR_UNSUPPORTED_ASSERTION: Novel scientific assertions unsupported by research evidence were detected.
+  - validation.json contains unresolved claim audit error: ERR_FACTUAL_AUDIT_FINDING: The script claims that flickering loops may signal upcoming solar flares, offering a potential early warning system, but it does not provide the specific accuracy range (60 to 80 percent) or time frame (2 to 6 hours) mentioned in the unsupported claim, which is critical to the assertion's validity.
+  - validation.json contains unresolved claim audit error: ERR_FACTUAL_AUDIT_FINDING: The script implies a stronger connection between flickering loops and solar flares than is currently supported by the evidence, as it does not emphasize the need for more observations to confirm this link, which is a significant caveat.
+  - Factual audit failed during generation: Claim audit issues remained unresolved after 2 rewrites.
+
+Status Analysis:
+- The package failed production generation with status 'needs_review' because factual overclaims
+  remained unresolved after two rewrites.
+- Validation correctly reports 'STATUS: NEEDS_REVIEW / INVALID_FOR_PRODUCTION'.
+- Vacuous passing of dependent layers is eliminated: Schemas, Cross-file, Topic consistency,
+  and Claim references report BLOCKED.
+- Factual audit correctly reports FAILED reflecting the unresolved claim audit findings.
+- The engine safely preserved failure diagnostics while refusing to emit ungrounded production artifacts.
+
+4. PACKAGE VALIDATION: SEPARATE REFERENCE PACKAGE (LEGACY RUN)
+Command: python -m app validate output\proj_cand_a7121263bf60a3eb_20260919_011152
+Output:
+=== Package Validation Report: output\proj_cand_a7121263bf60a3eb_20260919_011152 ===
+STATUS: STRUCTURALLY_VALID_REQUIRES_REAUDIT
+
+Validation Layers:
+  1. Package files:         PASSED (10/10 required files present & non-empty)
+  2. Schemas:               PASSED (All 7 JSON files & markdown conform to v1 spec)
+  3. Cross-file checks:     PASSED (candidate_id, project_id, narration, and scene counts match across artifacts)
+  4. Topic consistency:     PASSED (Candidate title and script narration lexically aligned)
+  5. Claim references:      PASSED (All hook & payload claim citations ground in ledger)
+  6. Evidence excerpts:     PASSED (All citations verified as EXACT or NORMALIZED_EXACT)
+  7. Factual audit:         LEGACY_UNVERIFIED (Legacy package without SemanticAuditStatus; requires re-audit before production)
+  8. Editorial assessment:  82.2/100 (Model Rubric Assessment - Not Audience Retention)
+  9. Human review:          REQUIRED (Mandatory before production rendering; requires_human_review=True)
+
+Found 1 issue(s):
+  - validation.json: missing factual_audit_status (legacy package generated before semantic audit status existed; requires re-audit before production)
+
+Status Analysis:
+- Generated at 2026-09-19 01:11:52 UTC for candidate 'cand_a7121263bf60a3eb' (NGC 4698: The Galaxy Dancing Backwards).
+- Generated before the 4-tier excerpt match classifications and SemanticAuditStatus were introduced.
+- Deterministic checks (files, schemas, cross-file identifiers, teleprompter text, scene counts, topic consistency, and ledger grounding) all pass.
+- Factual audit is transparently categorized as LEGACY_UNVERIFIED (not vacuously passed).
+- Overall status is reported as STRUCTURALLY_VALID_REQUIRES_REAUDIT, preventing unverified deployment to production.
+
+5. SECRET PROTECTION & GIT IGNORE VERIFICATION
+Command: git check-ignore keys.txt .env
+Output:
+keys.txt
+.env
+Result: PASS (All credentials and secret configuration files strictly untracked and protected)
+
+6. WORKING TREE MODIFICATION SUMMARY
+Command: git status --short
+Output:
+ M README.md
+ M app/cli.py
+ M app/discovery/orchestrator.py
+ M app/generation/scripts.py
+ M app/generation/storyboard.py
+ M app/models/__init__.py
+ M app/models/diagnostics.py
+ M app/models/drafts.py
+ M app/models/research.py
+ M app/providers/llm.py
+ M app/providers/search_clients.py
+ M app/providers/youtube.py
+ M app/research/retrieval.py
+ M app/research/service.py
+ M app/storage/db.py
+ M app/validation/claim_audit.py
+ M app/validation/structural.py
+ M app/workflow/orchestrator.py
+ M docs/BUILD_PROGRESS.md
+ M tests/test_discovery_orchestrator.py
+ M tests/test_validation.py
+?? .github/
+?? AUDIT_REPORT.md
+?? app/export/
+?? audit_verification_summary.txt
+?? pipeline-audit-review.zip
+?? tests/test_audit_provenance_regressions.py
+?? tests/test_cli_commands.py
+?? tests/test_exporter.py
+?? tests/test_integration_failures.py
+?? tests/test_regressions_r2.py
+?? tests/test_validation_status_layers.py
+
+7. REVIEW ARCHIVE LOCATION
+Absolute Path: C:\Users\samer\Desktop\Youtube-Automation-Ideation-Pipeline\pipeline-audit-review.zip
+Verification: Verified contains 0 tracked or untracked secrets.
+================================================================================

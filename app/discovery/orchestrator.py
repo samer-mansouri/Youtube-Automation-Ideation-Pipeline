@@ -238,8 +238,7 @@ class DiscoveryOrchestrator:
                     enrich_res_list,
                     yt_provider_res,
                 ) = self.youtube_service.enrich_shortlist(
-                    shortlist=shortlist,
-                    outside_candidates=outside_candidates,
+                    candidates=shortlist + outside_candidates,
                     run_id=active_run_id,
                 )
                 if yt_provider_res:

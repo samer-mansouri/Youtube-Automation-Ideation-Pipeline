@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+    branches: ["main", "master"]
+
+jobs:
+  test:
+    name: Test and Lint (Offline)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Secret Protection Audit
+        run: |
+          if [ -f keys.txt ] || [ -f .env ]; then
+            echo "ERROR: Tracked secrets detected in workspace!"
+            exit 1
+          fi
+          echo "Secret audit passed: zero secret files tracked."
+
+      - name: Ruff Lint
+        run: ruff check .
+
+      - name: Ruff Format Check
+        run: ruff format --check .
+
+      - name: Run Test Suite (Offline)
+        env:
+          OPENAI_API_KEY: ""
+          YOUTUBE_API_KEY: ""
+          NASA_API_KEY: ""
+          TAVILY_API_KEY: ""
+        run: pytest -q

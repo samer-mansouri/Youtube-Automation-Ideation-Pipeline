@@ -199,7 +199,7 @@ def valid_scenes(valid_script_variant: ScriptVariant) -> list[SceneDraft]:
             spoken_phrase_trigger="The secret is atmospheric pressure",
             visual_role="action_mechanism",
             focus_point="center",
-            image_prompt="Tight crop on James Webb spectrograph diffraction sensor with light highlights, vertical 9:16.",
+            image_prompt="Tight crop and macro detail on James Webb golden hexagonal mirror array, starlight reflecting across mirror facets, vertical 9:16.",
             depiction_type="operational_hardware",
             manual_overlay_notes="Overlay graphic: 1.4-micron water transmission dip diagram.",
             is_reused=True,

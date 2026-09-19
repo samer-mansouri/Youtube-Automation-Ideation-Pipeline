@@ -18,11 +18,25 @@ This tracker records the implementation status of all fifteen sequential build s
 | **12** | **Hook generation and selection** | **Complete** | Yes | 7 archetypes, CREATIVE routing (`gpt-4o`), deterministic checks, factual gates, 253 tests passing |
 | **13** | **Script variants and adaptive image-prompt storyboard** | **Complete** | Yes | 2-3 variants, verbatim hook beat 1, 155 WPM metrics, adaptive 6-14 scenes (9:16), trigger re-anchoring, zero-gap adjacent spans, 272 tests passing |
 | **14** | **Validation, quality checks, bounded generation workflow** | **Complete** | Yes | Structural rules, evidence audit, bounded retry loop, atomic JSON/MD export, 295 tests passing |
-| 15 | Final CLI wiring, exports, CI, documentation, acceptance | Pending | — | CLI commands (`health`, `demo`, `discover`, `shortlist`, `generate`, `validate`) |
+| **15** | **Final CLI wiring, exports, CI, documentation, acceptance** | **Complete** | Yes | Atomic exporter (`app/export/exporter.py`), failure diagnostics, CLI provider validation, GitHub Actions CI, full README rewrite, 347 tests passing (0 failures, 1 deprecation warning), ruff clean |
 
 ---
 
-## Current Status Summary
-- **Active Stage**: Stage 14 Complete.
-- **Next Stage**: Stage 15 — Final CLI wiring, exports, CI, documentation, acceptance.
+## Post-v1 Comprehensive Engineering Audit & Hardening (2026-09-19)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **Non-Boolean Validation Statuses & Contradiction Resolution (`app/export/exporter.py`, `app/cli.py`, `app/models/diagnostics.py`)**: Introduced `ValidationLayerStatus` (`PASS`, `FAIL`, `BLOCKED`, `INCONCLUSIVE`, `NOT_APPLICABLE`, `LEGACY_UNVERIFIED`, `REQUIRED`) and `PackageValidationStatus` (`VALID`, `INVALID`, `NEEDS_REVIEW / INVALID_FOR_PRODUCTION`, `STRUCTURALLY_VALID_REQUIRES_REAUDIT`, `BLOCKED / INCOMPLETE_PACKAGE`). Eliminated false passing of dependent layers on diagnostic directories and transparently categorized legacy packages without `SemanticAuditStatus` as `STRUCTURALLY_VALID_REQUIRES_REAUDIT`.
+  - **Cross-File Consistency Verification (`app/export/exporter.py`)**: `validate_exported_package` validates `candidate_id` and `project_id` across all 7 JSON files, teleprompter narration matching `payload.narration`, scene counts matching `payload.scenes`, and lexical topical coherence between candidate title/claim and narration/hook.
+  - **Demo Package Alignment (`app/cli.py`)**: `handle_demo` uses dedicated Gliese 486 b candidate fixture aligning with fixture research and script models.
+  - **Atomic Exporter Pre-Move Validation**: `_validate_temp_files` enforces `validate_exported_package` before the atomic rename to final output.
+  - **Multi-Passage Document Assembly (`app/research/service.py`)**: Assembles all passages from `relevant_passages` into the extraction prompt rather than truncating at passage 0.
+  - **4-Tier Excerpt Match Classification (`app/research/service.py`)**: Multi-tier matching (`EXACT`, `NORMALIZED_EXACT`, `FUZZY_CANDIDATE`, `NOT_FOUND`), strictly rejecting fuzzy-only matches as grounded factual citations.
+  - **Semantic Audit Status & 10 Deterministic Checks (`app/validation/claim_audit.py`)**: Added `SemanticAuditStatus` and checks for numerical distortions, dropped negations, possibility vs certainty, correlation vs causation, specialized domain overclaiming, stemmed citation attribution, dropped qualifications, fuzzy-only evidence exclusion, and contradicted research.
+  - **Layered Validation Reporting (`app/export/exporter.py`, `app/cli.py`)**: 9-layer diagnostic reporting with explicit non-viewer disclaimer for editorial rubrics.
+  - **Integration Failure Resiliency (`tests/test_integration_failures.py`)**: Verified RSS, NASA 404/429/timeout, SearXNG, Tavily 401/429, YouTube quota 403 degradation, OpenAI timeout, cache TTL, and atomic export cleanup.
+- **Test Suite**: 363 offline tests passing across 29 test suites (100% pass rate, 0 failures, 0 errors).
+- **Lint**: `ruff check .` clean across entire codebase.
+- **Audit Documentation**: `AUDIT_REPORT.md` and `audit_verification_summary.txt` updated and published.
+
+
 

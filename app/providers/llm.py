@@ -29,6 +29,7 @@ from tenacity import (
 
 from app.config import Settings, get_settings
 from app.models.base import utc_now
+from app.models.diagnostics import UsageRecord
 from app.models.drafts import (
     ClaimDraft,
     EvidenceReferenceDraft,
@@ -147,6 +148,8 @@ class OpenAITextGateway:
         self.cache_service = cache_service
         self._clock = clock or utc_now
         self._client = client
+        self.usage_records: list[UsageRecord] = []
+        self.recorded_calls: list[dict[str, Any]] = []
 
     def current_time(self) -> datetime:
         now = self._clock()
@@ -165,6 +168,15 @@ class OpenAITextGateway:
                 max_retries=0,
             )
         return self._client
+
+    def check_health(self) -> bool:
+        """Probe OpenAI API connectivity by listing available models."""
+        try:
+            self.client.models.list()
+            return True
+        except Exception as exc:
+            logger.warning("OpenAI health check probe failed: %s", exc)
+            return False
 
     def resolve_role_and_model(self, task_role: TaskRole | str) -> tuple[str, str]:
         """Validate task role and resolve the assigned model.
@@ -207,6 +219,8 @@ class OpenAITextGateway:
                 "system": system_prompt,
                 "user": user_prompt,
                 "schema": response_model.__name__,
+                "task_role": role_key,
+                "temperature": temperature,
             }
             cache_key, input_hash, cache_identity = self.cache_service.generate_llm_cache_key(
                 model=effective_model,
@@ -219,6 +233,26 @@ class OpenAITextGateway:
             if cached_data is not None:
                 try:
                     logger.debug("LLM cache hit for role '%s' [%s]", role_key, cache_key)
+                    hit_rec = UsageRecord(
+                        provider="openai",
+                        model=effective_model,
+                        task_role=role_key,
+                        input_tokens=0,
+                        output_tokens=0,
+                        cached_tokens=0,
+                        total_calls=1,
+                        estimated_cost_usd=0.0,
+                    )
+                    self.usage_records.append(hit_rec)
+                    self.recorded_calls.append(
+                        {
+                            "provider": "openai",
+                            "task_role": role_key,
+                            "model": effective_model,
+                            "is_cache_hit": True,
+                            "cache_key": cache_key,
+                        }
+                    )
                     return response_model.model_validate(cached_data)
                 except Exception as exc:
                     logger.warning("Failed to validate cached LLM response: %s", exc)
@@ -329,7 +363,48 @@ class OpenAITextGateway:
         if prompt_details is not None:
             cached_tokens = getattr(prompt_details, "cached_tokens", 0) or 0
 
-        # 6. Reconcile usage reservation
+        # 6. Reconcile usage reservation and record metrics
+        cost_usd = None
+        if self.budget_service:
+            cost_usd = self.budget_service.calculate_cost(
+                provider="openai",
+                model=effective_model,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                cached_tokens=cached_tokens,
+            )
+        else:
+            rates = {
+                "gpt-4o-mini": (0.15 / 1_000_000, 0.60 / 1_000_000),
+                "gpt-4o": (2.50 / 1_000_000, 10.00 / 1_000_000),
+            }
+            in_rate, out_rate = rates.get(effective_model, (1.0 / 1_000_000, 3.0 / 1_000_000))
+            cost_usd = round(input_tokens * in_rate + output_tokens * out_rate, 6)
+
+        live_rec = UsageRecord(
+            provider="openai",
+            model=effective_model,
+            task_role=role_key,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cached_tokens=cached_tokens,
+            total_calls=1,
+            estimated_cost_usd=cost_usd,
+        )
+        self.usage_records.append(live_rec)
+        self.recorded_calls.append(
+            {
+                "provider": "openai",
+                "task_role": role_key,
+                "model": effective_model,
+                "is_cache_hit": False,
+                "input_tokens": input_tokens,
+                "output_tokens": output_tokens,
+                "cached_tokens": cached_tokens,
+                "cost_usd": cost_usd,
+            }
+        )
+
         if reservation_id and self.budget_service:
             self.budget_service.commit_reservation(
                 reservation_id=reservation_id,
@@ -374,6 +449,8 @@ class FixtureLLMProvider:
         self.cache_service = cache_service
         self.custom_fixtures = custom_fixtures or {}
         self._clock = clock or utc_now
+        self.usage_records: list[UsageRecord] = []
+        self.recorded_calls: list[dict[str, Any]] = []
 
     def resolve_role_and_model(self, task_role: TaskRole | str) -> tuple[str, str]:
         role_key = (
@@ -439,7 +516,27 @@ class FixtureLLMProvider:
         # 3. Produce synthetic fixture
         fixture_data = self._generate_fixture(response_model, user_prompt)
 
-        # 4. Commit budget
+        # 4. Record usage metrics and commit budget
+        fixture_rec = UsageRecord(
+            provider="fixture_simulation",
+            model=effective_model,
+            task_role=role_key,
+            input_tokens=450,
+            output_tokens=250,
+            cached_tokens=0,
+            total_calls=1,
+            estimated_cost_usd=0.0,
+        )
+        self.usage_records.append(fixture_rec)
+        self.recorded_calls.append(
+            {
+                "provider": "fixture_simulation",
+                "task_role": role_key,
+                "model": effective_model,
+                "is_fixture": True,
+            }
+        )
+
         if reservation_id and self.budget_service:
             self.budget_service.commit_reservation(
                 reservation_id=reservation_id,
@@ -840,8 +937,8 @@ class FixtureLLMProvider:
                         spoken_phrase_trigger="The secret is atmospheric pressure",
                         visual_role="action_mechanism",
                         focus_point="center",
-                        image_prompt="Tight crop on James Webb spectrograph diffraction sensor with refractive dispersion highlights, vertical 9:16.",
-                        suggested_camera_motion="Static macro framing with subtle light pulse",
+                        image_prompt="Tight crop and macro detail on James Webb golden hexagonal mirror array, starlight reflecting across mirror facets, vertical 9:16.",
+                        suggested_camera_motion="Static reframe cropping into the central gold mirror segments",
                         motif_ids=["webb_telescope"],
                         claim_references=["claim_1"],
                         depiction_type="operational_hardware",
@@ -886,6 +983,33 @@ class FixtureLLMProvider:
             )
 
         if issubclass(response_model, ScriptClaimAuditDraft):
+            prompt_lower = user_prompt.lower()
+            is_graphene_mismatch = (
+                "graphene" in prompt_lower
+                or "capacitor" in prompt_lower
+                or "aviation" in prompt_lower
+            ) and (
+                "gliese" in prompt_lower
+                or "exoplanet" in prompt_lower
+                or "telescope" in prompt_lower
+            )
+            is_reverse_mismatch = ("gliese" in prompt_lower or "spectroscopy" in prompt_lower) and (
+                "graphene" in prompt_lower or "battery" in prompt_lower
+            )
+            if is_graphene_mismatch or is_reverse_mismatch:
+                return response_model(
+                    unsupported_claims_detected=True,
+                    dropped_uncertainty=True,
+                    distorted_numbers_or_units=False,
+                    unfulfilled_payoff=True,
+                    passed=False,
+                    audit_findings=[
+                        "Critical domain mismatch: Script narration discusses exoplanetary science, but cited research claims pertain entirely to graphene supercapacitors.",
+                        "Novel scientific assertions unsupported by research evidence were detected across script beats.",
+                    ],
+                    audit_notes="Synthetic fixture: Detected severe factual mismatch between candidate research packet and script narration.",
+                )
+
             return response_model(
                 unsupported_claims_detected=False,
                 dropped_uncertainty=False,

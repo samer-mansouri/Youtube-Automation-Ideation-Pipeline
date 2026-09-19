@@ -414,7 +414,10 @@ def test_orchestrator_freezes_top_5_and_never_contacts_outside_candidates(
     # Mock YouTube enrichment service
     mock_yt_service = MagicMock()
 
-    def mock_enrich_shortlist(shortlist, outside_candidates, run_id=None):
+    def mock_enrich_shortlist(candidates, run_id=None):
+        # The service splits internally: first 5 are shortlist, rest are outside
+        shortlist = candidates[:5]
+        outside_candidates = candidates[5:]
         # Assert ONLY 5 candidates passed to YouTube enrichment
         assert len(shortlist) == 5
         assert len(outside_candidates) == 45

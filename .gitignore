@@ -52,6 +52,7 @@ output
 logs/
 logs
 *.log
+*.zip
 
 # Generated SearXNG settings / secrets
 searxng/settings.yml

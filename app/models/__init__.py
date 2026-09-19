@@ -16,13 +16,16 @@ from app.models.candidate import (
     ProcessingStatus,
 )
 from app.models.diagnostics import (
+    PackageValidationStatus,
     ProviderResult,
     ProviderStatusEnum,
     QualityAssessment,
     QualityCriterionScore,
     RunManifest,
+    SemanticAuditStatus,
     UsageRecord,
     ValidationIssue,
+    ValidationLayerStatus,
     ValidationSeverity,
 )
 from app.models.drafts import (
@@ -69,6 +72,7 @@ from app.models.research import (
     ClaimEvidence,
     EvidenceReference,
     EvidenceStatus,
+    ExcerptMatchClassification,
     ResearchPacket,
 )
 from app.models.scene import (
@@ -123,6 +127,7 @@ __all__ = [
     "ClaimEvidence",
     "EvidenceReference",
     "EvidenceStatus",
+    "ExcerptMatchClassification",
     "ResearchPacket",
     # Hook
     "HOOK_ARCHETYPE_DESCRIPTIONS",
@@ -148,13 +153,16 @@ __all__ = [
     # Payload
     "IdeationPayload",
     # Diagnostics
+    "PackageValidationStatus",
     "ProviderResult",
     "ProviderStatusEnum",
     "QualityAssessment",
     "QualityCriterionScore",
     "RunManifest",
+    "SemanticAuditStatus",
     "UsageRecord",
     "ValidationIssue",
+    "ValidationLayerStatus",
     "ValidationSeverity",
     # Drafts
     "ClaimDraft",

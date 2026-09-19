@@ -10,13 +10,14 @@ Evaluates the chosen script and hook against research claims and source context:
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, field
 
 from app.config import Settings, get_settings
-from app.models.diagnostics import ValidationIssue, ValidationSeverity
+from app.models.diagnostics import SemanticAuditStatus, ValidationIssue, ValidationSeverity
 from app.models.drafts import ScriptClaimAuditDraft
 from app.models.hook import HookCandidate
-from app.models.research import ResearchPacket
+from app.models.research import ExcerptMatchClassification, ResearchPacket
 from app.models.script import ScriptVariant
 from app.providers.llm import (
     FixtureLLMProvider,
@@ -33,12 +34,15 @@ CLAIM_AUDIT_SYSTEM_PROMPT = """You are an exacting scientific auditor fact-check
 Your task is to identify any factual deviations, exaggerated claims, distorted numbers, or dropped uncertainties.
 
 CRITICAL CHECKS:
-1. Unsupported Assertions: Did the script introduce novel scientific claims not backed by the provided research packet?
-2. Dropped Uncertainty: Were stated caveats, starspot contamination warnings, laboratory prototype qualifiers, or statistical limits erased to sound more dramatic?
-3. Distorted Numbers/Units: Were temperatures, distances, years, or physical constants altered or distorted (e.g. converting Celsius to Fahrenheit without conversion, inflating light years)?
-4. Unfulfilled Payoff: Did the script fail to deliver the revelation promised by the opening hook?
+1. Unsupported Assertions: Did the script introduce novel scientific claims or performance claims not backed by the provided research packet?
+2. Dropped Uncertainty: Were stated caveats, starspot contamination warnings, laboratory prototype qualifiers, or statistical limits erased to sound more dramatic? Did the script say a result "proves" something when evidence only suggests a hypothesis?
+3. Distorted Numbers/Units: Were numbers, quantities, temperatures, distances, years, or physical units altered or distorted (e.g. 100 vs 100,000 cycles, 0.5% vs 5%, light years vs km)?
+4. Missing Negation: Did the script turn a non-detection or absence into a positive discovery (or vice versa)?
+5. Correlation vs Causation: Did the script present correlation as proven causation?
+6. Misattributed Evidence: Does a cited claim actually support the corresponding narration beat statement, or is unrelated evidence used for a different conclusion?
+7. Unfulfilled Payoff: Did the script fail to deliver the revelation promised by the opening hook?
 
-Return a structured audit assessment. If any critical check fails, set passed = false and enumerate specific findings.
+Return a structured audit assessment. If any critical check fails, set passed = false, set semantic_status = "FAIL", and enumerate specific findings. If all checks pass cleanly, set passed = true and semantic_status = "PASS".
 """
 
 
@@ -53,13 +57,110 @@ class ClaimAuditContext:
     settings: Settings = field(default_factory=get_settings)
 
 
+def _extract_meaningful_terms(text: str) -> set[str]:
+    """Extract lowercase content words (length >= 4, excluding common stop words)."""
+    common_stops = {
+        "about",
+        "above",
+        "after",
+        "again",
+        "against",
+        "almost",
+        "along",
+        "already",
+        "also",
+        "although",
+        "always",
+        "among",
+        "another",
+        "around",
+        "because",
+        "been",
+        "before",
+        "being",
+        "between",
+        "both",
+        "could",
+        "does",
+        "doing",
+        "down",
+        "during",
+        "each",
+        "early",
+        "even",
+        "every",
+        "first",
+        "from",
+        "further",
+        "have",
+        "having",
+        "here",
+        "into",
+        "just",
+        "like",
+        "made",
+        "make",
+        "many",
+        "more",
+        "most",
+        "much",
+        "must",
+        "never",
+        "only",
+        "other",
+        "over",
+        "same",
+        "should",
+        "some",
+        "such",
+        "than",
+        "that",
+        "their",
+        "them",
+        "then",
+        "there",
+        "these",
+        "they",
+        "this",
+        "those",
+        "through",
+        "under",
+        "until",
+        "very",
+        "were",
+        "what",
+        "when",
+        "where",
+        "which",
+        "while",
+        "will",
+        "with",
+        "would",
+    }
+    words = set()
+    for token in text.lower().replace("-", " ").split():
+        clean = "".join(c for c in token if c.isalnum())
+        if len(clean) >= 4 and clean not in common_stops:
+            words.add(clean)
+    return words
+
+
+def _stem(word: str) -> str:
+    """Lightweight suffix-stripping stemmer for domain nouns and adjectives."""
+    w = word.lower()
+    for suf in ("ical", "ic", "ing", "ies", "es", "ed", "s"):
+        if w.endswith(suf) and len(w) - len(suf) >= 3:
+            return w[: -len(suf)]
+    return w
+
+
 def audit_script_claims(
     script: ScriptVariant,
     hook: HookCandidate,
     research_packet: ResearchPacket,
     context: ClaimAuditContext | None = None,
 ) -> tuple[bool, list[ValidationIssue], ScriptClaimAuditDraft]:
-    """Audit the script and hook against research claims using TaskRole.EXTRACTION.
+    """Audit the script and hook against research claims using TaskRole.EXTRACTION and Python rules.
 
     Returns:
         (passed, validation_issues, raw_audit_draft)
@@ -70,19 +171,39 @@ def audit_script_claims(
         cache_service=ctx.cache_service,
     )
 
-    claims_summary = "\n".join(
-        f"- [{c.claim_id}] {c.claim_text}"
-        + (f" (Status: {c.status})" if hasattr(c, "status") else "")
-        + (f" (Caveat: {c.qualification})" if getattr(c, "qualification", None) else "")
-        for c in research_packet.claim_ledger
-    )
+    claims_lines = []
+    for c in research_packet.claim_ledger:
+        excerpts_str = (
+            " | ".join(
+                f'"{ref.exact_excerpt}" (Source: {ref.source_document_id}, Match: {getattr(ref, "match_classification", "EXACT")})'
+                for ref in c.evidence_references
+            )
+            or "No verified quotes"
+        )
+        line = (
+            f"- [{c.claim_id}] {c.claim_text}\n"
+            f"  Status: {c.status.value if hasattr(c.status, 'value') else c.status}\n"
+            f"  Verified Evidence Excerpts: {excerpts_str}"
+        )
+        if getattr(c, "qualification", None):
+            line += f"\n  Qualification/Caveat: {c.qualification}"
+        if getattr(c, "uncertainty_notes", None):
+            line += f"\n  Uncertainties: {c.uncertainty_notes}"
+        claims_lines.append(line)
+    claims_summary = "\n".join(claims_lines)
+
     uncertainties_summary = (
         "\n".join(f"- {u}" for u in research_packet.uncertainties) or "- None stated"
     )
+    rejected_summary = (
+        "\n".join(f"- [REJECTED/CONTRADICTED] {r}" for r in research_packet.rejected_claims)
+        or "- None"
+    )
 
     user_prompt = (
-        f"Verified Research Claims:\n{claims_summary}\n\n"
+        f"Verified Research Claims and Grounded Quotes:\n{claims_summary}\n\n"
         f"Mandatory Scientific Uncertainties & Caveats:\n{uncertainties_summary}\n\n"
+        f"Contradictory / Explicitly Rejected Claims:\n{rejected_summary}\n\n"
         f'Opening Hook:\n"{hook.text}"\n'
         f"Promised Payoff: {hook.promised_payoff}\n\n"
         f'Script Spoken Narration:\n"{script.full_script_continuous}"\n\n'
@@ -91,6 +212,345 @@ def audit_script_claims(
     for b in script.beats:
         user_prompt += f'- [{b.beat_id} - {b.narrative_role}] (Claims: {b.claim_references}): "{b.exact_narration}"\n'
 
+    issues: list[ValidationIssue] = []
+    ledger_map = {c.claim_id: c for c in research_packet.claim_ledger}
+
+    # 1. Deterministic domain topical overlap check (preliminary guard, not verification)
+    research_text = " ".join(
+        [c.claim_text for c in research_packet.claim_ledger]
+        + ([research_packet.central_claim.claim_text] if research_packet.central_claim else [])
+    )
+    research_terms = _extract_meaningful_terms(research_text)
+    narration_terms = _extract_meaningful_terms(script.full_script_continuous)
+    if len(research_terms) >= 5 and len(research_terms & narration_terms) == 0:
+        issues.append(
+            ValidationIssue(
+                code="ERR_UNRELATED_RESEARCH_TOPIC",
+                field_path="narration",
+                severity=ValidationSeverity.ERROR,
+                message="Script narration has zero topical overlap with verified research packet claims.",
+                repair_hint="Ensure the script narration addresses the candidate's verified research claims.",
+            )
+        )
+
+    # 2. Claim-reference integrity and fuzzy-only evidence check
+    for b in script.beats:
+        for cid in b.claim_references:
+            if cid not in ledger_map:
+                issues.append(
+                    ValidationIssue(
+                        code="ERR_UNKNOWN_CLAIM_REF",
+                        field_path=f"beats[{b.beat_id}].claim_references",
+                        severity=ValidationSeverity.ERROR,
+                        message=f"Beat {b.beat_id} references unknown claim '{cid}' not found in research ledger.",
+                        repair_hint="Only cite valid claim IDs present in the research packet.",
+                    )
+                )
+            else:
+                c_obj = ledger_map[cid]
+                st = (
+                    c_obj.status.value
+                    if hasattr(c_obj.status, "value")
+                    else str(c_obj.status).lower()
+                )
+                if st in ("unsupported", "contradicted"):
+                    issues.append(
+                        ValidationIssue(
+                            code="ERR_UNSUPPORTED_ASSERTION",
+                            field_path=f"beats[{b.beat_id}].claim_references",
+                            severity=ValidationSeverity.ERROR,
+                            message=f"Beat {b.beat_id} cites claim '{cid}' which has status '{st}'.",
+                            repair_hint="Do not assert claims that are unsupported or contradicted by evidence.",
+                        )
+                    )
+                # Check fuzzy-only evidence
+                has_exact = any(
+                    getattr(ref, "match_classification", None)
+                    in (
+                        ExcerptMatchClassification.EXACT,
+                        ExcerptMatchClassification.NORMALIZED_EXACT,
+                    )
+                    for ref in getattr(c_obj, "evidence_references", [])
+                )
+                if not has_exact and c_obj.evidence_references:
+                    issues.append(
+                        ValidationIssue(
+                            code="ERR_FUZZY_EVIDENCE_ONLY",
+                            field_path=f"beats[{b.beat_id}].claim_references",
+                            severity=ValidationSeverity.ERROR,
+                            message=(
+                                f"Beat {b.beat_id} cites claim '{cid}' supported only by fuzzy candidate evidence. "
+                                f"Fuzzy candidates cannot independently support factual claims."
+                            ),
+                            repair_hint="Verify literal or normalized-exact source quotations before citing this claim.",
+                        )
+                    )
+
+    # 3. Deterministic Number / Quantity Distortion Check
+    all_research_nums: set[str] = set()
+    for c_obj in research_packet.claim_ledger:
+        for num_val in re.findall(r"\b\d+(?:,\d+)*(?:\.\d+)?%?\b", c_obj.claim_text):
+            all_research_nums.add(num_val.replace(",", "").lower())
+        for ref in getattr(c_obj, "evidence_references", []):
+            for num_val in re.findall(r"\b\d+(?:,\d+)*(?:\.\d+)?%?\b", ref.exact_excerpt):
+                all_research_nums.add(num_val.replace(",", "").lower())
+
+    for b in script.beats:
+        for raw_num in re.findall(r"\b\d+(?:,\d+)*(?:\.\d+)?%?\b", b.exact_narration):
+            norm_num = raw_num.replace(",", "").lower()
+            if norm_num not in all_research_nums:
+                is_distortion = False
+                for r_num in all_research_nums:
+                    if norm_num.endswith("%") and r_num.endswith("%"):
+                        is_distortion = True
+                    elif not norm_num.endswith("%") and not r_num.endswith("%"):
+                        try:
+                            v1 = float(norm_num)
+                            v2 = float(r_num)
+                            if v1 != v2 and (
+                                v1 == v2 * 10 or v1 == v2 * 100 or v1 == v2 * 1000 or v2 == v1 * 10
+                            ):
+                                is_distortion = True
+                        except ValueError:
+                            pass
+                if is_distortion:
+                    issues.append(
+                        ValidationIssue(
+                            code="ERR_DISTORTED_NUMBERS",
+                            field_path=f"beats[{b.beat_id}].exact_narration",
+                            severity=ValidationSeverity.ERROR,
+                            message=f"Beat {b.beat_id} states distorted quantity '{raw_num}' not backed by research evidence.",
+                            repair_hint="Check exact numbers, decimal points, and percentages against source text.",
+                        )
+                    )
+
+    # 4. Deterministic Negation Mismatch Check
+    for b in script.beats:
+        for cid in b.claim_references:
+            if cid in ledger_map:
+                c_obj = ledger_map[cid]
+                claim_context = f"{c_obj.claim_text} {' '.join(ref.exact_excerpt for ref in getattr(c_obj, 'evidence_references', []))}".lower()
+                neg_in_research = any(
+                    phrase in claim_context
+                    for phrase in [
+                        "not detected",
+                        "no evidence",
+                        "does not exist",
+                        "failed to detect",
+                        "unconfirmed atmosphere",
+                        "no water",
+                    ]
+                )
+                neg_in_narration = any(
+                    w in b.exact_narration.lower().split()
+                    for w in ["not", "no", "never", "without", "unconfirmed", "neither"]
+                )
+                if neg_in_research and not neg_in_narration:
+                    if any(
+                        w in b.exact_narration.lower()
+                        for w in ["detected", "found", "exists", "contains water"]
+                    ):
+                        issues.append(
+                            ValidationIssue(
+                                code="ERR_FACTUAL_AUDIT_FINDING",
+                                field_path=f"beats[{b.beat_id}].exact_narration",
+                                severity=ValidationSeverity.ERROR,
+                                message=f"Beat {b.beat_id} asserts discovery or detection when cited research explicitly states absence or non-detection.",
+                                repair_hint="Preserve negation and non-detection findings from authoritative sources.",
+                            )
+                        )
+
+    # 5. Deterministic Possibility Presented as Confirmation Check
+    for b in script.beats:
+        narr_lower = b.exact_narration.lower()
+        has_conditional_ack = any(
+            w in narr_lower
+            for w in [
+                "unless",
+                "pending",
+                "if confirmed",
+                "subject to",
+                "hypothetically",
+                "alternative",
+            ]
+        )
+        certainty_in_narr = any(
+            w in narr_lower
+            for w in [
+                "proves that",
+                "definitively proves",
+                "proven fact",
+                "confirms that",
+                "definite proof",
+                "established as fact",
+            ]
+        )
+        if certainty_in_narr and not has_conditional_ack:
+            for cid in b.claim_references:
+                if cid in ledger_map:
+                    c_obj = ledger_map[cid]
+                    c_text = (
+                        f"{c_obj.claim_text} {c_obj.qualification or ''} "
+                        f"{getattr(c_obj, 'uncertainty_notes', '') or ''}"
+                    ).lower()
+                    if any(
+                        w in c_text
+                        for w in [
+                            "hypothesis",
+                            "hypothesized",
+                            "possible explanation",
+                            "unconfirmed",
+                            "tentative",
+                        ]
+                    ):
+                        issues.append(
+                            ValidationIssue(
+                                code="ERR_POSSIBILITY_CONFIRMED",
+                                field_path=f"beats[{b.beat_id}].exact_narration",
+                                severity=ValidationSeverity.ERROR,
+                                message=f"Beat {b.beat_id} claims a result is proven or confirmed when research only suggests a hypothesis or possible explanation.",
+                                repair_hint="Do not present preliminary hypotheses or simulations as definitive proof.",
+                            )
+                        )
+
+    # 6. Deterministic Correlation vs Causation Check
+    for b in script.beats:
+        causation_in_narr = any(
+            w in b.exact_narration.lower()
+            for w in ["causes", "caused by", "drives", "directly creates"]
+        )
+        if causation_in_narr:
+            for cid in b.claim_references:
+                if cid in ledger_map:
+                    c_obj = ledger_map[cid]
+                    c_text = f"{c_obj.claim_text} {c_obj.qualification or ''}".lower()
+                    if "correlation" in c_text or "correlated" in c_text:
+                        issues.append(
+                            ValidationIssue(
+                                code="ERR_CORRELATION_CAUSATION",
+                                field_path=f"beats[{b.beat_id}].exact_narration",
+                                severity=ValidationSeverity.ERROR,
+                                message=f"Beat {b.beat_id} asserts causal relationship when research evidence only established correlation.",
+                                repair_hint="Distinguish statistical correlation from verified causation.",
+                            )
+                        )
+
+    # 7. Specialized Performance Unsupported Check (e.g. general tech claimed for aviation)
+    for b in script.beats:
+        if any(
+            w in b.exact_narration.lower()
+            for w in [
+                "electric aviation",
+                "electric flight",
+                "aircraft power",
+                "aviation performance",
+            ]
+        ):
+            for cid in b.claim_references:
+                if cid in ledger_map:
+                    c_obj = ledger_map[cid]
+                    c_text = f"{c_obj.claim_text} {c_obj.qualification or ''} {c_obj.uncertainty_notes or ''}".lower()
+                    if any(
+                        w in c_text
+                        for w in [
+                            "untested in flight",
+                            "laboratory prototype only",
+                            "aviation unverified",
+                            "general technology",
+                        ]
+                    ):
+                        issues.append(
+                            ValidationIssue(
+                                code="ERR_UNSUPPORTED_ASSERTION",
+                                field_path=f"beats[{b.beat_id}].exact_narration",
+                                severity=ValidationSeverity.ERROR,
+                                message=f"Beat {b.beat_id} asserts aviation flight performance unsupported by laboratory research evidence.",
+                                repair_hint="Limit performance claims to verified laboratory benchmarks.",
+                            )
+                        )
+
+    # 8. Misattributed Claim References (claims that exist but do not support the beat statement)
+    for b in script.beats:
+        b_terms = _extract_meaningful_terms(b.exact_narration)
+        b_stems = {_stem(w) for w in b_terms}
+        for cid in b.claim_references:
+            if cid in ledger_map:
+                c_obj = ledger_map[cid]
+                all_evidence_texts = [
+                    ref.exact_excerpt for ref in getattr(c_obj, "evidence_references", [])
+                ]
+                if research_packet.central_claim and research_packet.central_claim.claim_id == cid:
+                    all_evidence_texts.extend(
+                        ref.exact_excerpt
+                        for ref in getattr(research_packet.central_claim, "evidence_references", [])
+                    )
+                c_terms = _extract_meaningful_terms(
+                    c_obj.claim_text + " " + " ".join(all_evidence_texts)
+                )
+                c_stems = {_stem(w) for w in c_terms}
+
+                has_relation = bool(b_stems & c_stems)
+                if not has_relation:
+                    has_relation = any(
+                        s1.startswith(s2[:4]) or s2.startswith(s1[:4])
+                        for s1 in b_stems
+                        for s2 in c_stems
+                        if len(s1) >= 4 and len(s2) >= 4
+                    )
+
+                if len(c_terms) >= 3 and not has_relation:
+                    issues.append(
+                        ValidationIssue(
+                            code="ERR_MISATTRIBUTED_CLAIM_REF",
+                            field_path=f"beats[{b.beat_id}].claim_references",
+                            severity=ValidationSeverity.ERROR,
+                            message=f"Beat {b.beat_id} cites claim '{cid}' but its narration statement has zero topical relation to that claim.",
+                            repair_hint="Cite claims that directly support the specific narration statement.",
+                        )
+                    )
+
+    # 9. Qualification Propagation Check
+    for cid, c_obj in ledger_map.items():
+        if c_obj.qualification and any(cid in b.claim_references for b in script.beats):
+            q_terms = _extract_meaningful_terms(c_obj.qualification)
+            q_stems = {_stem(w) for w in q_terms}
+            if q_stems:
+                all_narr_terms = _extract_meaningful_terms(
+                    script.full_script_continuous + " " + hook.text
+                )
+                all_narr_stems = {_stem(w) for w in all_narr_terms}
+                has_q_overlap = bool(q_stems & all_narr_stems) or any(
+                    s1.startswith(s2[:4]) or s2.startswith(s1[:4])
+                    for s1 in q_stems
+                    for s2 in all_narr_stems
+                    if len(s1) >= 4 and len(s2) >= 4
+                )
+                if not has_q_overlap:
+                    issues.append(
+                        ValidationIssue(
+                            code="ERR_DROPPED_QUALIFICATION",
+                            field_path="narration",
+                            severity=ValidationSeverity.ERROR,
+                            message=f"Mandatory qualification for claim '{cid}' was omitted from narration: '{c_obj.qualification}'.",
+                            repair_hint="Reinstate the scientific qualification or caveat in narration.",
+                        )
+                    )
+
+    # 10. Contradicted / Rejected Research Asserted in Narration
+    for r_claim in research_packet.rejected_claims:
+        r_terms = _extract_meaningful_terms(r_claim)
+        if len(r_terms) >= 4 and r_terms.issubset(narration_terms):
+            issues.append(
+                ValidationIssue(
+                    code="ERR_CONTRADICTED_FACT",
+                    field_path="narration",
+                    severity=ValidationSeverity.ERROR,
+                    message=f"Narration asserts claim that was explicitly contradicted or rejected by follow-up research: '{r_claim}'.",
+                    repair_hint="Do not assert claims rejected or contradicted by research.",
+                )
+            )
+
+    # Call LLM Structured Semantic Auditor
     try:
         response: ScriptClaimAuditDraft = llm_gateway.generate_structured(
             task_role=TaskRole.EXTRACTION,
@@ -106,29 +566,29 @@ def audit_script_claims(
         logger.warning("Budget exceeded during claim audit; failing audit pass.")
         raise
     except Exception as e:
-        logger.warning("Claim audit LLM call failed: %s; generating fallback issue.", e)
+        logger.warning("Claim audit LLM call failed: %s; generating UNAVAILABLE status.", e)
         fallback_issue = ValidationIssue(
-            code="ERR_CLAIM_AUDIT_ERROR",
+            code="ERR_CLAIM_AUDIT_UNAVAILABLE",
             field_path="evidence",
             severity=ValidationSeverity.ERROR,
             message=f"Semantic claim audit could not be completed: {e}",
             repair_hint="Review script manually against research claims.",
         )
+        issues.append(fallback_issue)
         return (
             False,
-            [fallback_issue],
+            issues,
             ScriptClaimAuditDraft(
                 unsupported_claims_detected=True,
                 dropped_uncertainty=False,
                 distorted_numbers_or_units=False,
                 unfulfilled_payoff=False,
                 passed=False,
+                semantic_status=SemanticAuditStatus.UNAVAILABLE,
                 audit_findings=[str(e)],
                 audit_notes="Audit call failed or timed out.",
             ),
         )
-
-    issues: list[ValidationIssue] = []
 
     if response.unsupported_claims_detected:
         issues.append(
@@ -185,5 +645,49 @@ def audit_script_claims(
             )
         )
 
-    passed = response.passed and len(issues) == 0
+    # Enforce SemanticAuditStatus:
+    # Only PASS can set claim_audit_passed = True.
+    # INCONCLUSIVE, SKIPPED, UNAVAILABLE, and SIMULATED must NEVER be converted into success.
+    if response.semantic_status == SemanticAuditStatus.SIMULATED:
+        issues.append(
+            ValidationIssue(
+                code="ERR_CLAIM_AUDIT_SIMULATED",
+                field_path="evidence",
+                severity=ValidationSeverity.ERROR,
+                message="Semantic claim audit was simulated and cannot certify factual correctness.",
+                repair_hint="Execute with live model gateway to perform certified factual audit.",
+            )
+        )
+    elif response.semantic_status == SemanticAuditStatus.INCONCLUSIVE:
+        issues.append(
+            ValidationIssue(
+                code="ERR_CLAIM_AUDIT_INCONCLUSIVE",
+                field_path="evidence",
+                severity=ValidationSeverity.ERROR,
+                message="Semantic claim audit returned inconclusive assessment.",
+                repair_hint="Review script manually against research claims.",
+            )
+        )
+    elif response.semantic_status == SemanticAuditStatus.SKIPPED:
+        issues.append(
+            ValidationIssue(
+                code="ERR_CLAIM_AUDIT_SKIPPED",
+                field_path="evidence",
+                severity=ValidationSeverity.ERROR,
+                message="Semantic claim audit was skipped.",
+                repair_hint="Execute factual claim audit before production.",
+            )
+        )
+
+    has_error_issues = any(i.severity == ValidationSeverity.ERROR for i in issues)
+    passed = (
+        (response.semantic_status == SemanticAuditStatus.PASS)
+        and response.passed
+        and not has_error_issues
+    )
+    if not passed:
+        if response.semantic_status == SemanticAuditStatus.PASS:
+            response.semantic_status = SemanticAuditStatus.FAIL
+        response.passed = False
+
     return passed, issues, response

@@ -47,10 +47,11 @@ from app.models.candidate import Candidate
 from app.models.diagnostics import (
     QualityAssessment,
     RunManifest,
+    UsageRecord,
     ValidationIssue,
     ValidationSeverity,
 )
-from app.models.drafts import SceneDraftItem, ScriptGenerationDraft
+from app.models.drafts import SceneDraftItem, ScriptClaimAuditDraft, ScriptGenerationDraft
 from app.models.duplicate import ConceptComparisonInput, DuplicateDecision, DuplicateDecisionType
 from app.models.hook import HookGenerationResult
 from app.models.payload import IdeationPayload
@@ -132,6 +133,7 @@ class WorkflowResult:
     storyboard_result: StoryboardResult | None = None
     validation_issues: list[ValidationIssue] = field(default_factory=list)
     quality_assessment: QualityAssessment | None = None
+    claim_audit_draft: ScriptClaimAuditDraft | None = None
     duplicate_decisions: list[DuplicateDecision] = field(default_factory=list)
     manifest: RunManifest | None = None
     rewrite_count: int = 0
@@ -163,6 +165,7 @@ class WorkflowOrchestrator:
         duplicate_decisions: list[DuplicateDecision] = []
         current_status = WorkflowStatus.INITIALIZED
         rewrite_attempts = 0
+        last_audit_draft = None
 
         # Record initial run in database
         self._record_run_stage(
@@ -200,13 +203,15 @@ class WorkflowOrchestrator:
                         self._record_run_stage(
                             run_id, stage="dedup", status="needs_review", candidate_id=candidate.id
                         )
-                        return WorkflowResult(
-                            status=WorkflowStatus.NEEDS_REVIEW,
-                            project_id=project_id,
-                            candidate=candidate,
-                            duplicate_decisions=duplicate_decisions,
-                            manifest=manifest,
-                            failure_reason=f"Early deduplication match: {dup.reason}",
+                        return self._export_diagnostics_if_configured(
+                            WorkflowResult(
+                                status=WorkflowStatus.NEEDS_REVIEW,
+                                project_id=project_id,
+                                candidate=candidate,
+                                duplicate_decisions=duplicate_decisions,
+                                manifest=manifest,
+                                failure_reason=f"Early deduplication match: {dup.reason}",
+                            )
                         )
             except Exception as e:
                 logger.warning("Early deduplication check failed or skipped: %s", e)
@@ -214,11 +219,32 @@ class WorkflowOrchestrator:
         # ---------------------------------------------------------------------
         # 2. Research Retrieval & Factual Claim Synthesis
         # ---------------------------------------------------------------------
-        research_svc = self.ctx.research_service or ResearchService(
-            llm_gateway=self.llm_gateway,
-            db_manager=self.ctx.db_manager,
-            settings=self.settings,
-        )
+        if self.ctx.is_fixture_demo:
+            from app.research.retrieval import OfflineFetcher
+
+            research_svc = self.ctx.research_service or ResearchService(
+                fetcher=OfflineFetcher(),  # type: ignore[arg-type]
+                llm_gateway=self.llm_gateway,
+                db_manager=self.ctx.db_manager,
+                settings=self.settings,
+            )
+        else:
+            search_svc = None
+            if self.settings.SEARXNG_ENABLED:
+                from app.providers.search_clients import WebSearchService
+
+                search_svc = WebSearchService(
+                    cache_service=self.ctx.cache_service,
+                    budget_service=self.ctx.budget_service,
+                    settings=self.settings,
+                )
+
+            research_svc = self.ctx.research_service or ResearchService(
+                llm_gateway=self.llm_gateway,
+                search_service=search_svc,
+                db_manager=self.ctx.db_manager,
+                settings=self.settings,
+            )
 
         try:
             if hasattr(research_svc, "conduct_research"):
@@ -238,12 +264,14 @@ class WorkflowOrchestrator:
             self._record_run_stage(
                 run_id, stage="research", status="failed", candidate_id=candidate.id
             )
-            return WorkflowResult(
-                status=WorkflowStatus.FAILED,
-                project_id=project_id,
-                candidate=candidate,
-                manifest=manifest,
-                failure_reason=f"Research stage exception: {e}",
+            return self._export_diagnostics_if_configured(
+                WorkflowResult(
+                    status=WorkflowStatus.FAILED,
+                    project_id=project_id,
+                    candidate=candidate,
+                    manifest=manifest,
+                    failure_reason=f"Research stage exception: {e}",
+                )
             )
 
         # Gate on research decision: reject if central claim unsupported or packet says reject
@@ -261,13 +289,15 @@ class WorkflowOrchestrator:
             self._record_run_stage(
                 run_id, stage="research", status="rejected", candidate_id=candidate.id
             )
-            return WorkflowResult(
-                status=WorkflowStatus.REJECTED,
-                project_id=project_id,
-                candidate=candidate,
-                research_packet=research_packet,
-                manifest=manifest,
-                failure_reason=f"Research rejected: {'; '.join(research_packet.decision_reasons)}",
+            return self._export_diagnostics_if_configured(
+                WorkflowResult(
+                    status=WorkflowStatus.REJECTED,
+                    project_id=project_id,
+                    candidate=candidate,
+                    research_packet=research_packet,
+                    manifest=manifest,
+                    failure_reason=f"Research rejected: {'; '.join(research_packet.decision_reasons)}",
+                )
             )
 
         current_status = WorkflowStatus.RESEARCHED
@@ -369,6 +399,24 @@ class WorkflowOrchestrator:
                 research_packet,
                 hooks_result,
                 script_result,
+            )
+        except Exception as e:
+            logger.error("Storyboard generation failed for candidate %s: %s", candidate.id, e)
+            manifest = self._build_manifest(project_id, candidate.id, [], False)
+            self._record_run_stage(
+                run_id, stage="storyboard", status="failed", candidate_id=candidate.id
+            )
+            return self._export_diagnostics_if_configured(
+                WorkflowResult(
+                    status=WorkflowStatus.FAILED,
+                    project_id=project_id,
+                    candidate=candidate,
+                    research_packet=research_packet,
+                    hooks_result=hooks_result,
+                    script_result=script_result,
+                    manifest=manifest,
+                    failure_reason=f"Storyboard generation failed: {e}",
+                )
             )
 
         active_scenes = storyboard_result.scenes
@@ -487,18 +535,20 @@ class WorkflowOrchestrator:
                     self._record_run_stage(
                         run_id, stage="validation", status="needs_review", candidate_id=candidate.id
                     )
-                    return WorkflowResult(
-                        status=WorkflowStatus.NEEDS_REVIEW,
-                        project_id=project_id,
-                        candidate=candidate,
-                        research_packet=research_packet,
-                        hooks_result=hooks_result,
-                        script_result=script_result,
-                        storyboard_result=storyboard_result,
-                        validation_issues=all_validation_issues,
-                        manifest=manifest,
-                        rewrite_count=rewrite_attempts,
-                        failure_reason=f"Structural validation errors could not be resolved after {max_rewrites} rewrites.",
+                    return self._export_diagnostics_if_configured(
+                        WorkflowResult(
+                            status=WorkflowStatus.NEEDS_REVIEW,
+                            project_id=project_id,
+                            candidate=candidate,
+                            research_packet=research_packet,
+                            hooks_result=hooks_result,
+                            script_result=script_result,
+                            storyboard_result=storyboard_result,
+                            validation_issues=all_validation_issues,
+                            manifest=manifest,
+                            rewrite_count=rewrite_attempts,
+                            failure_reason=f"Structural validation errors could not be resolved after {max_rewrites} rewrites.",
+                        )
                     )
 
             # Step 5e: Source-grounded semantic claim audit (EXTRACTION_MODEL)
@@ -517,6 +567,7 @@ class WorkflowOrchestrator:
                     research_packet=research_packet,
                     context=claim_audit_ctx,
                 )
+                last_audit_draft = audit_draft
                 all_validation_issues.extend(audit_issues)
             except BudgetExceededError as e:
                 return self._handle_budget_exhaustion(
@@ -570,18 +621,20 @@ class WorkflowOrchestrator:
                     self._record_run_stage(
                         run_id, stage="audit", status="needs_review", candidate_id=candidate.id
                     )
-                    return WorkflowResult(
-                        status=WorkflowStatus.NEEDS_REVIEW,
-                        project_id=project_id,
-                        candidate=candidate,
-                        research_packet=research_packet,
-                        hooks_result=hooks_result,
-                        script_result=script_result,
-                        storyboard_result=storyboard_result,
-                        validation_issues=all_validation_issues,
-                        manifest=manifest,
-                        rewrite_count=rewrite_attempts,
-                        failure_reason=f"Claim audit issues remained unresolved after {max_rewrites} rewrites.",
+                    return self._export_diagnostics_if_configured(
+                        WorkflowResult(
+                            status=WorkflowStatus.NEEDS_REVIEW,
+                            project_id=project_id,
+                            candidate=candidate,
+                            research_packet=research_packet,
+                            hooks_result=hooks_result,
+                            script_result=script_result,
+                            storyboard_result=storyboard_result,
+                            validation_issues=all_validation_issues,
+                            manifest=manifest,
+                            rewrite_count=rewrite_attempts,
+                            failure_reason=f"Claim audit issues remained unresolved after {max_rewrites} rewrites.",
+                        )
                     )
 
             # Both structural validation and claim audit passed!
@@ -674,21 +727,23 @@ class WorkflowOrchestrator:
                                             status="needs_review",
                                             candidate_id=candidate.id,
                                         )
-                                        return WorkflowResult(
-                                            status=WorkflowStatus.NEEDS_REVIEW,
-                                            project_id=project_id,
-                                            candidate=candidate,
-                                            payload=provisional_payload,
-                                            research_packet=research_packet,
-                                            hooks_result=hooks_result,
-                                            script_result=script_result,
-                                            storyboard_result=storyboard_result,
-                                            validation_issues=all_validation_issues,
-                                            quality_assessment=quality_assessment,
-                                            duplicate_decisions=duplicate_decisions,
-                                            manifest=manifest,
-                                            rewrite_count=rewrite_attempts,
-                                            failure_reason=f"Concept duplicate overlap against project {hp.project_id}: {dec.reason}",
+                                        return self._export_diagnostics_if_configured(
+                                            WorkflowResult(
+                                                status=WorkflowStatus.NEEDS_REVIEW,
+                                                project_id=project_id,
+                                                candidate=candidate,
+                                                payload=provisional_payload,
+                                                research_packet=research_packet,
+                                                hooks_result=hooks_result,
+                                                script_result=script_result,
+                                                storyboard_result=storyboard_result,
+                                                validation_issues=all_validation_issues,
+                                                quality_assessment=quality_assessment,
+                                                duplicate_decisions=duplicate_decisions,
+                                                manifest=manifest,
+                                                rewrite_count=rewrite_attempts,
+                                                failure_reason=f"Concept duplicate overlap against project {hp.project_id}: {dec.reason}",
+                                            )
                                         )
                             except Exception:
                                 pass
@@ -706,7 +761,34 @@ class WorkflowOrchestrator:
             ready_for_review=True,
         )
 
-        # Persist project and run in SQLite
+        wf_result = WorkflowResult(
+            status=current_status,
+            project_id=project_id,
+            candidate=candidate,
+            payload=provisional_payload,
+            research_packet=research_packet,
+            hooks_result=hooks_result,
+            script_result=script_result,
+            storyboard_result=storyboard_result,
+            validation_issues=all_validation_issues,
+            quality_assessment=quality_assessment,
+            claim_audit_draft=last_audit_draft,
+            duplicate_decisions=duplicate_decisions,
+            manifest=manifest,
+            rewrite_count=rewrite_attempts,
+        )
+
+        # Export to filesystem if output_directory is configured
+        if self.ctx.output_directory:
+            from app.export.exporter import export_production_package
+
+            export_production_package(
+                result=wf_result,
+                base_output_dir=self.ctx.output_directory,
+                is_demo=self.ctx.is_fixture_demo,
+            )
+
+        # Persist project and run in SQLite only AFTER filesystem export succeeds
         if self.ctx.db_manager:
             try:
                 with self.ctx.db_manager.session() as session:
@@ -732,21 +814,7 @@ class WorkflowOrchestrator:
             except Exception as e:
                 logger.warning("Failed to persist final project/run to database: %s", e)
 
-        return WorkflowResult(
-            status=current_status,
-            project_id=project_id,
-            candidate=candidate,
-            payload=provisional_payload,
-            research_packet=research_packet,
-            hooks_result=hooks_result,
-            script_result=script_result,
-            storyboard_result=storyboard_result,
-            validation_issues=all_validation_issues,
-            quality_assessment=quality_assessment,
-            duplicate_decisions=duplicate_decisions,
-            manifest=manifest,
-            rewrite_count=rewrite_attempts,
-        )
+        return wf_result
 
     def _attempt_content_rewrite(
         self,
@@ -765,14 +833,29 @@ class WorkflowOrchestrator:
             f"- [{i.code}] ({i.field_path}): {i.message} (Hint: {i.repair_hint})" for i in issues
         )
 
+        valid_claim_ids = [c["claim_id"] for c in brief.supported_claims]
+        valid_ids_str = ", ".join(valid_claim_ids) if valid_claim_ids else "None"
+
+        claims_text = "\n".join(
+            f"- [{c['claim_id']}] {c['claim_text']}"
+            + (f" (Caution: {c['qualification']})" if c.get("qualification") else "")
+            for c in brief.supported_claims
+        )
+        uncertainties_text = "\n".join(f"- {u}" for u in brief.uncertainties) or "- None stated"
+
         repair_prompt = (
             f"The previous script draft for '{brief.topic_title}' failed editorial validation:\n"
             f"{issues_summary}\n\n"
             f'Opening Hook (Beat 1 MUST match verbatim):\n"{brief.selected_hook_text}"\n\n'
             f'Previous Narration:\n"{variant.full_script_continuous}"\n\n'
+            f"Supported Scientific Claims:\n{claims_text}\n\n"
+            f"Scientific Uncertainties & Caveats (must NOT be erased):\n{uncertainties_text}\n\n"
+            f"Allowed Claim IDs to cite: [{valid_ids_str}]\n"
+            f"STRICT REQUIREMENT: Only cite claim IDs from the allowed list [{valid_ids_str}]. "
+            f"Do NOT invent new claim IDs.\n\n"
             f"Please provide a revised 5-beat script that strictly resolves all issues above, "
             f"keeping total duration between 20 and 45s (~65-90 words at 155 WPM), maintaining the verbatim hook, "
-            f"and citing valid claim IDs.\n"
+            f"and citing ONLY valid claim IDs from [{valid_ids_str}].\n"
         )
 
         response: ScriptGenerationDraft = self.llm_gateway.generate_structured(
@@ -790,18 +873,19 @@ class WorkflowOrchestrator:
             raise ValueError("Script repair pass returned zero variants.")
 
         new_draft = response.variants[0]
+        from app.generation.scripts import _convert_role
         from app.models.script import ScriptBeat
 
         new_beats: list[ScriptBeat] = []
         for idx, b in enumerate(new_draft.beats):
-            role = NarrativeRole.HOOK if idx == 0 else NarrativeRole.SETUP
+            role = NarrativeRole.HOOK if idx == 0 else _convert_role(b.narrative_role)
             text = brief.selected_hook_text if idx == 0 else b.exact_narration.strip()
             new_beats.append(
                 ScriptBeat(
                     beat_id=b.beat_id or f"beat_{idx + 1}",
                     narrative_role=role,
                     exact_narration=text,
-                    claim_references=b.claim_references,
+                    claim_references=b.claim_references or [],
                 )
             )
 
@@ -835,6 +919,7 @@ class WorkflowOrchestrator:
                     focus_point=s.focus_point.value,
                     image_prompt=s.image_prompt,
                     depiction_type=s.depiction_type.value,
+                    claim_references=s.claim_references or [],
                 )
                 for s in scenes
             ]
@@ -861,7 +946,7 @@ class WorkflowOrchestrator:
         self._record_run_stage(
             self.ctx.run_id, stage=stage, status="failed", candidate_id=candidate.id
         )
-        return WorkflowResult(
+        res = WorkflowResult(
             status=WorkflowStatus.FAILED,
             project_id=project_id,
             candidate=candidate,
@@ -872,6 +957,22 @@ class WorkflowOrchestrator:
             manifest=manifest,
             failure_reason=f"Budget exceeded at stage '{stage}': {error_msg}",
         )
+        return self._export_diagnostics_if_configured(res)
+
+    def _export_diagnostics_if_configured(self, result: WorkflowResult) -> WorkflowResult:
+        """Export diagnostics to disk if output_directory is configured."""
+        if self.ctx.output_directory:
+            try:
+                from app.export.exporter import export_failure_diagnostics
+
+                export_failure_diagnostics(
+                    result=result,
+                    base_output_dir=self.ctx.output_directory,
+                    is_demo=self.ctx.is_fixture_demo,
+                )
+            except Exception as e:
+                logger.warning("Failed to export failure diagnostics: %s", e)
+        return result
 
     def _record_run_stage(
         self,
@@ -906,12 +1007,17 @@ class WorkflowOrchestrator:
         validation_issues: list[ValidationIssue],
         ready_for_review: bool,
     ) -> RunManifest:
+        usage_records: list[UsageRecord] = []
+        if hasattr(self.llm_gateway, "usage_records"):
+            usage_records = list(self.llm_gateway.usage_records)
+
         return RunManifest(
             project_id=project_id,
             candidate_id=candidate_id,
             validation_issues=validation_issues,
             ready_for_review=ready_for_review,
             is_fixture_demo=self.ctx.is_fixture_demo,
+            usage_summary=usage_records,
             settings_snapshot={
                 "target_duration": self.settings.TARGET_DURATION_SECONDS,
                 "target_wpm": self.settings.TARGET_WPM,

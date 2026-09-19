@@ -633,4 +633,134 @@ def validate_structural_integrity(
                         )
                     )
 
+    # 11. Image Reuse Feasibility & Target Integrity
+    scene_map = {s.scene_id: s for s in scenes}
+    for s_idx, s in enumerate(scenes):
+        if getattr(s, "is_reused", False):
+            target_id = getattr(s, "reused_from_scene_id", None)
+            if target_id is None:
+                issues.append(
+                    ValidationIssue(
+                        code="ERR_INVALID_REUSE_TARGET",
+                        field_path=f"scenes[{s_idx}].reused_from_scene_id",
+                        severity=ValidationSeverity.ERROR,
+                        message=f"Scene {s.scene_id} is marked as reused, but reused_from_scene_id is None.",
+                        repair_hint="Specify a valid prior scene ID from which this image is reused.",
+                    )
+                )
+            elif target_id not in scene_map:
+                issues.append(
+                    ValidationIssue(
+                        code="ERR_INVALID_REUSE_TARGET",
+                        field_path=f"scenes[{s_idx}].reused_from_scene_id",
+                        severity=ValidationSeverity.ERROR,
+                        message=(
+                            f"Scene {s.scene_id} specifies reused_from_scene_id={target_id}, "
+                            "which does not exist in the storyboard."
+                        ),
+                        repair_hint="Reference an existing prior scene ID.",
+                    )
+                )
+            elif target_id >= s.scene_id:
+                issues.append(
+                    ValidationIssue(
+                        code="ERR_INVALID_REUSE_TARGET",
+                        field_path=f"scenes[{s_idx}].reused_from_scene_id",
+                        severity=ValidationSeverity.ERROR,
+                        message=(
+                            f"Scene {s.scene_id} attempts to reuse future or current scene {target_id} "
+                            f"(must be strictly < {s.scene_id})."
+                        ),
+                        repair_hint="Reused scenes must reference an earlier scene in the timeline.",
+                    )
+                )
+            else:
+                parent_scene = scene_map[target_id]
+                if getattr(parent_scene, "is_reused", False):
+                    issues.append(
+                        ValidationIssue(
+                            code="ERR_REUSE_CHAIN",
+                            field_path=f"scenes[{s_idx}].reused_from_scene_id",
+                            severity=ValidationSeverity.ERROR,
+                            message=(
+                                f"Scene {s.scene_id} reuses from scene {parent_scene.scene_id}, "
+                                "which is itself a reused scene."
+                            ),
+                            repair_hint="Reuse directly from the original source scene.",
+                        )
+                    )
+
+                # Check physical transformation feasibility
+                prompt_lower = (s.image_prompt or "").lower()
+                parent_prompt_lower = (parent_scene.image_prompt or "").lower()
+                motion_lower = (s.suggested_camera_motion or "").lower()
+                combined_desc = f"{prompt_lower} {motion_lower}"
+
+                has_transform = any(
+                    cue in combined_desc
+                    for cue in (
+                        "crop",
+                        "zoom",
+                        "reframe",
+                        "punch-in",
+                        "macro",
+                        "detail",
+                        "close-up",
+                        "closer",
+                        "focus",
+                        "reused",
+                        "pan",
+                        "reframing",
+                    )
+                )
+                if not has_transform:
+                    issues.append(
+                        ValidationIssue(
+                            code="WARN_REUSE_WITHOUT_TRANSFORMATION",
+                            field_path=f"scenes[{s_idx}].image_prompt",
+                            severity=ValidationSeverity.WARNING,
+                            message=(
+                                f"Scene {s.scene_id} reuses scene {target_id} without indicating "
+                                "a crop, zoom, reframe, or camera motion transformation."
+                            ),
+                            repair_hint="Describe how the reused image is cropped or reframed.",
+                        )
+                    )
+
+                # Check for physically infeasible subject transformations
+                # E.g., exterior telescope mirror/space view cannot crop into an internal sensor/spectrograph
+                is_exterior = any(
+                    w in parent_prompt_lower
+                    for w in ("telescope", "mirror", "exterior", "space telescope", "satellite")
+                )
+                is_internal_sensor = any(
+                    w in prompt_lower
+                    for w in (
+                        "sensor",
+                        "diffraction grating",
+                        "spectrograph",
+                        "interior",
+                        "internal sensor",
+                    )
+                )
+                if (
+                    is_exterior
+                    and is_internal_sensor
+                    and not any(
+                        w in parent_prompt_lower for w in ("sensor", "interior", "internal")
+                    )
+                ):
+                    issues.append(
+                        ValidationIssue(
+                            code="ERR_INFEASIBLE_IMAGE_REUSE",
+                            field_path=f"scenes[{s_idx}].image_prompt",
+                            severity=ValidationSeverity.ERROR,
+                            message=(
+                                f"Scene {s.scene_id} claims to reuse image from scene {target_id}, "
+                                "but an exterior telescope/satellite view cannot be physically cropped into an internal sensor or spectrograph."
+                            ),
+                            repair_hint="Ensure reused images share the same visual subject via crop/zoom, or generate a separate image.",
+                        )
+                    )
+
     return issues

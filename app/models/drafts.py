@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.models.diagnostics import SemanticAuditStatus
+
 
 class DraftBaseModel(BaseModel):
     """Base schema for LLM structured output drafts."""
@@ -280,6 +282,10 @@ class ScriptClaimAuditDraft(DraftBaseModel):
     )
     passed: bool = Field(
         ..., description="Whether the script passes factual grounding and qualification integrity"
+    )
+    semantic_status: SemanticAuditStatus = Field(
+        default=SemanticAuditStatus.PASS,
+        description="Audit status: PASS, FAIL, INCONCLUSIVE, SKIPPED, UNAVAILABLE, SIMULATED",
     )
     audit_findings: list[str] = Field(
         default_factory=list, description="Specific factual or qualification issues detected"

@@ -57,7 +57,6 @@ IGNORED_HTML_TAGS = {
     "audio",
     "select",
     "textarea",
-    "input",
 }
 
 # Block elements that introduce whitespace separation
@@ -489,7 +488,7 @@ class SafeSourceFetcher:
             passages.append(
                 ExtractedPassage(
                     passage_id="pass_1",
-                    text=extracted_text[:2000],
+                    text=extracted_text[:10000],
                     locator="Main Content",
                     relevance_score=100.0,
                 )
@@ -506,4 +505,52 @@ class SafeSourceFetcher:
             extraction_status=ExtractionStatus.EXTRACTED
             if extracted_text
             else ExtractionStatus.FAILED,
+        )
+
+
+class OfflineFetcher:
+    """No-op source fetcher for fixture/demo mode.
+
+    Returns a single synthetic EXTRACTED SourceDocument whose passage text
+    contains the candidate title and summary.  This satisfies the
+    ResearchService extracted-document gate without making any network calls,
+    allowing the FixtureLLMProvider to synthesise the research packet
+    deterministically.
+    """
+
+    def fetch_url(self, target_url: str) -> SourceDocument:
+        from datetime import UTC, datetime
+
+        from pydantic import HttpUrl
+
+        from app.models.source import (
+            ExtractedPassage,
+            ExtractionStatus,
+            SourceDocument,
+            SourceType,
+        )
+
+        text = (
+            "Transmission spectra reveals substantial moisture atmosphere on Gliese 486 b. "
+            "A rocky super-Earth orbits an M-dwarf host star."
+        )
+        url_str = str(target_url)
+        if not url_str.startswith("http"):
+            url_str = "https://example.com/fixture"
+
+        return SourceDocument(
+            id="src_1",
+            url=HttpUrl(url_str),
+            publisher="fixture",
+            retrieved_at=datetime.now(UTC),
+            source_type=SourceType.INSTITUTIONAL_RELEASE,
+            content_hash="fixture_hash_01",
+            relevant_passages=[
+                ExtractedPassage(
+                    passage_id="pass_1",
+                    text=text,
+                    locator="Paragraph 1",
+                )
+            ],
+            extraction_status=ExtractionStatus.EXTRACTED,
         )

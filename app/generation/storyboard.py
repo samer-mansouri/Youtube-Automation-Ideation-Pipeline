@@ -266,6 +266,9 @@ def generate_storyboard(
     visuals_text = "\n".join(f"- {v}" for v in brief.visual_facts) or "- None stated"
     cautions_text = "\n".join(f"- {u}" for u in brief.uncertainties) or "- None stated"
 
+    valid_claim_ids = [c["claim_id"] for c in brief.supported_claims]
+    valid_ids_str = ", ".join(valid_claim_ids) if valid_claim_ids else "None"
+
     user_prompt = (
         f"Topic: {brief.topic_title}\n"
         f"Summary: {brief.topic_summary}\n\n"
@@ -274,6 +277,7 @@ def generate_storyboard(
         f"Supported Scientific Claims:\n{claims_text}\n\n"
         f"Confirmed Visual Facts:\n{visuals_text}\n\n"
         f"Scientific Uncertainties & Visual Cautions:\n{cautions_text}\n\n"
+        f"Allowed Claim IDs: [{valid_ids_str}]\n\n"
         f"Requirements:\n"
         f"- Generate an adaptive list of between {min_scenes} and {max_scenes} visual scenes.\n"
         f"- Scene 1 MUST start at the very beginning of the narration.\n"
@@ -281,6 +285,7 @@ def generate_storyboard(
         f"- All prompts composed for vertical 9:16 mobile aspect ratio.\n"
         f"- Relegate text/labels/charts to manual_overlay_notes; no text inside image prompts.\n"
         f"- Provide a comprehensive VisualStyleGuide for aesthetic and scientific continuity.\n"
+        f"- Only cite valid claim IDs from [{valid_ids_str}]. Do NOT invent new claim IDs.\n"
     )
 
     # 2. Call LLM for Storyboard Draft
@@ -319,7 +324,31 @@ def generate_storyboard(
             scale_cues="Astronomical scale references",
         )
 
-    # 4. Resolve Triggers and Spans Locally in Python
+    # 4. Ensure Scene 1 is anchored to narration start (token 0)
+    tokens = tokenize(narration)
+    if response.scenes and tokens:
+        first_scene = response.scenes[0]
+        first_matches = find_phrase_matches(narration, first_scene.spoken_phrase_trigger)
+        if not first_matches or first_matches[0].token_start != 0:
+            opening_len = min(len(tokens), 4)
+            if len(response.scenes) > 1:
+                next_matches = find_phrase_matches(
+                    narration, response.scenes[1].spoken_phrase_trigger
+                )
+                if next_matches and next_matches[0].token_start > 0:
+                    opening_len = min(opening_len, next_matches[0].token_start)
+            opening_len = max(1, opening_len)
+            start_c = tokens[0].start_char
+            end_c = tokens[opening_len - 1].end_char
+            repaired = narration[start_c:end_c]
+            logger.info(
+                "Auto-reanchoring Scene 1 trigger from '%s' to opening narration: '%s'",
+                first_scene.spoken_phrase_trigger,
+                repaired,
+            )
+            first_scene.spoken_phrase_trigger = repaired
+
+    # 5. Resolve Triggers and Spans Locally in Python
     scenes = resolve_and_reanchor_triggers(narration, response.scenes)
 
     result = StoryboardResult(

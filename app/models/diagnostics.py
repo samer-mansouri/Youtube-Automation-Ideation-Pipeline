@@ -20,6 +20,39 @@ class ValidationSeverity(StrEnum):
     CRITICAL = "critical"
 
 
+class SemanticAuditStatus(StrEnum):
+    """Categorical status of semantic claim audit."""
+
+    PASS = "PASS"
+    FAIL = "FAIL"
+    INCONCLUSIVE = "INCONCLUSIVE"
+    SKIPPED = "SKIPPED"
+    UNAVAILABLE = "UNAVAILABLE"
+    SIMULATED = "SIMULATED"
+
+
+class ValidationLayerStatus(StrEnum):
+    """Categorical evaluation status for a distinct package validation layer."""
+
+    PASS = "PASS"
+    FAIL = "FAIL"
+    BLOCKED = "BLOCKED"
+    INCONCLUSIVE = "INCONCLUSIVE"
+    NOT_APPLICABLE = "NOT_APPLICABLE"
+    LEGACY_UNVERIFIED = "LEGACY_UNVERIFIED"
+    REQUIRED = "REQUIRED"
+
+
+class PackageValidationStatus(StrEnum):
+    """Overall status of an exported package."""
+
+    VALID = "VALID"
+    INVALID = "INVALID"
+    NEEDS_REVIEW = "NEEDS_REVIEW / INVALID_FOR_PRODUCTION"
+    STRUCTURALLY_VALID_REQUIRES_REAUDIT = "STRUCTURALLY_VALID_REQUIRES_REAUDIT"
+    BLOCKED = "BLOCKED / INCOMPLETE_PACKAGE"
+
+
 class ValidationIssue(DomainBaseModel):
     """Diagnostic issue produced during structural or content verification."""
 
@@ -146,6 +179,10 @@ class RunManifest(DomainBaseModel):
     )
     is_fixture_demo: bool = Field(
         default=False, description="Explicit indicator if run generated from offline test fixtures"
+    )
+    metadata: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Operational metadata, effective models, token metrics, and provenance",
     )
 
     @field_validator("created_at", "completed_at")

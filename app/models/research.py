@@ -19,6 +19,15 @@ class EvidenceStatus(StrEnum):
     CONTRADICTED = "contradicted"
 
 
+class ExcerptMatchClassification(StrEnum):
+    """Classification of evidence excerpt matching against source text."""
+
+    EXACT = "EXACT"
+    NORMALIZED_EXACT = "NORMALIZED_EXACT"
+    FUZZY_CANDIDATE = "FUZZY_CANDIDATE"
+    NOT_FOUND = "NOT_FOUND"
+
+
 class EvidenceReference(DomainBaseModel):
     """Reference linking a claim to a specific source document and supporting excerpt."""
 
@@ -28,6 +37,10 @@ class EvidenceReference(DomainBaseModel):
     )
     locator: str | None = Field(
         default=None, description="Section, page, or paragraph locator in source"
+    )
+    match_classification: ExcerptMatchClassification = Field(
+        default=ExcerptMatchClassification.EXACT,
+        description="Exactness tier of the cited quote in source",
     )
 
 
@@ -50,6 +63,10 @@ class ClaimEvidence(DomainBaseModel):
     uncertainty_notes: str | None = Field(
         default=None,
         description="Scientific uncertainties, competing hypotheses, or unresolved questions",
+    )
+    has_fuzzy_only_excerpt: bool = Field(
+        default=False,
+        description="Whether this claim relies only on fuzzy match candidates without exact match verification",
     )
 
 
