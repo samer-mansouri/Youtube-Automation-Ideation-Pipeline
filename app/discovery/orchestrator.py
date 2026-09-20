@@ -23,7 +23,7 @@ from app.discovery.normalization import normalize_candidate_sighting
 from app.discovery.relevance import RelevanceFilter
 from app.discovery.scoring import CandidateScorer, rank_candidates
 from app.discovery.service import FeedDiscoveryService
-from app.models.candidate import Candidate, ProcessingStatus
+from app.models.candidate import Candidate, OriginMode, ProcessingStatus
 from app.models.diagnostics import ProviderResult, ProviderStatusEnum
 from app.models.duplicate import (
     ConceptComparisonInput,
@@ -56,6 +56,7 @@ class DiscoverySummary:
     shortlist: list[Candidate]
     outside_candidates: list[Candidate]
     rejected_candidates: list[Candidate]
+    origin_mode: OriginMode = OriginMode.LIVE
     duplicate_decisions: list[DuplicateDecision] = field(default_factory=list)
     enrichment_results: list[YouTubeEnrichmentResult] = field(default_factory=list)
     provider_results: list[ProviderResult] = field(default_factory=list)
@@ -296,15 +297,21 @@ class DiscoveryOrchestrator:
             except Exception as exc:
                 errors.append(f"Failed to persist shortlist snapshot: {exc}")
 
+        run_origin_mode = (
+            OriginMode.MIXED
+            if (use_fixtures and live)
+            else (OriginMode.FIXTURE if use_fixtures else OriginMode.LIVE)
+        )
         return DiscoverySummary(
             run_id=active_run_id,
             snapshot_id=snapshot_id,
             total_discovered=total_discovered,
-            total_eligible=len(ranked_eligible),
+            total_eligible=len(eligible),
             total_rejected=len(rejected),
             shortlist=shortlist,
             outside_candidates=outside_candidates,
             rejected_candidates=rejected,
+            origin_mode=run_origin_mode,
             duplicate_decisions=duplicate_decisions,
             enrichment_results=enrichment_results,
             provider_results=provider_results,

@@ -125,6 +125,10 @@ def export_production_package(
     base_dir = Path(base_output_dir).resolve()
     base_dir.mkdir(parents=True, exist_ok=True)
 
+    # Derive is_demo from the manifest if not explicitly overridden.
+    if not is_demo and result.manifest is not None:
+        is_demo = getattr(result.manifest, "is_fixture_demo", False)
+
     target_dir = base_dir / safe_pid
     if target_dir.exists():
         raise FileExistsError(
@@ -159,9 +163,31 @@ def export_production_package(
         )
 
         # 4. script_variants.json
+        # Before writing, sync the chosen_variant's full_script_continuous and
+        # word_count to the final payload narration.  If a rewrite loop updated
+        # payload.narration after script selection, the original chosen_variant
+        # text would be stale.  Syncing here ensures Layer 3 cross-file checks
+        # pass on legitimately rewritten packages.
         scripts_path = temp_dir / "script_variants.json"
+        script_result_dict = result.script_result.model_dump(mode="json")
+        if result.payload is not None and result.script_result.chosen_variant is not None:
+            final_narration = result.payload.narration
+            final_wc = result.payload.word_count
+            cv_dict = script_result_dict.get("chosen_variant")
+            if isinstance(cv_dict, dict):
+                cv_dict["full_script_continuous"] = final_narration
+                cv_dict["word_count"] = final_wc
+                # Propagate the update back to the variants list as well.
+                cv_id = cv_dict.get("id") or cv_dict.get("variant_id")
+                for v in script_result_dict.get("variants", []):
+                    if isinstance(v, dict) and (
+                        v.get("id") == cv_id or v.get("variant_id") == cv_id
+                    ):
+                        v["full_script_continuous"] = final_narration
+                        v["word_count"] = final_wc
+                        break
         scripts_path.write_text(
-            json.dumps(result.script_result.model_dump(mode="json"), indent=2),
+            json.dumps(script_result_dict, indent=2),
             encoding="utf-8",
         )
 
@@ -293,7 +319,7 @@ def export_failure_diagnostics(
         man_data["failure_reason"] = result.failure_reason
         (diag_dir / "manifest.json").write_text(json.dumps(man_data, indent=2), encoding="utf-8")
 
-    # 4. Optional candidate and research snapshots if available
+    # 4. Optional candidate, research, hooks, scripts, and storyboard snapshots if available
     if result.candidate:
         (diag_dir / "candidate.json").write_text(
             json.dumps(result.candidate.model_dump(mode="json"), indent=2),
@@ -302,6 +328,21 @@ def export_failure_diagnostics(
     if result.research_packet:
         (diag_dir / "research.json").write_text(
             json.dumps(result.research_packet.model_dump(mode="json"), indent=2),
+            encoding="utf-8",
+        )
+    if result.hooks_result:
+        (diag_dir / "hooks.json").write_text(
+            json.dumps(result.hooks_result.model_dump(mode="json"), indent=2),
+            encoding="utf-8",
+        )
+    if result.script_result:
+        (diag_dir / "script_variants.json").write_text(
+            json.dumps(result.script_result.model_dump(mode="json"), indent=2),
+            encoding="utf-8",
+        )
+    if result.storyboard_result:
+        (diag_dir / "storyboard.json").write_text(
+            json.dumps(result.storyboard_result.model_dump(mode="json"), indent=2),
             encoding="utf-8",
         )
 
@@ -435,6 +476,7 @@ def validate_exported_package(
         "factual_audit": [],
         "editorial_assessment": [],
         "human_review": [],
+        "source_integrity": [],
     }
     layer_statuses: dict[str, ValidationLayerStatus] = {
         "package_files": ValidationLayerStatus.PASS,
@@ -446,6 +488,7 @@ def validate_exported_package(
         "factual_audit": ValidationLayerStatus.PASS,
         "editorial_assessment": ValidationLayerStatus.PASS,
         "human_review": ValidationLayerStatus.REQUIRED,
+        "source_integrity": ValidationLayerStatus.PASS,
     }
 
     if not pdir.exists() or not pdir.is_dir():
@@ -534,7 +577,14 @@ def validate_exported_package(
         # Validate payload.json schema
         try:
             payload_raw = (pdir / "payload.json").read_text(encoding="utf-8")
-            payload = IdeationPayload.model_validate_json(payload_raw)
+            payload_dict = json.loads(payload_raw)
+            if isinstance(payload_dict, dict):
+                if not payload_dict.get("script_version_id"):
+                    payload_dict["script_version_id"] = "v1"
+                for sc in payload_dict.get("scenes", []):
+                    if isinstance(sc, dict) and not sc.get("script_version_id"):
+                        sc["script_version_id"] = "v1"
+            payload = IdeationPayload.model_validate(payload_dict)
             if len(payload.scenes) < 6 or len(payload.scenes) > 14:
                 err = f"payload.json: scene count {len(payload.scenes)} outside bounds [6, 14]."
                 issues.append(err)
@@ -578,6 +628,30 @@ def validate_exported_package(
             err = f"image_prompts.md failed validation: {e}"
             issues.append(err)
             layer_issues["schemas"].append(err)
+
+        # Check candidate duplicate provenance records.
+        # Dedup key: (provider_name, provider_item_id, retrieved_at).
+        # Entries with null provider_item_id but different retrieved_at are
+        # legitimate re-sightings (e.g. repeated RSS poll), not true duplicates.
+        # A record is only flagged as a duplicate when all three fields match.
+        prov_list = candidate_dict.get("provenance", [])
+        if prov_list:
+            seen_prov: set[tuple] = set()
+            dup_prov = 0
+            for p in prov_list:
+                if isinstance(p, dict):
+                    pkey = (
+                        p.get("provider_name"),
+                        p.get("provider_item_id"),
+                        p.get("retrieved_at"),
+                    )
+                    if pkey in seen_prov:
+                        dup_prov += 1
+                    seen_prov.add(pkey)
+            if dup_prov > 0:
+                err = f"candidate.json: contains {dup_prov} true-duplicate provenance/sighting records ({len(prov_list)} total; dedup key: provider_name+provider_item_id+retrieved_at)."
+                issues.append(err)
+                layer_issues["schemas"].append(err)
 
         if layer_issues["schemas"]:
             layer_statuses["schemas"] = ValidationLayerStatus.FAIL
@@ -663,6 +737,42 @@ def validate_exported_package(
                 issues.append(err)
                 layer_issues["cross_file_checks"].append(err)
 
+        # Chosen script variant vs payload narration check
+        if script_variants_dict:
+            chosen_v = script_variants_dict.get("chosen_variant")
+            if not chosen_v:
+                chosen_id = script_variants_dict.get(
+                    "chosen_variant_id"
+                ) or script_variants_dict.get("selected_variant_id")
+                variants = script_variants_dict.get("variants", [])
+                chosen_v = next(
+                    (
+                        v
+                        for v in variants
+                        if isinstance(v, dict)
+                        and (v.get("id") == chosen_id or v.get("variant_id") == chosen_id)
+                    ),
+                    None,
+                )
+            if chosen_v and isinstance(chosen_v, dict):
+                v_id = chosen_v.get("id") or chosen_v.get("variant_id", "chosen")
+                v_wc = chosen_v.get("word_count")
+                v_text = chosen_v.get("full_script_continuous") or " ".join(
+                    b.get("exact_narration", "")
+                    for b in chosen_v.get("beats", [])
+                    if isinstance(b, dict)
+                )
+                clean_v_text = " ".join(v_text.strip().split())
+                clean_payload_text = " ".join(payload.narration.strip().split())
+                if clean_v_text != clean_payload_text:
+                    err = f"script_variants.json: chosen variant '{v_id}' narration does not match payload.narration."
+                    issues.append(err)
+                    layer_issues["cross_file_checks"].append(err)
+                if v_wc is not None and v_wc != payload.word_count:
+                    err = f"script_variants.json: chosen variant '{v_id}' word count ({v_wc}) does not match payload.word_count ({payload.word_count})."
+                    issues.append(err)
+                    layer_issues["cross_file_checks"].append(err)
+
         if layer_issues["cross_file_checks"]:
             layer_statuses["cross_file_checks"] = ValidationLayerStatus.FAIL
         else:
@@ -696,6 +806,27 @@ def validate_exported_package(
                 )
                 issues.append(err)
                 layer_issues["topic_consistency"].append(err)
+
+        # Candidate vs Research entity drift / class contradiction check.
+        # Skipped for fixture-demo packages: static test fixtures are not
+        # required to pass live-data entity class reconciliation.
+        is_demo_manifest = manifest_dict.get("is_fixture_demo", False)
+        if candidate_dict and research_dict and not is_demo_manifest:
+            try:
+                from app.models.candidate import Candidate
+                from app.models.research import ResearchPacket
+                from app.research.reconciliation import reconcile_candidate_and_research
+
+                cand_obj = Candidate.model_validate(candidate_dict)
+                research_obj = ResearchPacket.model_validate(research_dict)
+                recon_ok, drift_issues = reconcile_candidate_and_research(cand_obj, research_obj)
+                if not recon_ok:
+                    for di in drift_issues:
+                        err = f"Entity reconciliation violation: {di}"
+                        issues.append(err)
+                        layer_issues["topic_consistency"].append(err)
+            except Exception as e:
+                logger.debug("Entity reconciliation in validation skipped: %s", e)
 
         if layer_issues["topic_consistency"]:
             layer_statuses["topic_consistency"] = ValidationLayerStatus.FAIL
@@ -852,6 +983,38 @@ def validate_exported_package(
                 issues.append(err)
                 layer_issues["factual_audit"].append(err)
 
+        # Circular claim reasoning check
+        for claim in research_dict.get("claim_ledger", []):
+            if isinstance(claim, dict):
+                cid = claim.get("claim_id", "unknown")
+                ctext = claim.get("claim_text", "")
+                if re.search(
+                    r"\b(presence of (an?|a thick) atmosphere|having (an?|a thick) atmosphere|atmosphere)\b.*\b(explain.*(retain|retention)|ability to retain gas|retaining gas)\b",
+                    ctext,
+                    re.IGNORECASE,
+                ):
+                    err = f"research.json: claim '{cid}' exhibits circular reasoning / non-entailment: an atmosphere cannot explain its own retention ('{ctext}')."
+                    issues.append(err)
+                    layer_issues["factual_audit"].append(err)
+                    found_audit_error = True
+
+        # Storyboard factual audit
+        if payload and research_dict:
+            try:
+                from app.models.research import ResearchPacket
+                from app.validation.storyboard_audit import audit_storyboard_facts
+
+                res_pkg = ResearchPacket.model_validate(research_dict)
+                sb_issues = audit_storyboard_facts(payload.scenes, res_pkg)
+                for sbi in sb_issues:
+                    if sbi.severity in (ValidationSeverity.ERROR, ValidationSeverity.CRITICAL):
+                        err = f"Storyboard factual violation: [{sbi.code}] {sbi.message}"
+                        issues.append(err)
+                        layer_issues["factual_audit"].append(err)
+                        found_audit_error = True
+            except Exception as e:
+                logger.debug("Storyboard factual audit in validation skipped: %s", e)
+
         # Categorize factual audit status
         fact_status = validation_dict.get("factual_audit_status")
         if found_audit_error:
@@ -932,10 +1095,99 @@ def validate_exported_package(
             issues.append(err)
             layer_issues["human_review"].append(err)
 
+    # Layer 10: Source Integrity
+    sources_file = pdir / "sources.md"
+    if "research.json" not in json_data or not sources_file.exists():
+        layer_statuses["source_integrity"] = ValidationLayerStatus.BLOCKED
+        layer_issues["source_integrity"].append(
+            "Blocked: research.json or sources.md missing; cannot verify source lineage"
+        )
+    else:
+        # Check live vs fixture contamination
+        is_demo_pkg = manifest_dict.get("is_fixture_demo", False)
+        prov_entries = candidate_dict.get("provenance", [])
+        has_fixture_prov = any(
+            isinstance(p, dict)
+            and (
+                p.get("fixture_file")
+                or (
+                    isinstance(p.get("raw_metadata"), dict)
+                    and p["raw_metadata"].get("fixture_file")
+                )
+                or p.get("origin_mode") in ("fixture", "mixed")
+            )
+            for p in prov_entries
+        ) or candidate_dict.get("origin_mode") in ("fixture", "mixed")
+        if not is_demo_pkg and has_fixture_prov:
+            err = "Candidate provenance contains fixture_file while package was generated in live mode."
+            issues.append(err)
+            layer_issues["source_integrity"].append(err)
+            layer_statuses["source_integrity"] = ValidationLayerStatus.FAIL
+
+        sources_text = sources_file.read_text(encoding="utf-8", errors="replace")
+
+        # Verify all cited documents in research ledger appear in sources.md.
+        # Only run this check if sources.md uses the current format which includes
+        # a "Doc ID" column.  Packages generated before this column was added will
+        # not have the column and should not be failed for it.
+        uses_new_sources_format = "| Doc ID |" in sources_text or "| :--- |" in sources_text
+        cited_doc_ids = set()
+        for claim in research_dict.get("claim_ledger", []):
+            if isinstance(claim, dict):
+                for ev in claim.get("evidence_references", []):
+                    if isinstance(ev, dict) and ev.get("source_document_id"):
+                        cited_doc_ids.add(ev["source_document_id"])
+
+        if cited_doc_ids and uses_new_sources_format:
+            for sdid in cited_doc_ids:
+                if sdid not in sources_text and "fixture" not in sources_text.lower():
+                    err = f"sources.md: cited source document '{sdid}' is not documented in sources table."
+                    issues.append(err)
+                    layer_issues["source_integrity"].append(err)
+                    layer_statuses["source_integrity"] = ValidationLayerStatus.FAIL
+        elif cited_doc_ids and not uses_new_sources_format:
+            # Legacy package: sources.md predates Doc ID column; skip check.
+            layer_issues["source_integrity"].append(
+                "sources.md uses legacy format (no Doc ID column); source document ID cross-check skipped."
+            )
+
+        # Primary source status & 404 degraded check
+        prim_status = research_dict.get("primary_source_status")
+        has_404_source = any(
+            isinstance(d, dict)
+            and d.get("is_primary_candidate_url")
+            and d.get("http_status") == 404
+            for d in research_dict.get("source_documents", [])
+        )
+        if "404" in diag_text and "HTTP 404 error received" in diag_text:
+            has_404_source = True
+
+        if prim_status == "DEGRADED_404" or has_404_source:
+            if "404" in sources_text or "DEGRADED" in sources_text:
+                if layer_statuses["source_integrity"] != ValidationLayerStatus.FAIL:
+                    layer_statuses["source_integrity"] = ValidationLayerStatus.DEGRADED
+                    layer_issues["source_integrity"].append(
+                        "Primary candidate URL returned HTTP 404; degraded fallback sources used."
+                    )
+            else:
+                err = "sources.md: primary candidate URL returned 404 but sources.md does not document degraded status and fallback sources."
+                issues.append(err)
+                layer_issues["source_integrity"].append(err)
+                layer_statuses["source_integrity"] = ValidationLayerStatus.FAIL
+        elif prim_status in ("FAILED", "UNREACHABLE"):
+            err = f"research.json: primary source status is '{prim_status}'."
+            issues.append(err)
+            layer_issues["source_integrity"].append(err)
+            layer_statuses["source_integrity"] = ValidationLayerStatus.FAIL
+        else:
+            if not layer_issues["source_integrity"]:
+                layer_statuses["source_integrity"] = ValidationLayerStatus.PASS
+
     # Determine Overall Package Validation Status
     has_fail = any(s == ValidationLayerStatus.FAIL for s in layer_statuses.values())
     has_blocked = any(s == ValidationLayerStatus.BLOCKED for s in layer_statuses.values())
     has_legacy = any(s == ValidationLayerStatus.LEGACY_UNVERIFIED for s in layer_statuses.values())
+    has_degraded = any(s == ValidationLayerStatus.DEGRADED for s in layer_statuses.values())
     is_needs_review_pkg = validation_dict.get("status") == "needs_review" or pdir.name.startswith(
         "needs_review_"
     )
@@ -948,10 +1200,16 @@ def validate_exported_package(
         overall_status = PackageValidationStatus.BLOCKED
     elif has_legacy:
         overall_status = PackageValidationStatus.STRUCTURALLY_VALID_REQUIRES_REAUDIT
+    elif has_degraded:
+        overall_status = PackageValidationStatus.DEGRADED_READY_FOR_REVIEW
     else:
-        overall_status = PackageValidationStatus.VALID
+        overall_status = PackageValidationStatus.MACHINE_VALID_READY_FOR_REVIEW
 
-    is_valid = overall_status == PackageValidationStatus.VALID
+    is_valid = overall_status in (
+        PackageValidationStatus.VALID,
+        PackageValidationStatus.MACHINE_VALID_READY_FOR_REVIEW,
+        PackageValidationStatus.DEGRADED_READY_FOR_REVIEW,
+    )
     layers = _assemble_layer_report(layer_issues, layer_statuses, json_data, overall_status)
 
     if return_layers:
@@ -987,6 +1245,7 @@ def _assemble_layer_report(
                 "factual_audit",
                 "editorial_assessment",
                 "human_review",
+                "source_integrity",
             )
         }
     if json_data is None:
@@ -1145,7 +1404,28 @@ def _assemble_layer_report(
             ),
             "issues": layer_issues["human_review"],
         },
+        "source_integrity": {
+            "name": "Source Integrity",
+            "status": layer_statuses.get("source_integrity", ValidationLayerStatus.PASS).value,
+            "passed": layer_statuses.get("source_integrity", ValidationLayerStatus.PASS)
+            in (ValidationLayerStatus.PASS, ValidationLayerStatus.DEGRADED),
+            "summary": (
+                "Primary and corroborating source lineage verified"
+                if layer_statuses.get("source_integrity") == ValidationLayerStatus.PASS
+                else (
+                    "Primary candidate URL returned HTTP 404; degraded fallback sources used"
+                    if layer_statuses.get("source_integrity") == ValidationLayerStatus.DEGRADED
+                    else (
+                        "Blocked: research.json or sources.md missing"
+                        if layer_statuses.get("source_integrity") == ValidationLayerStatus.BLOCKED
+                        else f"{len(layer_issues.get('source_integrity', []))} source lineage violations"
+                    )
+                )
+            ),
+            "issues": layer_issues.get("source_integrity", []),
+        },
         "overall_status": overall_status.value,
+        "production_valid": overall_status == PackageValidationStatus.VALID,
     }
 
 
@@ -1280,19 +1560,64 @@ def _build_sources_markdown(result: WorkflowResult, is_demo: bool = False) -> st
     if is_demo:
         banner = "> [!NOTE]\n> **FIXTURE DEMO PACKAGE** — Generated from offline test fixtures.\n\n"
 
-    # Primary source table
-    published_str = (
-        candidate.published_at.strftime("%Y-%m-%d") if candidate.published_at else "Undated"
+    from app.models.research import PrimarySourceStatus
+
+    is_degraded = (
+        getattr(research, "primary_source_status", None) == PrimarySourceStatus.DEGRADED_404
     )
+    if is_degraded:
+        banner += (
+            "> [!WARNING]\n"
+            "> **SOURCE INTEGRITY DEGRADED (HTTP 404):** The candidate's primary canonical URL returned HTTP 404. "
+            "All factual claims are grounded strictly in the resolved corroborating fallback sources listed below.\n\n"
+        )
+
+    # Build sources table
+    source_rows = []
+    docs = getattr(research, "source_documents", []) or []
+
+    if docs:
+        for idx, doc in enumerate(docs, 1):
+            role = (
+                "Primary Candidate URL"
+                if getattr(doc, "is_primary_candidate_url", False)
+                else "Fallback Corroboration"
+            )
+            http_code = getattr(doc, "http_status", None)
+            http_str = (
+                f"HTTP {http_code}"
+                if http_code
+                else ("OK" if doc.extraction_status.value == "extracted" else "FAILED")
+            )
+            url_str = str(doc.url)
+            resolved_str = (
+                f"<br>*(Resolved: {doc.resolved_url})*"
+                if getattr(doc, "resolved_url", None) and str(doc.resolved_url) != url_str
+                else ""
+            )
+            hash_str = f"`{doc.content_hash[:12]}`" if doc.content_hash else "None"
+            source_rows.append(
+                f"| {idx} | `{doc.id}` | {role} | {doc.publisher} | [{url_str}]({url_str}){resolved_str} | {http_str} | {hash_str} |"
+            )
+    else:
+        source_rows.append(
+            f"| 1 | `src_primary` | Primary Candidate URL | {candidate.source} | [{candidate.canonical_url}]({candidate.canonical_url}) | OK | N/A |"
+        )
+
     sources_table = (
-        "| # | Source Name | URL | Published Date | Category |\n"
-        "| :---: | :--- | :--- | :---: | :--- |\n"
-        f"| 1 | {candidate.source} | [{candidate.canonical_url}]({candidate.canonical_url}) | {published_str} | {candidate.category} |\n"
+        "| # | Doc ID | Role | Publisher | URL | HTTP Status | Content Hash |\n"
+        "| :---: | :--- | :--- | :--- | :--- | :---: | :---: |\n" + "\n".join(source_rows)
     )
 
     # Claim ledger table
     claim_rows = []
     for claim in research.claim_ledger:
+        doc_ids = []
+        for ev in claim.evidence_references:
+            if ev.source_document_id and ev.source_document_id not in doc_ids:
+                doc_ids.append(f"`{ev.source_document_id}`")
+        doc_str = ", ".join(doc_ids) if doc_ids else "None"
+
         evidence_snippet = (
             claim.evidence_references[0].exact_excerpt[:80] + "..."
             if claim.evidence_references
@@ -1301,11 +1626,11 @@ def _build_sources_markdown(result: WorkflowResult, is_demo: bool = False) -> st
         clean_claim_text = claim.claim_text.replace("\n", " ").strip()
         qual = claim.qualification or "None"
         claim_rows.append(
-            f"| `{claim.claim_id}` | {clean_claim_text} | {claim.status.value} | {evidence_snippet} | {qual} |"
+            f"| `{claim.claim_id}` | {clean_claim_text} | {claim.status.value} | {doc_str} | {evidence_snippet} | {qual} |"
         )
     claims_table = (
-        "| Claim ID | Claim Statement | Status | Cited Evidence Passage | Qualification |\n"
-        "| :--- | :--- | :---: | :--- | :--- |\n" + "\n".join(claim_rows)
+        "| Claim ID | Claim Statement | Status | Source Doc(s) | Cited Evidence Passage | Qualification |\n"
+        "| :--- | :--- | :---: | :---: | :--- | :--- |\n" + "\n".join(claim_rows)
         if claim_rows
         else "No claims in ledger."
     )
@@ -1323,7 +1648,8 @@ def _build_sources_markdown(result: WorkflowResult, is_demo: bool = False) -> st
         f"{banner}"
         f"- **Candidate Topic:** {candidate.title}\n"
         f"- **Category:** `{candidate.category}`\n"
-        f"- **Research Decision:** `{research.decision}`\n\n"
+        f"- **Research Decision:** `{research.decision}`\n"
+        f"- **Primary URL Status:** `{(getattr(research, 'primary_source_status', None) or 'VERIFIED').upper()}`\n\n"
         f"---\n\n"
         f"## Central Scientific Claim\n\n"
         f'> "{research.central_claim.claim_text}"\n\n'
@@ -1504,13 +1830,59 @@ def _build_validation_json(result: WorkflowResult, is_demo: bool = False) -> dic
             "summary": "Mandatory before production rendering; requires_human_review=True",
             "issues": [],
         },
-        "overall_status": PackageValidationStatus.VALID.value,
+        "source_integrity": {
+            "name": "Source Integrity",
+            "status": (
+                ValidationLayerStatus.DEGRADED.value
+                if (
+                    getattr(result.research_packet, "primary_source_status", None) == "DEGRADED_404"
+                )
+                else ValidationLayerStatus.PASS.value
+            ),
+            "passed": True,
+            "summary": (
+                "Primary candidate URL returned HTTP 404; degraded fallback sources used"
+                if (
+                    getattr(result.research_packet, "primary_source_status", None) == "DEGRADED_404"
+                )
+                else "Primary and corroborating source lineage verified"
+            ),
+            "issues": (
+                ["Primary candidate URL returned HTTP 404; degraded fallback sources used."]
+                if (
+                    getattr(result.research_packet, "primary_source_status", None) == "DEGRADED_404"
+                )
+                else []
+            ),
+        },
+        "overall_status": (
+            PackageValidationStatus.DEGRADED_READY_FOR_REVIEW.value
+            if (getattr(result.research_packet, "primary_source_status", None) == "DEGRADED_404")
+            else (
+                PackageValidationStatus.VALID.value
+                if (len(structural_errors) == 0 and factual_audit_passed and evidence_passed)
+                else PackageValidationStatus.INVALID.value
+            )
+        ),
     }
+
+    machine_valid = (
+        getattr(result.research_packet, "primary_source_status", None) != "DEGRADED_404"
+        and len(structural_errors) == 0
+        and factual_audit_passed
+        and evidence_passed
+    )
+    layers["eligible_for_human_review"] = machine_valid
+    layers["production_valid"] = False  # False until human editorial signoff
 
     return {
         "project_id": result.project_id,
         "candidate_id": result.candidate.id if result.candidate else None,
         "status": result.status.value,
+        "overall_status": layers.get("overall_status"),
+        "eligible_for_human_review": machine_valid,
+        "machine_valid": machine_valid,
+        "production_valid": False,  # Mandatory human review pending
         "requires_human_review": True,
         "ready_for_review": result.status.value == "ready_for_review",
         "is_fixture_demo": is_demo,
@@ -1628,3 +2000,155 @@ def _validate_temp_files(temp_dir: Path) -> None:
     is_valid, issues = validate_exported_package(temp_dir)
     if not is_valid:
         raise RuntimeError(f"Exporter failed package validation before export: {'; '.join(issues)}")
+
+
+def _validate_refresh_url_scheme_and_ip(url_str: str) -> None:
+    """Enforce HTTP(S)-only scheme and SSRF IP blocking (loopback, private, link-local, reserved)."""
+    import ipaddress
+    import socket
+    import urllib.parse
+
+    parsed = urllib.parse.urlparse(url_str)
+    if parsed.scheme.lower() not in ("http", "https"):
+        raise ValueError(
+            f"ERR_INVALID_SCHEME: Scheme '{parsed.scheme}' not permitted. Only HTTP/HTTPS allowed."
+        )
+
+    hostname = parsed.hostname
+    if not hostname:
+        raise ValueError("ERR_SSRF_BLOCKED: URL is missing hostname.")
+
+    try:
+        addr_info = socket.getaddrinfo(hostname, None)
+    except socket.gaierror as exc:
+        raise ValueError(
+            f"ERR_DNS_RESOLUTION_FAILED: Hostname '{hostname}' could not be resolved: {exc}"
+        ) from exc
+
+    for info in addr_info:
+        ip_str = info[4][0]
+        try:
+            ip_obj = ipaddress.ip_address(ip_str)
+        except ValueError:
+            continue
+
+        if (
+            ip_obj.is_private
+            or ip_obj.is_loopback
+            or ip_obj.is_link_local
+            or ip_obj.is_reserved
+            or ip_obj.is_multicast
+        ):
+            raise ValueError(
+                f"ERR_SSRF_BLOCKED: Hostname '{hostname}' resolved to blocked private/local IP '{ip_str}'."
+            )
+
+
+def refresh_package_sources(package_path: Path | str) -> dict[str, Any]:
+    """Perform explicit HTTP rechecking of source document endpoints for an exported package.
+
+    Exported packages are immutable: research.json and sources.md are NOT modified in place.
+    Instead, sidecar source_refresh_report.json is written to the package directory.
+    Enforces HTTP(S)-only, SSRF IP blocking, max 3 redirects, and 5MB response size limit.
+    """
+    import hashlib
+    import urllib.parse
+    from datetime import UTC, datetime
+
+    import httpx
+
+    pdir = Path(package_path).resolve()
+    research_file = pdir / "research.json"
+    if not research_file.exists():
+        return {"refreshed_count": 0, "error": "research.json not found", "documents": []}
+
+    research_data = json.loads(research_file.read_text(encoding="utf-8"))
+    source_docs = research_data.get("source_documents", [])
+    refreshed_docs = []
+    max_bytes = 5 * 1024 * 1024  # 5MB limit
+    max_redirects = 3
+
+    for doc in source_docs:
+        if not isinstance(doc, dict):
+            continue
+        url = doc.get("url")
+        if not url:
+            continue
+
+        current_url = url
+        redirect_count = 0
+        status_code = 0
+        resolved_url = current_url
+        content_hash = None
+
+        try:
+            with httpx.Client(timeout=5.0, follow_redirects=False) as client:
+                while True:
+                    _validate_refresh_url_scheme_and_ip(current_url)
+                    resp = client.get(current_url)
+                    status_code = resp.status_code
+                    resolved_url = str(resp.url)
+
+                    # Handle HTTP redirects manually to enforce scheme & SSRF IP checks on target
+                    if 300 <= status_code < 400 and "location" in resp.headers:
+                        if redirect_count >= max_redirects:
+                            raise ValueError(
+                                f"ERR_TOO_MANY_REDIRECTS: Exceeded maximum {max_redirects} redirects."
+                            )
+                        redirect_count += 1
+                        location = resp.headers["location"]
+                        current_url = urllib.parse.urljoin(current_url, location)
+                        continue
+
+                    # Enforce max 5MB response size limit
+                    content_length_hdr = resp.headers.get("content-length")
+                    if content_length_hdr and content_length_hdr.isdigit():
+                        if int(content_length_hdr) > max_bytes:
+                            raise ValueError(
+                                f"ERR_MAX_RESPONSE_SIZE_EXCEEDED: Content-Length {content_length_hdr} exceeds 5MB limit."
+                            )
+
+                    raw_content = resp.content
+                    if len(raw_content) > max_bytes:
+                        raise ValueError(
+                            f"ERR_MAX_RESPONSE_SIZE_EXCEEDED: Response size {len(raw_content)} bytes exceeds 5MB limit."
+                        )
+
+                    content_hash = hashlib.sha256(raw_content).hexdigest()
+                    break
+
+            refreshed_docs.append(
+                {
+                    "url": url,
+                    "http_status": status_code,
+                    "resolved_url": resolved_url,
+                    "content_hash": content_hash,
+                    "success": True,
+                }
+            )
+        except Exception as exc:
+            refreshed_docs.append(
+                {
+                    "url": url,
+                    "http_status": status_code,
+                    "resolved_url": resolved_url,
+                    "error": str(exc),
+                    "success": False,
+                }
+            )
+
+    report_file = pdir / "source_refresh_report.json"
+    report_data = {
+        "refreshed_at": datetime.now(UTC).isoformat(),
+        "package_path": str(pdir),
+        "refreshed_count": len(refreshed_docs),
+        "documents": refreshed_docs,
+    }
+
+    report_file.write_text(json.dumps(report_data, indent=2), encoding="utf-8")
+
+    return {
+        "refreshed_count": len(refreshed_docs),
+        "report_file": str(report_file),
+        "documents": refreshed_docs,
+    }

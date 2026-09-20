@@ -41,16 +41,19 @@ class ValidationLayerStatus(StrEnum):
     NOT_APPLICABLE = "NOT_APPLICABLE"
     LEGACY_UNVERIFIED = "LEGACY_UNVERIFIED"
     REQUIRED = "REQUIRED"
+    DEGRADED = "DEGRADED"
 
 
 class PackageValidationStatus(StrEnum):
     """Overall status of an exported package."""
 
     VALID = "VALID"
+    MACHINE_VALID_READY_FOR_REVIEW = "MACHINE_VALID_READY_FOR_REVIEW"
     INVALID = "INVALID"
     NEEDS_REVIEW = "NEEDS_REVIEW / INVALID_FOR_PRODUCTION"
     STRUCTURALLY_VALID_REQUIRES_REAUDIT = "STRUCTURALLY_VALID_REQUIRES_REAUDIT"
     BLOCKED = "BLOCKED / INCOMPLETE_PACKAGE"
+    DEGRADED_READY_FOR_REVIEW = "DEGRADED_READY_FOR_REVIEW"
 
 
 class ValidationIssue(DomainBaseModel):
@@ -183,6 +186,10 @@ class RunManifest(DomainBaseModel):
     metadata: dict[str, Any] = Field(
         default_factory=dict,
         description="Operational metadata, effective models, token metrics, and provenance",
+    )
+    rewrite_history: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Chronological record of script repair and rewrite iterations",
     )
 
     @field_validator("created_at", "completed_at")

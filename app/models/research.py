@@ -8,6 +8,16 @@ from typing import Literal
 from pydantic import Field
 
 from app.models.base import DomainBaseModel
+from app.models.source import SourceDocument
+
+
+class PrimarySourceStatus(StrEnum):
+    """Integrity state of the candidate's primary source URL."""
+
+    VERIFIED = "verified"
+    DEGRADED_404 = "degraded_404"
+    UNREACHABLE = "unreachable"
+    FAILED = "failed"
 
 
 class EvidenceStatus(StrEnum):
@@ -95,4 +105,12 @@ class ResearchPacket(DomainBaseModel):
     )
     decision_reasons: list[str] = Field(
         default_factory=list, description="Explanations justifying the editorial decision"
+    )
+    primary_source_status: PrimarySourceStatus = Field(
+        default=PrimarySourceStatus.VERIFIED,
+        description="Integrity status of the candidate's canonical URL",
+    )
+    source_documents: list[SourceDocument] = Field(
+        default_factory=list,
+        description="Retrieved source documents supporting this research packet",
     )

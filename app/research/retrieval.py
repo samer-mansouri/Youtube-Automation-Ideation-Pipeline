@@ -101,7 +101,9 @@ class OversizedContentError(RetrievalError):
 class InaccessibleSourceError(RetrievalError):
     """Raised when a remote source is unreachable, times out, or returns an HTTP error."""
 
-    pass
+    def __init__(self, message: str, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
 
 
 def is_safe_public_ip(ip_str: str) -> bool:
@@ -433,7 +435,8 @@ class SafeSourceFetcher:
 
             if response.status_code >= 400:
                 raise InaccessibleSourceError(
-                    f"HTTP {response.status_code} error received from '{current_url}'."
+                    f"HTTP {response.status_code} error received from '{current_url}'.",
+                    status_code=response.status_code,
                 )
 
             break
@@ -444,12 +447,15 @@ class SafeSourceFetcher:
             doc_id = f"src_{hashlib.sha256(current_url.encode('utf-8')).hexdigest()[:16]}"
             return SourceDocument(
                 id=doc_id,
-                url=HttpUrl(current_url),
+                url=HttpUrl(target_url),
+                resolved_url=HttpUrl(current_url) if current_url != target_url else None,
                 publisher=host,
                 retrieved_at=now,
                 source_type=SourceType.OTHER,
                 content_hash=hashlib.sha256(b"").hexdigest(),
                 relevant_passages=[],
+                http_status=response.status_code,
+                response_headers=dict(response.headers),
                 extraction_status=ExtractionStatus.FAILED,
             )
 
@@ -496,12 +502,15 @@ class SafeSourceFetcher:
 
         return SourceDocument(
             id=doc_id,
-            url=HttpUrl(current_url),
+            url=HttpUrl(target_url),
+            resolved_url=HttpUrl(current_url) if current_url != target_url else None,
             publisher=publisher,
             retrieved_at=now,
             source_type=source_type,
             content_hash=content_hash,
             relevant_passages=passages,
+            http_status=response.status_code,
+            response_headers=dict(response.headers),
             extraction_status=ExtractionStatus.EXTRACTED
             if extracted_text
             else ExtractionStatus.FAILED,
@@ -538,6 +547,8 @@ class OfflineFetcher:
         if not url_str.startswith("http"):
             url_str = "https://example.com/fixture"
 
+        from app.models.candidate import OriginMode
+
         return SourceDocument(
             id="src_1",
             url=HttpUrl(url_str),
@@ -553,4 +564,7 @@ class OfflineFetcher:
                 )
             ],
             extraction_status=ExtractionStatus.EXTRACTED,
+            origin_mode=OriginMode.FIXTURE,
+            http_status=200,
+            is_primary_candidate_url=True,
         )

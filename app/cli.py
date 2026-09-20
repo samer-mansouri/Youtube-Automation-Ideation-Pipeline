@@ -157,7 +157,35 @@ def build_parser() -> argparse.ArgumentParser:
     )
     validate_parser.add_argument("path", help="Path to package directory to validate.")
     validate_parser.add_argument(
+        "--refresh-sources",
+        action="store_true",
+        help="Perform optional live HTTP rechecking of source document endpoints.",
+    )
+    validate_parser.add_argument(
         "--json", action="store_true", help="Output validation report in JSON format."
+    )
+
+    # 7. Quarantine
+    quarantine_parser = subparsers.add_parser(
+        "quarantine", help="Inspect, apply, or reverse candidate quarantine isolation."
+    )
+    quarantine_parser.add_argument(
+        "--dry-run", action="store_true", help="Simulate quarantine scan without mutating database."
+    )
+    quarantine_parser.add_argument(
+        "--list", action="store_true", help="List all currently quarantined candidates."
+    )
+    quarantine_parser.add_argument(
+        "--unquarantine", type=str, default=None, help="Candidate ID to restore from quarantine."
+    )
+    quarantine_parser.add_argument(
+        "--db-path",
+        type=str,
+        default=None,
+        help="Target database path (default: data/ideation.db).",
+    )
+    quarantine_parser.add_argument(
+        "--json", action="store_true", help="Output quarantine report in JSON format."
     )
 
     return parser
@@ -579,18 +607,23 @@ def handle_demo(args: argparse.Namespace) -> int:
             ("factual_audit", "7. Factual audit:        "),
             ("editorial_assessment", "8. Editorial assessment: "),
             ("human_review", "9. Human review:         "),
+            ("source_integrity", "10. Source integrity:    "),
         ]
         for key, prefix in layer_order:
             layer = layers.get(key, {})
+            status_val = layer.get("status")
             passed = layer.get("passed", False)
+            summary = layer.get("summary", "")
             if key == "human_review":
-                status_str = f"REQUIRED ({layer.get('summary', 'Mandatory before production')})"
+                status_str = f"REQUIRED ({summary})"
             elif key == "editorial_assessment":
-                status_str = layer.get("summary", "N/A")
+                status_str = summary
+            elif status_val == "DEGRADED":
+                status_str = f"DEGRADED ({summary})"
             elif passed:
-                status_str = f"PASSED ({layer.get('summary', 'Verified')})"
+                status_str = f"PASSED ({summary})"
             else:
-                status_str = f"FAILED ({layer.get('summary', 'Violations detected')})"
+                status_str = f"FAILED ({summary})"
             sys.stdout.write(f"  {prefix} {status_str}\n")
 
         sys.stdout.write("\nGenerated Package Files:\n")
@@ -754,7 +787,23 @@ def handle_generate(args: argparse.Namespace) -> int:
             sys.stderr.write(f"Error: Candidate '{selected_candidate_id}' not found in database.\n")
             return 1
 
+        if cand_model.is_quarantined:
+            sys.stderr.write(
+                f"Error: Candidate '{selected_candidate_id}' is quarantined and cannot be used for generation "
+                f"(reason: {cand_model.quarantine_reason}).\n"
+            )
+            return 1
+
         candidate_obj = cand_repo.to_domain(cand_model)
+
+        from app.models.candidate import OriginMode
+
+        if is_live and candidate_obj.origin_mode != OriginMode.LIVE:
+            sys.stderr.write(
+                f"Error: Candidate '{selected_candidate_id}' has origin mode '{candidate_obj.origin_mode.value}'. "
+                f"Live generation (--live) strictly requires candidates with OriginMode.LIVE.\n"
+            )
+            return 1
 
     # Resolve LLM provider: live requires key, offline uses fixture
     from app.config import get_settings
@@ -845,6 +894,7 @@ def handle_generate(args: argparse.Namespace) -> int:
             ("factual_audit", "7. Factual audit:        "),
             ("editorial_assessment", "8. Editorial assessment: "),
             ("human_review", "9. Human review:         "),
+            ("source_integrity", "10. Source integrity:    "),
         ]
         for key, prefix in layer_order:
             layer = layers.get(key, {})
@@ -855,6 +905,8 @@ def handle_generate(args: argparse.Namespace) -> int:
                 status_str = f"REQUIRED ({summary})"
             elif key == "editorial_assessment":
                 status_str = summary
+            elif status_val == "DEGRADED":
+                status_str = f"DEGRADED ({summary})"
             elif status_val == "PASS" or (status_val is None and passed):
                 status_str = f"PASSED ({summary})"
             elif status_val == "BLOCKED":
@@ -892,9 +944,20 @@ def handle_validate(args: argparse.Namespace) -> int:
         sys.stderr.write("Error: Path argument is required for validate.\n")
         return 1
 
+    refresh_sources = getattr(args, "refresh_sources", False)
+    target_path = Path(path_arg)
+
+    if refresh_sources:
+        from app.export.exporter import refresh_package_sources
+
+        refresh_res = refresh_package_sources(target_path)
+        if not output_json:
+            sys.stdout.write(
+                f"[Source Refresh] Refreshed {refresh_res.get('refreshed_count', 0)} source document(s).\n"
+            )
+
     from app.export.exporter import validate_exported_package
 
-    target_path = Path(path_arg)
     is_valid, issues, layers = validate_exported_package(target_path, return_layers=True)
     overall_status_str = layers.get("overall_status", "VALID" if is_valid else "INVALID")
 
@@ -909,7 +972,8 @@ def handle_validate(args: argparse.Namespace) -> int:
         sys.stdout.write(json.dumps(report, indent=2) + "\n")
     else:
         sys.stdout.write(f"\n=== Package Validation Report: {target_path} ===\n")
-        sys.stdout.write(f"STATUS: {overall_status_str}\n\n")
+        sys.stdout.write(f"STATUS: {overall_status_str}\n")
+        sys.stdout.write("Production approved: NO\n\n")
         sys.stdout.write("Validation Layers:\n")
         layer_order = [
             ("package_files", "1. Package files:        "),
@@ -921,6 +985,7 @@ def handle_validate(args: argparse.Namespace) -> int:
             ("factual_audit", "7. Factual audit:        "),
             ("editorial_assessment", "8. Editorial assessment: "),
             ("human_review", "9. Human review:         "),
+            ("source_integrity", "10. Source integrity:    "),
         ]
         for key, prefix in layer_order:
             layer = layers.get(key, {})
@@ -931,6 +996,8 @@ def handle_validate(args: argparse.Namespace) -> int:
                 status_str = f"REQUIRED ({summary})"
             elif key == "editorial_assessment":
                 status_str = summary
+            elif status_val == "DEGRADED":
+                status_str = f"DEGRADED ({summary})"
             elif status_val == "PASS" or (status_val is None and passed):
                 status_str = f"PASSED ({summary})"
             elif status_val == "BLOCKED":
@@ -998,6 +1065,21 @@ def handle_discover(args: argparse.Namespace) -> int:
     enrich = getattr(args, "enrich", False)
     lookback_days = getattr(args, "lookback_days", None)
 
+    # Isolated database: When DATABASE_URL is explicitly set (e.g. in tests),
+    # honour it.  Otherwise, use separate per-mode paths so fixture/demo
+    # discovery never contaminates the live production database.
+    import os as _os
+
+    if _os.environ.get("DATABASE_URL"):
+        # Explicit override (typically from tests or CI)
+        db = DatabaseManager()
+    else:
+        target_db_path = (
+            Path("data") / "ideation.db" if is_live else Path("data") / "demo_ideation.db"
+        )
+        db = DatabaseManager(target_db_path)
+    db.initialize()
+
     youtube_service = None
     if enrich and is_live:
         from app.providers.youtube import YouTubeEnrichmentService
@@ -1040,6 +1122,76 @@ def handle_discover(args: argparse.Namespace) -> int:
     return 0
 
 
+def handle_quarantine(args: argparse.Namespace) -> int:
+    """Inspect, apply, or reverse candidate quarantine isolation."""
+    from app.storage.db import DatabaseManager
+    from app.storage.quarantine import apply_quarantine
+    from app.storage.repository import CandidateRepository
+
+    db_path = getattr(args, "db_path", None) or Path("data") / "ideation.db"
+    db = DatabaseManager(db_path)
+    db.initialize()
+    output_json = getattr(args, "json", False)
+
+    if getattr(args, "list", False):
+        with db.session() as session:
+            repo = CandidateRepository(session)
+            quarantined = repo.list_quarantined()
+            if output_json:
+                sys.stdout.write(
+                    json.dumps(
+                        [
+                            {
+                                "candidate_id": c.id,
+                                "title": c.title,
+                                "origin_mode": c.origin_mode,
+                                "quarantine_reason": c.quarantine_reason,
+                            }
+                            for c in quarantined
+                        ],
+                        indent=2,
+                    )
+                    + "\n"
+                )
+            else:
+                sys.stdout.write(f"\n=== Quarantined Candidates ({len(quarantined)}) ===\n")
+                for c in quarantined:
+                    sys.stdout.write(f"- [{c.id}] ({c.origin_mode}): {c.title}\n")
+                    sys.stdout.write(f"  Reason: {c.quarantine_reason}\n")
+                sys.stdout.write("\n")
+        return 0
+
+    unquar_id = getattr(args, "unquarantine", None)
+    if unquar_id:
+        with db.session() as session:
+            repo = CandidateRepository(session)
+            success = repo.unquarantine_candidate(unquar_id)
+            if success:
+                sys.stdout.write(
+                    f"Candidate '{unquar_id}' successfully restored from quarantine.\n"
+                )
+                return 0
+            else:
+                sys.stderr.write(f"Error: Candidate '{unquar_id}' not found.\n")
+                return 1
+
+    dry_run = getattr(args, "dry_run", False)
+    res = apply_quarantine(db, dry_run=dry_run, backup=True)
+    if output_json:
+        sys.stdout.write(json.dumps(res, indent=2) + "\n")
+    else:
+        sys.stdout.write(f"\n=== Quarantine Scan Report {'(DRY RUN)' if dry_run else ''} ===\n")
+        if res.get("backup_path"):
+            sys.stdout.write(f"Database Backup: {res['backup_path']}\n")
+        sys.stdout.write(f"Contaminated Candidates: {res['total_scanned_contaminated']}\n\n")
+        for c in res.get("candidates", []):
+            sys.stdout.write(f"- [{c['candidate_id']}] {c['title']} -> {c['action']}\n")
+            for r in c["reasons"]:
+                sys.stdout.write(f"    * {r}\n")
+        sys.stdout.write("\n")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point.
 
@@ -1070,6 +1222,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "validate":
         return handle_validate(args)
+
+    if args.command == "quarantine":
+        return handle_quarantine(args)
 
     parser.print_help()
     return 0

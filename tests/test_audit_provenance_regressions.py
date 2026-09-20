@@ -1577,3 +1577,72 @@ def test_regression_24_malformed_semantic_audit_response():
     assert not passed
     assert draft.semantic_status == SemanticAuditStatus.UNAVAILABLE
     assert any(i.code == "ERR_CLAIM_AUDIT_UNAVAILABLE" for i in issues)
+
+
+def test_regression_25_unsupported_causal_claim_entailment():
+    """25. Verify claim entailment rejection: thick atmosphere retention claim vs escaping material evidence."""
+    from app.models.drafts import ScriptClaimAuditDraft
+    from app.models.research import EvidenceReference, EvidenceStatus
+    from app.validation.claim_audit import ClaimAuditContext
+
+    claim = ClaimEvidence(
+        claim_id="claim_causal_mismatch",
+        claim_text="The thick atmosphere helps explain the planet's ability to retain gas.",
+        evidence_references=[
+            EvidenceReference(
+                source_document_id="src_1",
+                exact_excerpt="Some material is likely escaping into space, but perhaps not as quickly as expected.",
+                locator="Paragraph 4",
+            )
+        ],
+        status=EvidenceStatus.SUPPORTED,
+    )
+    packet = ResearchPacket(
+        candidate_id="cand_toi561b",
+        central_claim=claim,
+        claim_ledger=[claim],
+        decision="proceed",
+    )
+    hook = HookCandidate(
+        id="h1",
+        text="The thick atmosphere helps explain the planet's ability to retain gas.",
+        archetype="hostile_environment",
+        curiosity_gap="How can gas be retained?",
+        promised_payoff="Explains gas retention.",
+        opening_visual_concept="Planet in space.",
+        claim_references=["claim_causal_mismatch"],
+    )
+    script = _make_script_variant(
+        id="v1",
+        selected_hook_id="h1",
+        beats=[
+            ScriptBeat(
+                beat_id="beat_1",
+                narrative_role=NarrativeRole.HOOK,
+                exact_narration="The thick atmosphere helps explain the planet's ability to retain gas.",
+                claim_references=["claim_causal_mismatch"],
+            )
+        ],
+    )
+
+    class CausalMismatchLLM:
+        def generate_structured(self, **kwargs):
+            return ScriptClaimAuditDraft(
+                unsupported_claims_detected=True,
+                dropped_uncertainty=False,
+                distorted_numbers_or_units=False,
+                unfulfilled_payoff=False,
+                passed=False,
+                audit_findings=[
+                    "Circular/unsupported causal claim: an atmosphere escaping into space cannot explain its own retention ability."
+                ],
+                audit_notes="Non-entailment detected between claim and cited evidence passage.",
+            )
+
+    ctx = ClaimAuditContext(llm_gateway=CausalMismatchLLM())
+    passed, issues, draft = audit_script_claims(script, hook, packet, context=ctx)
+    assert not passed
+    assert any(i.code in ("ERR_UNSUPPORTED_ASSERTION", "ERR_FACTUAL_AUDIT_FINDING") for i in issues)
+    assert any(
+        "circular" in i.message.lower() or "unsupported" in i.message.lower() for i in issues
+    )

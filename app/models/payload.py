@@ -20,6 +20,10 @@ class IdeationPayload(DomainBaseModel):
 
     project_id: str = Field(..., min_length=1, description="Unique project run identifier")
     candidate_id: str = Field(..., min_length=1, description="ID of source candidate topic")
+    script_version_id: str = Field(
+        default="v1",
+        description="Explicit script lineage version ID shared across narration, beats, and scenes",
+    )
     central_claim: str = Field(
         ..., min_length=1, description="Anchoring scientific claim statement"
     )

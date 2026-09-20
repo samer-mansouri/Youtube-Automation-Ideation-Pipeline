@@ -206,7 +206,7 @@ def test_8_complete_current_schema_package_passes_all_applicable_layers(
     is_valid, issues, layers = validate_exported_package(pkg_dir, return_layers=True)
     assert is_valid is True
     assert len(issues) == 0
-    assert layers["overall_status"] == PackageValidationStatus.VALID.value
+    assert layers["overall_status"] == PackageValidationStatus.MACHINE_VALID_READY_FOR_REVIEW.value
     assert layers["package_files"]["status"] == ValidationLayerStatus.PASS.value
     assert layers["schemas"]["status"] == ValidationLayerStatus.PASS.value
     assert layers["cross_file_checks"]["status"] == ValidationLayerStatus.PASS.value
@@ -241,8 +241,8 @@ def test_9_cli_text_and_validation_json_agree_on_layer_statuses(
     assert code_json == 0
     report_json = json.loads(buf_json.getvalue())
 
-    assert "STATUS: VALID" in output_str
-    assert report_json["overall_status"] == "VALID"
+    assert "STATUS: MACHINE_VALID_READY_FOR_REVIEW" in output_str
+    assert report_json["overall_status"] == "MACHINE_VALID_READY_FOR_REVIEW"
     assert report_json["is_valid"] is True
 
     for layer_name in [

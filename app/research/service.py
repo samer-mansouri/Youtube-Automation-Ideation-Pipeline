@@ -29,6 +29,7 @@ from app.models.research import (
     EvidenceReference,
     EvidenceStatus,
     ExcerptMatchClassification,
+    PrimarySourceStatus,
     ResearchPacket,
 )
 from app.models.source import ExtractionStatus, SourceDocument, SourceType
@@ -188,16 +189,25 @@ class ResearchService:
         # 1. Retrieve the candidate's primary source URL
         documents: list[SourceDocument] = []
         doc_map: dict[str, SourceDocument] = {}
+        primary_status = PrimarySourceStatus.VERIFIED
+
+        from app.research.retrieval import InaccessibleSourceError
 
         try:
             primary_doc = self.fetcher.fetch_url(str(candidate.canonical_url))
+            primary_doc.is_primary_candidate_url = True
+            primary_doc.origin_mode = candidate.origin_mode
             documents.append(primary_doc)
             doc_map[primary_doc.id] = primary_doc
-        except Exception as exc:
+        except InaccessibleSourceError as exc:
             logger.warning(
                 "Failed to retrieve primary candidate URL '%s': %s", candidate.canonical_url, exc
             )
-            # Create a failed SourceDocument record to maintain auditability
+            http_status = getattr(exc, "status_code", None)
+            if http_status == 404:
+                primary_status = PrimarySourceStatus.DEGRADED_404
+            else:
+                primary_status = PrimarySourceStatus.UNREACHABLE
             fail_doc = SourceDocument(
                 id=f"src_fail_{candidate.id[:8]}",
                 url=candidate.canonical_url,
@@ -207,6 +217,28 @@ class ResearchService:
                 content_hash=hashlib.sha256(b"").hexdigest(),
                 relevant_passages=[],
                 extraction_status=ExtractionStatus.FAILED,
+                http_status=http_status,
+                origin_mode=candidate.origin_mode,
+                is_primary_candidate_url=True,
+            )
+            documents.append(fail_doc)
+            doc_map[fail_doc.id] = fail_doc
+        except Exception as exc:
+            logger.warning(
+                "Failed to retrieve primary candidate URL '%s': %s", candidate.canonical_url, exc
+            )
+            primary_status = PrimarySourceStatus.FAILED
+            fail_doc = SourceDocument(
+                id=f"src_fail_{candidate.id[:8]}",
+                url=candidate.canonical_url,
+                publisher=candidate.source or "unknown",
+                retrieved_at=self.current_time(),
+                source_type=SourceType.OTHER,
+                content_hash=hashlib.sha256(b"").hexdigest(),
+                relevant_passages=[],
+                extraction_status=ExtractionStatus.FAILED,
+                origin_mode=candidate.origin_mode,
+                is_primary_candidate_url=True,
             )
             documents.append(fail_doc)
             doc_map[fail_doc.id] = fail_doc
@@ -226,6 +258,8 @@ class ResearchService:
                         continue
                     try:
                         corrob_doc = self.fetcher.fetch_url(str(res.url))
+                        corrob_doc.is_primary_candidate_url = False
+                        corrob_doc.origin_mode = candidate.origin_mode
                         if corrob_doc.extraction_status == ExtractionStatus.EXTRACTED:
                             documents.append(corrob_doc)
                             doc_map[corrob_doc.id] = corrob_doc
@@ -415,15 +449,26 @@ class ResearchService:
                     "Supporting claims lack sufficient verified evidentiary support."
                 )
 
+        uncertainties = list(draft.uncertainties)
+        if primary_status == PrimarySourceStatus.DEGRADED_404:
+            uncertainties.append(
+                "Primary candidate URL returned HTTP 404; research grounded via fallback corroboration source(s). Source integrity status is DEGRADED."
+            )
+            decision_reasons.append(
+                "Primary candidate URL returned HTTP 404 (DEGRADED_404); research grounded via corroborating fallback sources."
+            )
+
         packet = ResearchPacket(
             candidate_id=candidate.id,
             central_claim=central_claim,
             claim_ledger=verified_ledger,
             visual_facts=draft.visual_facts,
-            uncertainties=draft.uncertainties,
+            uncertainties=uncertainties,
             rejected_claims=draft.rejected_claims,
             decision=decision,  # type: ignore[arg-type]
             decision_reasons=decision_reasons,
+            primary_source_status=primary_status,
+            source_documents=documents,
         )
 
         self._persist_results(candidate.id, documents, packet)

@@ -325,6 +325,7 @@ def test_workflow_first_rewrite_success(
         llm_gateway=FlawedFirstCallLLM(),
         db_manager=db_manager,
         research_service=mock_research_service,
+        is_fixture_demo=True,
     )
 
     orchestrator = WorkflowOrchestrator(ctx)
@@ -423,6 +424,7 @@ def test_workflow_repeated_failure_capped_at_limit(
         db_manager=db_manager,
         research_service=mock_research_service,
         max_rewrites=2,
+        is_fixture_demo=True,
     )
 
     orchestrator = WorkflowOrchestrator(ctx)
@@ -536,6 +538,7 @@ def test_workflow_budget_exhaustion_mid_repair(
         llm_gateway=BudgetExhaustedLLM(),
         db_manager=db_manager,
         research_service=mock_research_service,
+        is_fixture_demo=True,
     )
 
     orchestrator = WorkflowOrchestrator(ctx)
@@ -736,6 +739,7 @@ def test_workflow_role_routing_and_budget_tracking(
         llm_gateway=tracker,
         db_manager=db_manager,
         research_service=mock_research_service,
+        is_fixture_demo=True,
     )
 
     orchestrator = WorkflowOrchestrator(ctx)

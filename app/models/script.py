@@ -32,12 +32,16 @@ class ScriptBeat(DomainBaseModel):
     claim_references: list[str] = Field(
         default_factory=list, description="IDs of claims grounding the facts in this beat"
     )
+    script_version_id: str = Field(default="v1", description="Explicit script lineage version ID")
 
 
 class ScriptVariant(DomainBaseModel):
     """A complete script variant composed of ordered narrative beats."""
 
     id: str = Field(..., min_length=1, description="Variant identifier, e.g. variant_1")
+    script_version_id: str = Field(
+        default="v1", description="Explicit script lineage version ID shared across artifacts"
+    )
     narrative_angle: str = Field(
         ..., min_length=1, description="Conceptual storytelling angle or perspective"
     )
@@ -65,6 +69,7 @@ class ScriptVariant(DomainBaseModel):
         selected_hook_id: str,
         beats: list[ScriptBeat],
         target_wpm: int = 155,
+        script_version_id: str | None = None,
     ) -> ScriptVariant:
         """Construct a ScriptVariant, deriving continuous text and timing metrics in Python."""
         if not beats:
@@ -73,9 +78,15 @@ class ScriptVariant(DomainBaseModel):
         continuous = " ".join(b.exact_narration.strip() for b in beats if b.exact_narration.strip())
         wc = count_words(continuous)
         duration = calculate_estimated_duration(wc, target_wpm)
+        version_id = script_version_id or variant_id
+
+        # Propagate script_version_id down to beats
+        for b in beats:
+            b.script_version_id = version_id
 
         return cls(
             id=variant_id,
+            script_version_id=version_id,
             narrative_angle=narrative_angle,
             selected_hook_id=selected_hook_id,
             beats=beats,

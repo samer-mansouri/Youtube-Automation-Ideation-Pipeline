@@ -214,7 +214,7 @@ def test_cli_validate_demo_package(tmp_path: Path, capsys: pytest.CaptureFixture
     exit_code = main(["validate", str(demo_dir)])
     assert exit_code == 0
     captured = capsys.readouterr()
-    assert "STATUS: VALID" in captured.out
+    assert "STATUS: MACHINE_VALID_READY_FOR_REVIEW" in captured.out
     assert "requires_human_review=True enforced" in captured.out
 
     # 3. Corrupt package by deleting one required file and re-validate

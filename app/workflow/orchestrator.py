@@ -29,6 +29,7 @@ import logging
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
+from typing import Any
 
 from app.config import Settings, get_settings
 from app.discovery.deduplication import DuplicateDetector
@@ -43,7 +44,8 @@ from app.generation.storyboard import (
     generate_storyboard,
     resolve_and_reanchor_triggers,
 )
-from app.models.candidate import Candidate
+from app.models.base import utc_now
+from app.models.candidate import Candidate, OriginMode
 from app.models.diagnostics import (
     QualityAssessment,
     RunManifest,
@@ -163,9 +165,62 @@ class WorkflowOrchestrator:
 
         all_validation_issues: list[ValidationIssue] = []
         duplicate_decisions: list[DuplicateDecision] = []
+        rewrite_history: list[dict[str, Any]] = []
         current_status = WorkflowStatus.INITIALIZED
         rewrite_attempts = 0
         last_audit_draft = None
+
+        # Check quarantine and origin mode constraints
+        if candidate.is_quarantined:
+            logger.error(
+                "Cannot execute workflow for quarantined candidate %s: %s",
+                candidate.id,
+                candidate.quarantine_reason,
+            )
+            manifest = self._build_manifest(
+                project_id=project_id,
+                candidate_id=candidate.id,
+                validation_issues=[],
+                ready_for_review=False,
+                rewrite_history=rewrite_history,
+            )
+            self._record_run_stage(run_id, stage="init", status="failed", candidate_id=candidate.id)
+            return self._export_diagnostics_if_configured(
+                WorkflowResult(
+                    status=WorkflowStatus.FAILED,
+                    project_id=project_id,
+                    candidate=candidate,
+                    manifest=manifest,
+                    failure_reason=f"Candidate {candidate.id} is quarantined: {candidate.quarantine_reason}",
+                )
+            )
+
+        if not self.ctx.is_fixture_demo and candidate.origin_mode != OriginMode.LIVE:
+            logger.error(
+                "Live generation rejected for candidate %s with non-live origin_mode '%s'",
+                candidate.id,
+                candidate.origin_mode,
+            )
+            manifest = self._build_manifest(
+                project_id=project_id,
+                candidate_id=candidate.id,
+                validation_issues=[],
+                ready_for_review=False,
+                rewrite_history=rewrite_history,
+            )
+            self._record_run_stage(run_id, stage="init", status="failed", candidate_id=candidate.id)
+            return self._export_diagnostics_if_configured(
+                WorkflowResult(
+                    status=WorkflowStatus.FAILED,
+                    project_id=project_id,
+                    candidate=candidate,
+                    manifest=manifest,
+                    failure_reason=(
+                        f"Candidate {candidate.id} has origin_mode '{candidate.origin_mode}', "
+                        "which is prohibited in live generation. Only OriginMode.LIVE is permitted."
+                    ),
+                )
+            )
 
         # Record initial run in database
         self._record_run_stage(
@@ -297,6 +352,50 @@ class WorkflowOrchestrator:
                     research_packet=research_packet,
                     manifest=manifest,
                     failure_reason=f"Research rejected: {'; '.join(research_packet.decision_reasons)}",
+                )
+            )
+
+        # Gate on entity consistency: candidate topic vs research packet.
+        # Only enforced during live generation.  Demo/fixture runs use static
+        # test fixtures which are not expected to be fully consistent with
+        # the candidate entity classification and should not be blocked here.
+        from app.research.reconciliation import reconcile_candidate_and_research
+
+        recon_ok, recon_errors = True, []
+        if not self.ctx.is_fixture_demo:
+            recon_ok, recon_errors = reconcile_candidate_and_research(candidate, research_packet)
+        if not recon_ok:
+            recon_issues = [
+                ValidationIssue(
+                    code="ERR_CANDIDATE_ENTITY_DRIFT",
+                    field_path="candidate.title",
+                    severity=ValidationSeverity.ERROR,
+                    message=msg,
+                    repair_hint="Align candidate topic with research entity before generating.",
+                )
+                for msg in recon_errors
+            ]
+            logger.warning(
+                "Candidate and research entity reconciliation issues detected for %s: %s",
+                candidate.id,
+                recon_errors,
+            )
+            all_validation_issues.extend(recon_issues)
+            manifest = self._build_manifest(
+                project_id, candidate.id, all_validation_issues, False, rewrite_history
+            )
+            self._record_run_stage(
+                run_id, stage="research", status="needs_review", candidate_id=candidate.id
+            )
+            return self._export_diagnostics_if_configured(
+                WorkflowResult(
+                    status=WorkflowStatus.NEEDS_REVIEW,
+                    project_id=project_id,
+                    candidate=candidate,
+                    research_packet=research_packet,
+                    validation_issues=all_validation_issues,
+                    manifest=manifest,
+                    failure_reason=f"Entity reconciliation failed: {recon_errors[0]}",
                 )
             )
 
@@ -439,6 +538,10 @@ class WorkflowOrchestrator:
             if repaired:
                 active_scenes = new_scenes
 
+            # Ensure active_scenes share chosen_variant's script_version_id
+            for s in active_scenes:
+                s.script_version_id = chosen_variant.script_version_id
+
             # Step 5b: Extract candidate power words
             power_words = extract_candidate_power_words(chosen_variant.full_script_continuous)
 
@@ -446,6 +549,7 @@ class WorkflowOrchestrator:
             provisional_payload = IdeationPayload(
                 project_id=project_id,
                 candidate_id=candidate.id,
+                script_version_id=chosen_variant.script_version_id,
                 central_claim=research_packet.central_claim.claim_text,
                 chosen_hook=chosen_hook,
                 narration=chosen_variant.full_script_continuous,
@@ -470,30 +574,67 @@ class WorkflowOrchestrator:
                 research_packet=research_packet,
                 settings=self.settings,
             )
-            all_validation_issues = structural_issues
+
+            # Step 5e: Run storyboard factual and visual prompt audit
+            from app.validation.storyboard_audit import audit_storyboard_facts
+
+            storyboard_issues = audit_storyboard_facts(active_scenes, research_packet)
+            all_validation_issues = structural_issues + storyboard_issues
 
             structural_errors = [
-                i for i in structural_issues if i.severity == ValidationSeverity.ERROR
+                i
+                for i in structural_issues
+                if i.severity in (ValidationSeverity.ERROR, ValidationSeverity.CRITICAL)
             ]
+            storyboard_errors = [
+                i
+                for i in storyboard_issues
+                if i.severity in (ValidationSeverity.ERROR, ValidationSeverity.CRITICAL)
+            ]
+            generation_errors = structural_errors + storyboard_errors
 
-            if structural_errors:
+            if generation_errors:
                 logger.warning(
-                    "Deterministic structural validation failed (%d errors): %s",
-                    len(structural_errors),
-                    [e.code for e in structural_errors],
+                    "Deterministic structural and storyboard validation failed (%d errors): %s",
+                    len(generation_errors),
+                    [e.code for e in generation_errors],
                 )
                 if rewrite_attempts < max_rewrites:
                     rewrite_attempts += 1
                     logger.info(
                         "Initiating content repair pass %d of %d", rewrite_attempts, max_rewrites
                     )
+                    prev_var_id = chosen_variant.id
                     try:
                         chosen_variant, active_scenes = self._attempt_content_rewrite(
                             brief=brief,
                             variant=chosen_variant,
                             scenes=active_scenes,
-                            issues=structural_errors,
+                            issues=generation_errors,
                             run_id=run_id,
+                            rewrite_attempt=rewrite_attempts,
+                        )
+                        if script_result:
+                            script_result.chosen_variant = chosen_variant
+                            script_result.variants = [
+                                chosen_variant
+                                if (v.id == prev_var_id or v.id == chosen_variant.id)
+                                else v
+                                for v in script_result.variants
+                            ]
+                            if chosen_variant not in script_result.variants:
+                                script_result.variants.append(chosen_variant)
+                        if storyboard_result:
+                            storyboard_result.scenes = active_scenes
+
+                        rewrite_history.append(
+                            {
+                                "attempt": rewrite_attempts,
+                                "error_codes": [e.code for e in generation_errors],
+                                "previous_variant_id": prev_var_id,
+                                "new_variant_id": chosen_variant.id,
+                                "word_count": chosen_variant.word_count,
+                            }
                         )
                         continue
                     except BudgetExceededError as e:
@@ -509,7 +650,7 @@ class WorkflowOrchestrator:
                     except Exception as e:
                         logger.error("Rewrite pass failed with exception: %s", e)
                         manifest = self._build_manifest(
-                            project_id, candidate.id, all_validation_issues, False
+                            project_id, candidate.id, all_validation_issues, False, rewrite_history
                         )
                         return WorkflowResult(
                             status=WorkflowStatus.FAILED,
@@ -530,7 +671,7 @@ class WorkflowOrchestrator:
                         "Rewrite attempts capped at %d. Stopping with needs_review.", max_rewrites
                     )
                     manifest = self._build_manifest(
-                        project_id, candidate.id, all_validation_issues, False
+                        project_id, candidate.id, all_validation_issues, False, rewrite_history
                     )
                     self._record_run_stage(
                         run_id, stage="validation", status="needs_review", candidate_id=candidate.id
@@ -551,7 +692,7 @@ class WorkflowOrchestrator:
                         )
                     )
 
-            # Step 5e: Source-grounded semantic claim audit (EXTRACTION_MODEL)
+            # Step 5f: Source-grounded semantic claim audit (EXTRACTION_MODEL)
             claim_audit_ctx = ClaimAuditContext(
                 run_id=run_id,
                 llm_gateway=self.llm_gateway,
@@ -591,6 +732,7 @@ class WorkflowOrchestrator:
                         rewrite_attempts,
                         max_rewrites,
                     )
+                    prev_var_id = chosen_variant.id
                     try:
                         chosen_variant, active_scenes = self._attempt_content_rewrite(
                             brief=brief,
@@ -598,6 +740,29 @@ class WorkflowOrchestrator:
                             scenes=active_scenes,
                             issues=audit_issues,
                             run_id=run_id,
+                            rewrite_attempt=rewrite_attempts,
+                        )
+                        if script_result:
+                            script_result.chosen_variant = chosen_variant
+                            script_result.variants = [
+                                chosen_variant
+                                if (v.id == prev_var_id or v.id == chosen_variant.id)
+                                else v
+                                for v in script_result.variants
+                            ]
+                            if chosen_variant not in script_result.variants:
+                                script_result.variants.append(chosen_variant)
+                        if storyboard_result:
+                            storyboard_result.scenes = active_scenes
+
+                        rewrite_history.append(
+                            {
+                                "attempt": rewrite_attempts,
+                                "error_codes": [i.code for i in audit_issues],
+                                "previous_variant_id": prev_var_id,
+                                "new_variant_id": chosen_variant.id,
+                                "word_count": chosen_variant.word_count,
+                            }
                         )
                         continue
                     except BudgetExceededError as e:
@@ -616,7 +781,7 @@ class WorkflowOrchestrator:
                         max_rewrites,
                     )
                     manifest = self._build_manifest(
-                        project_id, candidate.id, all_validation_issues, False
+                        project_id, candidate.id, all_validation_issues, False, rewrite_history
                     )
                     self._record_run_stage(
                         run_id, stage="audit", status="needs_review", candidate_id=candidate.id
@@ -719,7 +884,11 @@ class WorkflowOrchestrator:
                                         DuplicateDecisionType.LIKELY_DUPLICATE,
                                     ):
                                         manifest = self._build_manifest(
-                                            project_id, candidate.id, all_validation_issues, False
+                                            project_id,
+                                            candidate.id,
+                                            all_validation_issues,
+                                            False,
+                                            rewrite_history,
                                         )
                                         self._record_run_stage(
                                             run_id,
@@ -759,6 +928,7 @@ class WorkflowOrchestrator:
             candidate_id=candidate.id,
             validation_issues=all_validation_issues,
             ready_for_review=True,
+            rewrite_history=rewrite_history,
         )
 
         wf_result = WorkflowResult(
@@ -823,6 +993,7 @@ class WorkflowOrchestrator:
         scenes: list[SceneDraft],
         issues: list[ValidationIssue],
         run_id: str,
+        rewrite_attempt: int = 1,
     ) -> tuple[ScriptVariant, list[SceneDraft]]:
         """Perform a targeted content rewrite pass using TaskRole.CREATIVE.
 
@@ -889,8 +1060,14 @@ class WorkflowOrchestrator:
                 )
             )
 
+        versioned_id = (
+            f"{variant.id}_v{rewrite_attempt}"
+            if not variant.id.endswith(f"_v{rewrite_attempt}")
+            else variant.id
+        )
         new_variant = ScriptVariant.from_beats(
-            variant_id=variant.id,
+            variant_id=versioned_id,
+            script_version_id=versioned_id,
             narrative_angle=new_draft.narrative_angle or variant.narrative_angle,
             selected_hook_id=brief.selected_hook_id,
             beats=new_beats,
@@ -924,7 +1101,7 @@ class WorkflowOrchestrator:
                 for s in scenes
             ]
             new_scenes = resolve_and_reanchor_triggers(
-                new_variant.full_script_continuous, draft_items
+                new_variant.full_script_continuous, draft_items, auto_repair=True
             )
 
         return new_variant, new_scenes
@@ -1006,6 +1183,7 @@ class WorkflowOrchestrator:
         candidate_id: str,
         validation_issues: list[ValidationIssue],
         ready_for_review: bool,
+        rewrite_history: list[dict[str, Any]] | None = None,
     ) -> RunManifest:
         usage_records: list[UsageRecord] = []
         if hasattr(self.llm_gateway, "usage_records"):
@@ -1014,10 +1192,12 @@ class WorkflowOrchestrator:
         return RunManifest(
             project_id=project_id,
             candidate_id=candidate_id,
+            completed_at=utc_now(),
             validation_issues=validation_issues,
             ready_for_review=ready_for_review,
             is_fixture_demo=self.ctx.is_fixture_demo,
             usage_summary=usage_records,
+            rewrite_history=rewrite_history or [],
             settings_snapshot={
                 "target_duration": self.settings.TARGET_DURATION_SECONDS,
                 "target_wpm": self.settings.TARGET_WPM,

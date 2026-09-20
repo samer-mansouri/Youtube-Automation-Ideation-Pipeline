@@ -11,12 +11,18 @@ from pydantic import HttpUrl
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
-from app.models.candidate import Candidate, CandidateProvenance, CandidateScore, ProcessingStatus
+from app.models.candidate import (
+    Candidate,
+    CandidateProvenance,
+    CandidateScore,
+    OriginMode,
+    ProcessingStatus,
+)
 from app.models.diagnostics import RunManifest
 from app.models.hook import HookCandidate
 from app.models.research import ResearchPacket
 from app.models.script import ScriptVariant
-from app.models.source import SourceDocument
+from app.models.source import ExtractedPassage, ExtractionStatus, SourceDocument, SourceType
 from app.storage.models import (
     CandidateModel,
     CandidateSightingModel,
@@ -58,61 +64,43 @@ class CandidateRepository:
         stmt = select(CandidateModel).where(CandidateModel.canonical_url == canonical_url)
         return self.session.scalars(stmt).first()
 
-    def to_domain(self, model: CandidateModel) -> Candidate:
-        """Convert a persisted CandidateModel to a validated Candidate domain instance."""
-        score_details = None
-        if model.score_details_json:
-            try:
-                score_details = CandidateScore.model_validate_json(model.score_details_json)
-            except Exception:
-                score_details = None
-
-        prov_list: list[CandidateProvenance] = []
-        if hasattr(model, "sightings") and model.sightings:
-            for s in model.sightings:
-                meta = json.loads(s.raw_metadata_json) if s.raw_metadata_json else {}
-                prov_list.append(
-                    CandidateProvenance(
-                        provider_name=s.provider_name,
-                        provider_item_id=s.provider_item_id,
-                        retrieved_at=s.retrieved_at,
-                        raw_metadata=meta,
-                    )
-                )
-
-        status_val = (
-            ProcessingStatus(model.status)
-            if model.status in ProcessingStatus._value2member_map_
-            else ProcessingStatus.DISCOVERED
-        )
-
-        return Candidate(
-            id=model.id,
-            provider=model.provider,
-            source=model.source,
-            canonical_url=HttpUrl(model.canonical_url),
-            title=model.title,
-            summary=model.summary or "",
-            published_at=model.published_at,
-            retrieved_at=model.retrieved_at,
-            category=model.category,
-            provenance=prov_list,
-            preliminary_score=model.preliminary_score,
-            enriched_score=model.enriched_score,
-            score_details=score_details,
-            status=status_val,
-            rejection_reason=model.rejection_reason,
-        )
-
-    _to_domain_candidate = to_domain
-
-    def list_by_status(self, status: str | ProcessingStatus) -> list[CandidateModel]:
+    def list_by_status(
+        self, status: str | ProcessingStatus, include_quarantined: bool = False
+    ) -> list[CandidateModel]:
         status_val = status.value if isinstance(status, ProcessingStatus) else str(status)
-        stmt = (
-            select(CandidateModel)
-            .where(CandidateModel.status == status_val)
-            .order_by(desc(CandidateModel.created_at))
-        )
+        stmt = select(CandidateModel).where(CandidateModel.status == status_val)
+        if not include_quarantined:
+            stmt = stmt.where(CandidateModel.is_quarantined == False)  # noqa: E712
+        stmt = stmt.order_by(desc(CandidateModel.created_at))
+        return list(self.session.scalars(stmt).all())
+
+    def quarantine_candidate(self, candidate_id: str, reason: str) -> bool:
+        """Mark a candidate as quarantined to exclude it from live generation and ranking."""
+        cand = self.get_by_id(candidate_id)
+        if not cand:
+            return False
+        cand.is_quarantined = True
+        cand.quarantine_reason = reason
+        cand.status = ProcessingStatus.QUARANTINED.value
+        cand.updated_at = _utcnow()
+        self.session.flush()
+        return True
+
+    def unquarantine_candidate(self, candidate_id: str) -> bool:
+        """Reversibly remove quarantine status from a candidate."""
+        cand = self.get_by_id(candidate_id)
+        if not cand:
+            return False
+        cand.is_quarantined = False
+        cand.quarantine_reason = None
+        cand.status = ProcessingStatus.DISCOVERED.value
+        cand.updated_at = _utcnow()
+        self.session.flush()
+        return True
+
+    def list_quarantined(self) -> list[CandidateModel]:
+        """List all quarantined candidate models."""
+        stmt = select(CandidateModel).where(CandidateModel.is_quarantined == True)  # noqa: E712
         return list(self.session.scalars(stmt).all())
 
     def update_status(
@@ -155,62 +143,165 @@ class CandidateRepository:
             if candidate.rejection_reason is not None:
                 existing.rejection_reason = candidate.rejection_reason
 
-            # Record new sighting
-            sighting = CandidateSightingModel(
-                candidate_id=existing.id,
-                provider_name=candidate.provider,
-                provider_item_id=None,
-                retrieved_at=candidate.retrieved_at or now,
-                raw_metadata_json=json.dumps(raw_sighting or {}),
-            )
-            self.session.add(sighting)
+            # Record new sightings from candidate.provenance or raw_sighting if not already recorded
+            existing_sighting_keys = {
+                (
+                    s.provider_name,
+                    s.provider_item_id,
+                    getattr(s, "discovery_run_id", None) or s.retrieved_at,
+                )
+                for s in existing.sightings
+            }
+            sightings_to_add: list[CandidateSightingModel] = []
+
+            if candidate.provenance:
+                for prov in candidate.provenance:
+                    key = (
+                        prov.provider_name,
+                        prov.provider_item_id,
+                        prov.discovery_run_id or prov.retrieved_at,
+                    )
+                    if key not in existing_sighting_keys:
+                        existing_sighting_keys.add(key)
+                        meta = prov.raw_metadata or {}
+                        prov_origin = (
+                            prov.origin_mode.value
+                            if hasattr(prov.origin_mode, "value")
+                            else str(getattr(prov, "origin_mode", "live"))
+                        )
+                        sightings_to_add.append(
+                            CandidateSightingModel(
+                                candidate_id=existing.id,
+                                provider_name=prov.provider_name,
+                                provider_item_id=prov.provider_item_id,
+                                discovery_run_id=prov.discovery_run_id,
+                                origin_mode=prov_origin,
+                                retrieved_at=prov.retrieved_at,
+                                raw_metadata_json=json.dumps(meta, sort_keys=True),
+                            )
+                        )
+            else:
+                raw_meta = raw_sighting or {}
+                raw_meta_str = json.dumps(raw_meta, sort_keys=True)
+                s_origin = (
+                    OriginMode.FIXTURE.value
+                    if (
+                        "fixture_file" in raw_meta
+                        or "fixture" in (candidate.provider or "").lower()
+                        or "fixture" in (candidate.source or "").lower()
+                    )
+                    else OriginMode.LIVE.value
+                )
+                r_time = candidate.retrieved_at or now
+                key = (candidate.provider, None, r_time)
+                if key not in existing_sighting_keys:
+                    existing_sighting_keys.add(key)
+                    sightings_to_add.append(
+                        CandidateSightingModel(
+                            candidate_id=existing.id,
+                            provider_name=candidate.provider,
+                            provider_item_id=None,
+                            discovery_run_id=None,
+                            origin_mode=s_origin,
+                            retrieved_at=r_time,
+                            raw_metadata_json=raw_meta_str,
+                        )
+                    )
+
+            for ns in sightings_to_add:
+                existing.sightings.append(ns)
+
+            # Re-evaluate existing origin_mode from all sightings
+            all_modes = set()
+            for s in existing.sightings:
+                sm = getattr(s, "origin_mode", None) or "live"
+                all_modes.add(sm)
+            if "fixture" in all_modes and "live" in all_modes:
+                existing.origin_mode = OriginMode.MIXED.value
+            elif "fixture" in all_modes:
+                existing.origin_mode = OriginMode.FIXTURE.value
+            else:
+                existing.origin_mode = OriginMode.LIVE.value
+
             self.session.flush()
             return existing
 
         # New candidate record
+        cand_origin = (
+            candidate.origin_mode.value
+            if hasattr(candidate.origin_mode, "value")
+            else str(getattr(candidate, "origin_mode", "live"))
+        )
         cand_model = CandidateModel(
             id=candidate.id,
             provider=candidate.provider,
             source=candidate.source,
-            canonical_url=canonical_url,
+            canonical_url=str(candidate.canonical_url),
             title=candidate.title,
             summary=candidate.summary,
             category=candidate.category,
             status=candidate.status.value
-            if isinstance(candidate.status, ProcessingStatus)
+            if hasattr(candidate.status, "value")
             else str(candidate.status),
             published_at=candidate.published_at,
-            retrieved_at=candidate.retrieved_at or now,
+            retrieved_at=candidate.retrieved_at,
             preliminary_score=candidate.preliminary_score,
             enriched_score=candidate.enriched_score,
             score_details_json=candidate.score_details.model_dump_json()
             if candidate.score_details
             else None,
             rejection_reason=candidate.rejection_reason,
+            origin_mode=cand_origin,
             created_at=candidate.retrieved_at or now,
             updated_at=candidate.retrieved_at or now,
         )
         self.session.add(cand_model)
 
-        # Attach initial provenance sightings
+        # Attach initial provenance sightings (deduplicated)
+        seen_sightings: set[tuple[str, str | None, str | None, str]] = set()
         if candidate.provenance:
             for prov in candidate.provenance:
+                meta = prov.raw_metadata or {}
+                meta_str = json.dumps(meta, sort_keys=True)
+                key = (prov.provider_name, prov.provider_item_id, prov.discovery_run_id, meta_str)
+                if key in seen_sightings:
+                    continue
+                seen_sightings.add(key)
+                prov_origin = (
+                    prov.origin_mode.value
+                    if hasattr(prov.origin_mode, "value")
+                    else str(getattr(prov, "origin_mode", "live"))
+                )
                 sighting = CandidateSightingModel(
                     candidate_id=candidate.id,
                     provider_name=prov.provider_name,
                     provider_item_id=prov.provider_item_id,
+                    discovery_run_id=prov.discovery_run_id,
+                    origin_mode=prov_origin,
                     retrieved_at=prov.retrieved_at,
-                    raw_metadata_json=json.dumps(prov.raw_metadata),
+                    raw_metadata_json=meta_str,
                 )
                 self.session.add(sighting)
         else:
-            # Create primary sighting
+            meta = raw_sighting or {}
+            meta_str = json.dumps(meta, sort_keys=True)
+            s_origin = (
+                OriginMode.FIXTURE.value
+                if (
+                    "fixture_file" in meta
+                    or "fixture" in (candidate.provider or "").lower()
+                    or "fixture" in (candidate.source or "").lower()
+                )
+                else OriginMode.LIVE.value
+            )
             sighting = CandidateSightingModel(
                 candidate_id=candidate.id,
                 provider_name=candidate.provider,
                 provider_item_id=None,
+                discovery_run_id=None,
+                origin_mode=s_origin,
                 retrieved_at=candidate.retrieved_at or now,
-                raw_metadata_json=json.dumps(raw_sighting or {}),
+                raw_metadata_json=meta_str,
             )
             self.session.add(sighting)
 
@@ -219,38 +310,90 @@ class CandidateRepository:
 
     def to_domain(self, model: CandidateModel) -> Candidate:
         """Convert CandidateModel ORM entity to Pydantic Candidate domain object."""
+        from app.models.candidate import CandidateHistorySummary
+
         score_details = None
         if model.score_details_json:
-            score_details = CandidateScore.model_validate_json(model.score_details_json)
+            try:
+                score_details = CandidateScore.model_validate_json(model.score_details_json)
+            except Exception:
+                score_details = None
 
-        sightings = []
-        for s in model.sightings:
+        seen_sightings: set[tuple[str, str | None, str | None, str]] = set()
+        sightings: list[CandidateProvenance] = []
+        raw_sightings_list = list(model.sightings) if model.sightings else []
+        for s in raw_sightings_list:
             raw_meta = json.loads(s.raw_metadata_json) if s.raw_metadata_json else {}
+            meta_str = json.dumps(raw_meta, sort_keys=True)
+            run_id = getattr(s, "discovery_run_id", None)
+            key = (s.provider_name, s.provider_item_id, run_id, meta_str)
+            if key in seen_sightings:
+                continue
+            seen_sightings.add(key)
+
+            s_mode = getattr(s, "origin_mode", None)
+            if s_mode and s_mode in ("live", "fixture", "mixed"):
+                mode_enum = OriginMode(s_mode)
+            elif "fixture_file" in raw_meta or "fixture" in (s.provider_name or "").lower():
+                mode_enum = OriginMode.FIXTURE
+            else:
+                mode_enum = OriginMode.LIVE
+
             sightings.append(
                 CandidateProvenance(
                     provider_name=s.provider_name,
                     provider_item_id=s.provider_item_id,
+                    discovery_run_id=run_id,
                     retrieved_at=s.retrieved_at,
                     raw_metadata=raw_meta,
+                    origin_mode=mode_enum,
                 )
             )
+
+        status_val = (
+            ProcessingStatus.QUARANTINED
+            if getattr(model, "is_quarantined", False)
+            else (
+                ProcessingStatus(model.status)
+                if model.status in ProcessingStatus._value2member_map_
+                else ProcessingStatus.DISCOVERED
+            )
+        )
+
+        total_count = len(raw_sightings_list) if raw_sightings_list else len(sightings)
+        unique_provs = len({s.provider_name for s in sightings})
+        r_times = [s.retrieved_at for s in sightings if s.retrieved_at is not None]
+        first_seen = min(r_times) if r_times else model.retrieved_at
+        last_seen = max(r_times) if r_times else model.retrieved_at
+
+        history_summary = CandidateHistorySummary(
+            total_sightings=total_count,
+            unique_providers=unique_provs,
+            first_seen_at=first_seen,
+            last_seen_at=last_seen,
+            max_exported_provenance=20,
+        )
+
+        # Bound exported provenance array to maximum of 20 items
+        bounded_provenance = sightings[:20]
 
         return Candidate(
             id=model.id,
             provider=model.provider,
             source=model.source,
-            canonical_url=model.canonical_url,
+            canonical_url=HttpUrl(model.canonical_url),
             title=model.title,
-            summary=model.summary,
+            summary=model.summary or "",
             category=model.category,
-            status=ProcessingStatus(model.status),
+            status=status_val,
             published_at=model.published_at,
             retrieved_at=model.retrieved_at,
             preliminary_score=model.preliminary_score,
             enriched_score=model.enriched_score,
             score_details=score_details,
-            rejection_reason=model.rejection_reason,
-            provenance=sightings,
+            rejection_reason=model.rejection_reason or getattr(model, "quarantine_reason", None),
+            provenance=bounded_provenance,
+            history_summary=history_summary,
         )
 
     _to_domain_candidate = to_domain
@@ -269,6 +412,14 @@ class SourceDocumentRepository:
             p.model_dump(mode="json") if hasattr(p, "model_dump") else p
             for p in doc.relevant_passages
         ]
+        resolved_url_str = str(doc.resolved_url) if getattr(doc, "resolved_url", None) else None
+        headers_json = json.dumps(getattr(doc, "response_headers", {}) or {})
+        doc_origin = (
+            doc.origin_mode.value
+            if hasattr(getattr(doc, "origin_mode", None), "value")
+            else str(getattr(doc, "origin_mode", "live"))
+        )
+
         existing = self.session.get(SourceDocumentModel, doc.id)
         if existing:
             existing.publisher = doc.publisher
@@ -279,6 +430,11 @@ class SourceDocumentRepository:
             )
             existing.content_hash = doc.content_hash
             existing.relevant_passages_json = json.dumps(passages_data)
+            existing.resolved_url = resolved_url_str
+            existing.origin_mode = doc_origin
+            existing.http_status = getattr(doc, "http_status", None)
+            existing.is_primary_candidate_url = getattr(doc, "is_primary_candidate_url", False)
+            existing.response_headers_json = headers_json
             if candidate_id is not None:
                 existing.candidate_id = candidate_id
             self.session.flush()
@@ -288,6 +444,7 @@ class SourceDocumentRepository:
             id=doc.id,
             candidate_id=candidate_id,
             url=str(doc.url),
+            resolved_url=resolved_url_str,
             publisher=doc.publisher,
             source_type=doc.source_type.value
             if hasattr(doc.source_type, "value")
@@ -296,13 +453,70 @@ class SourceDocumentRepository:
             extraction_status=doc.extraction_status.value
             if hasattr(doc.extraction_status, "value")
             else str(doc.extraction_status),
-            publication_date=None,
+            origin_mode=doc_origin,
+            http_status=getattr(doc, "http_status", None),
+            is_primary_candidate_url=getattr(doc, "is_primary_candidate_url", False),
+            response_headers_json=headers_json,
+            publication_date=doc.publication_date,
             retrieved_at=doc.retrieved_at,
             relevant_passages_json=json.dumps(passages_data),
         )
         self.session.add(model)
         self.session.flush()
         return model
+
+    def to_domain(self, model: SourceDocumentModel) -> SourceDocument:
+        """Convert SourceDocumentModel to SourceDocument domain instance."""
+        passages: list[ExtractedPassage] = []
+        if model.relevant_passages_json:
+            try:
+                p_list = json.loads(model.relevant_passages_json)
+                for p in p_list:
+                    passages.append(ExtractedPassage.model_validate(p))
+            except Exception:
+                pass
+
+        headers = {}
+        if model.response_headers_json:
+            try:
+                headers = json.loads(model.response_headers_json)
+            except Exception:
+                headers = {}
+
+        origin = OriginMode.LIVE
+        if model.origin_mode:
+            try:
+                origin = OriginMode(model.origin_mode.lower())
+            except Exception:
+                origin = OriginMode.LIVE
+
+        st_val = (
+            SourceType(model.source_type)
+            if model.source_type in SourceType._value2member_map_
+            else SourceType.OTHER
+        )
+        ex_val = (
+            ExtractionStatus(model.extraction_status)
+            if model.extraction_status in ExtractionStatus._value2member_map_
+            else ExtractionStatus.FAILED
+        )
+
+        return SourceDocument(
+            id=model.id,
+            url=HttpUrl(model.url),
+            resolved_url=HttpUrl(model.resolved_url) if model.resolved_url else None,
+            publisher=model.publisher,
+            source_type=st_val,
+            content_hash=model.content_hash,
+            extraction_status=ex_val,
+            publication_date=model.publication_date,
+            retrieved_at=model.retrieved_at,
+            relevant_passages=passages,
+            http_status=model.http_status,
+            is_primary_candidate_url=model.is_primary_candidate_url,
+            response_headers=headers,
+            origin_mode=origin,
+        )
 
     def get_by_id(self, doc_id: str) -> SourceDocumentModel | None:
         return self.session.get(SourceDocumentModel, doc_id)

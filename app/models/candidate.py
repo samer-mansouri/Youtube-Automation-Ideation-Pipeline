@@ -6,7 +6,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from pydantic import Field, HttpUrl, field_validator
+from pydantic import Field, HttpUrl, field_validator, model_validator
 
 from app.models.base import DomainBaseModel, utc_now
 
@@ -22,6 +22,15 @@ class ProcessingStatus(StrEnum):
     SELECTED = "selected"
     COMPLETED = "completed"
     FAILED = "failed"
+    QUARANTINED = "quarantined"
+
+
+class OriginMode(StrEnum):
+    """Origin classification for candidate data isolation."""
+
+    LIVE = "live"
+    FIXTURE = "fixture"
+    MIXED = "mixed"
 
 
 class CandidateProvenance(DomainBaseModel):
@@ -36,11 +45,17 @@ class CandidateProvenance(DomainBaseModel):
     provider_item_id: str | None = Field(
         default=None, description="Original external ID if provided by provider"
     )
+    discovery_run_id: str | None = Field(
+        default=None, description="Identifier of discovery run capturing this sighting"
+    )
     retrieved_at: datetime = Field(
         default_factory=utc_now, description="Timestamp when sighting was captured"
     )
     raw_metadata: dict[str, Any] = Field(
         default_factory=dict, description="Raw provider metadata fields"
+    )
+    origin_mode: OriginMode = Field(
+        default=OriginMode.LIVE, description="Origin classification of this sighting"
     )
 
     @field_validator("retrieved_at")
@@ -49,6 +64,28 @@ class CandidateProvenance(DomainBaseModel):
         if v.tzinfo is None:
             raise ValueError("retrieved_at must be timezone-aware (UTC).")
         return v
+
+    @field_validator("origin_mode", mode="before")
+    @classmethod
+    def _infer_origin_mode(cls, v: Any, info: Any) -> OriginMode:
+        if isinstance(v, OriginMode):
+            return v
+        if isinstance(v, str):
+            try:
+                return OriginMode(v.lower())
+            except ValueError:
+                pass
+        return OriginMode.LIVE
+
+
+class CandidateHistorySummary(DomainBaseModel):
+    """Aggregate metrics for candidate sightings history across all discovery runs."""
+
+    total_sightings: int = Field(default=0, ge=0)
+    unique_providers: int = Field(default=0, ge=0)
+    first_seen_at: datetime | None = Field(default=None)
+    last_seen_at: datetime | None = Field(default=None)
+    max_exported_provenance: int = Field(default=20, ge=1)
 
 
 class CandidateScore(DomainBaseModel):
@@ -86,6 +123,9 @@ class Candidate(DomainBaseModel):
     provenance: list[CandidateProvenance] = Field(
         default_factory=list, description="All provider sightings"
     )
+    history_summary: CandidateHistorySummary | None = Field(
+        default=None, description="Aggregate metrics for sighting history"
+    )
     preliminary_score: float | None = Field(
         default=None,
         ge=0.0,
@@ -107,6 +147,52 @@ class Candidate(DomainBaseModel):
     rejection_reason: str | None = Field(
         default=None, description="Explanation if rejected during triage"
     )
+    origin_mode: OriginMode = Field(
+        default=OriginMode.LIVE,
+        description="Origin classification derived from sightings and provider sources",
+    )
+    quarantine_reason: str | None = Field(
+        default=None,
+        description="Explanation if candidate was quarantined due to data contamination or policy violation",
+    )
+
+    @property
+    def is_quarantined(self) -> bool:
+        """Return True if this candidate has been placed in quarantine."""
+        return self.status == ProcessingStatus.QUARANTINED
+
+    @model_validator(mode="after")
+    def _derive_candidate_origin_mode(self) -> Candidate:
+        derived_mode: OriginMode
+        if not self.provenance:
+            prov_lower = (self.provider or "").lower()
+            src_lower = (self.source or "").lower()
+            if "fixture" in prov_lower or "fixture" in src_lower:
+                derived_mode = OriginMode.FIXTURE
+            else:
+                derived_mode = OriginMode.LIVE
+        else:
+            modes = set()
+            for p in self.provenance:
+                raw = p.raw_metadata or {}
+                if (
+                    p.origin_mode == OriginMode.FIXTURE
+                    or "fixture_file" in raw
+                    or "fixture" in (p.provider_name or "").lower()
+                ):
+                    modes.add(OriginMode.FIXTURE)
+                else:
+                    modes.add(OriginMode.LIVE)
+
+            if OriginMode.FIXTURE in modes and OriginMode.LIVE in modes:
+                derived_mode = OriginMode.MIXED
+            elif OriginMode.FIXTURE in modes:
+                derived_mode = OriginMode.FIXTURE
+            else:
+                derived_mode = OriginMode.LIVE
+
+        object.__setattr__(self, "origin_mode", derived_mode)
+        return self
 
     @field_validator("published_at", "retrieved_at")
     @classmethod

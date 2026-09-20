@@ -38,5 +38,12 @@ This tracker records the implementation status of all fifteen sequential build s
 - **Lint**: `ruff check .` clean across entire codebase.
 - **Audit Documentation**: `AUDIT_REPORT.md` and `audit_verification_summary.txt` updated and published.
 
-
-
+## Stage 15/Harden: Root-Cause Validation, Storyboard & Provenance Repair (2026-09-20)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **10-Layer Validation & Source Integrity Layer (`app/export/exporter.py`)**: Added Layer 10 (Source Integrity) to verify primary candidate URL status, HTTP 404 fallback degradation, live package fixture contamination, and source document ID presence in `sources.md`.
+  - **Storyboard Trigger Phrase & Beat Boundary Repair (`app/generation/storyboard.py`, `app/validation/storyboard_audit.py`)**: Automatic repair of missing trigger phrases in scene narration beats; post-generation storyboard factual audit checking for entity class contradictions, unqualified lab scenes, and speculative claims.
+  - **Database Quarantine Tooling & Per-Mode DB Isolation (`app/storage/quarantine.py`, `app/storage/repository.py`, `app/cli.py`)**: Reversible CLI quarantine tool (`python -m app quarantine`) with SQLite database backup and `--dry-run` support. Dedicated per-mode database isolation (`demo_ideation.db` for offline/fixtures vs `ideation.db` for live generation).
+  - **Immutable Sighting Origin & Provenance Deduplication (`app/models/candidate.py`, `app/storage/models.py`)**: Stored `origin_mode` on every candidate sighting and source document. Refined provenance deduplication to match `(provider_name, provider_item_id, retrieved_at)` to preserve legitimate repeated sightings.
+  - **Script Variant Sync (`app/export/exporter.py`)**: Ensured `chosen_variant` in `script_variants.json` is updated to match final `payload.narration` post-rewrite.
+- **Test Suite**: 387 offline tests passing across all active test suites (100% pass rate, 0 failures)

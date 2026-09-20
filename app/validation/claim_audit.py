@@ -232,6 +232,20 @@ def audit_script_claims(
                 repair_hint="Ensure the script narration addresses the candidate's verified research claims.",
             )
         )
+    if research_packet.rejected_claims:
+        narr_all_terms = _extract_meaningful_terms(script.full_script_continuous + " " + hook.text)
+        for rej in research_packet.rejected_claims:
+            rej_terms = _extract_meaningful_terms(rej)
+            if len(rej_terms) >= 2 and rej_terms.issubset(narr_all_terms):
+                issues.append(
+                    ValidationIssue(
+                        code="ERR_CONTRADICTED_FACT",
+                        field_path="narration",
+                        severity=ValidationSeverity.ERROR,
+                        message=f"Script asserts explicitly rejected or contradicted claim: '{rej}'.",
+                        repair_hint="Do not assert claims that are explicitly rejected in the research packet.",
+                    )
+                )
 
     # 2. Claim-reference integrity and fuzzy-only evidence check
     for b in script.beats:
@@ -536,19 +550,38 @@ def audit_script_claims(
                         )
                     )
 
-    # 10. Contradicted / Rejected Research Asserted in Narration
-    for r_claim in research_packet.rejected_claims:
-        r_terms = _extract_meaningful_terms(r_claim)
-        if len(r_terms) >= 4 and r_terms.issubset(narration_terms):
-            issues.append(
-                ValidationIssue(
-                    code="ERR_CONTRADICTED_FACT",
-                    field_path="narration",
-                    severity=ValidationSeverity.ERROR,
-                    message=f"Narration asserts claim that was explicitly contradicted or rejected by follow-up research: '{r_claim}'.",
-                    repair_hint="Do not assert claims rejected or contradicted by research.",
-                )
-            )
+    # 11. Causal Entailment & Gas Retention Non-Entailment Check
+    for b in script.beats:
+        b_text_lower = b.exact_narration.lower()
+        if any(
+            kw in b_text_lower
+            for kw in [
+                "helps explain",
+                "ability to retain gas",
+                "explain the planet's ability to retain",
+                "retains gas",
+            ]
+        ):
+            for cid in b.claim_references:
+                if cid in ledger_map:
+                    c_obj = ledger_map[cid]
+                    ev_texts = " ".join(
+                        ref.exact_excerpt.lower()
+                        for ref in getattr(c_obj, "evidence_references", [])
+                    )
+                    if any(
+                        ekw in ev_texts
+                        for ekw in ["escaping", "escaping into space", "loss", "evaporating"]
+                    ):
+                        issues.append(
+                            ValidationIssue(
+                                code="ERR_UNSUPPORTED_CAUSAL_CLAIM",
+                                field_path=f"beats[{b.beat_id}].exact_narration",
+                                severity=ValidationSeverity.ERROR,
+                                message=f"Beat {b.beat_id} asserts gas retention causal mechanism ('{b.exact_narration}'), but cited evidence indicates material is escaping into space.",
+                                repair_hint="Do not assert gas retention mechanisms when evidence indicates material loss/escape.",
+                            )
+                        )
 
     # Call LLM Structured Semantic Auditor
     try:

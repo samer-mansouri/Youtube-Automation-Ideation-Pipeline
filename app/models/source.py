@@ -8,6 +8,7 @@ from enum import StrEnum
 from pydantic import Field, HttpUrl, field_validator
 
 from app.models.base import DomainBaseModel, utc_now
+from app.models.candidate import OriginMode
 
 
 class SourceType(StrEnum):
@@ -64,6 +65,22 @@ class SourceDocument(DomainBaseModel):
     )
     publication_date: datetime | None = Field(
         default=None, description="Original publication timestamp if available"
+    )
+    http_status: int | None = Field(
+        default=None, description="HTTP response status code if web retrieved"
+    )
+    resolved_url: HttpUrl | None = Field(
+        default=None, description="Final resolved/redirected URL after HTTP fetching"
+    )
+    response_headers: dict[str, str] = Field(
+        default_factory=dict, description="Captured response headers"
+    )
+    origin_mode: OriginMode = Field(
+        default=OriginMode.LIVE, description="Origin classification of document"
+    )
+    is_primary_candidate_url: bool = Field(
+        default=False,
+        description="Whether this document was retrieved from the primary candidate URL",
     )
 
     @field_validator("retrieved_at", "publication_date")

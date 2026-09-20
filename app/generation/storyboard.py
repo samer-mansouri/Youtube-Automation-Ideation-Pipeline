@@ -36,7 +36,7 @@ from app.storage.budget import BudgetExceededError, BudgetService
 from app.storage.cache import CacheService
 from app.storage.db import DatabaseManager
 from app.storage.repository import ContentRepository
-from app.text import find_phrase_matches, tokenize
+from app.text import Token, TokenMatch, find_phrase_matches, tokenize
 
 logger = logging.getLogger(__name__)
 
@@ -52,8 +52,9 @@ Framing & Composition Rules:
 - If a visual beat can be created by cropping or zooming in on an earlier master render, explicitly flag it with `is_reused: true` and set `reused_from_scene_id` to that scene's ID.
 
 Trigger Anchoring Rules:
-- Each scene must have a `spoken_phrase_trigger`: a short, contiguous 3 to 6 word phrase from the narration that cues this visual change.
-- Scene 1 MUST start at the very beginning of the narration (token 0).
+- Each scene must have a `spoken_phrase_trigger`: an EXACT VERBATIM contiguous 3 to 6 word substring copied DIRECTLY from the Script Narration text that cues this visual change.
+- Do NOT paraphrase, summarize, reword, or modify punctuation in `spoken_phrase_trigger`. Copy the exact words as written in the narration.
+- Scene 1 MUST start at the very beginning of the narration (token 0, the very first words of the script).
 - Subsequent triggers must follow in chronological order through the script.
 - Triggers must be unique and unambiguous within the script narration.
 
@@ -115,16 +116,142 @@ def _convert_depiction_type(raw: str) -> DepictionType:
     return DepictionType.CONCEPTUAL_VISUALIZATION
 
 
+def _extract_unique_slice_at_token(
+    narration: str,
+    tokens: list[Token],
+    token_start: int,
+) -> TokenMatch:
+    """Extract a unique contiguous trigger of 3 to 6 tokens starting at token_start.
+
+    Tries lengths 4, 3, 5, 6 (clamped to available tokens).
+    Selects the first length that yields exactly 1 match in narration.
+    If no length is unique, selects the length with the fewest matches.
+    """
+    total_tokens = len(tokens)
+    avail = total_tokens - token_start
+    if avail <= 0:
+        raise ValueError(f"token_start {token_start} exceeds available tokens {total_tokens}.")
+
+    pref_lengths = [4, 3, 5, 6]
+    candidate_lengths = [min(avail, length) for length in pref_lengths if length <= avail]
+    if not candidate_lengths:
+        candidate_lengths = [avail]
+
+    best_match: TokenMatch | None = None
+    min_matches_count = float("inf")
+
+    for cand_len in candidate_lengths:
+        c_start = tokens[token_start].start_char
+        c_end = tokens[token_start + cand_len - 1].end_char
+        slice_text = narration[c_start:c_end]
+        matches = find_phrase_matches(narration, slice_text)
+        if len(matches) == 1 and matches[0].token_start == token_start:
+            return matches[0]
+        if 0 < len(matches) < min_matches_count:
+            matching_here = [m for m in matches if m.token_start == token_start]
+            if matching_here:
+                min_matches_count = len(matches)
+                best_match = matching_here[0]
+
+    if best_match is not None:
+        return best_match
+
+    # Fallback to direct token slice
+    fallback_len = min(avail, 4) if avail >= 3 else avail
+    c_start = tokens[token_start].start_char
+    c_end = tokens[token_start + fallback_len - 1].end_char
+    slice_text = narration[c_start:c_end]
+    return TokenMatch(
+        token_start=token_start,
+        token_end=token_start + fallback_len - 1,
+        char_start=c_start,
+        char_end=c_end,
+        matched_text=slice_text,
+    )
+
+
+def _find_anchor_token_for_scene(
+    narration: str,
+    tokens: list[Token],
+    raw_trigger: str,
+    min_start: int,
+    max_start: int,
+    default_step: int,
+    prev_start: int,
+) -> int:
+    """Find the best anchor token offset for a scene within [min_start, max_start]."""
+    if min_start >= max_start:
+        return min_start
+
+    # Exact match check
+    exact_matches = find_phrase_matches(narration, raw_trigger)
+    valid_exact = [m for m in exact_matches if min_start <= m.token_start <= max_start]
+    if valid_exact:
+        return valid_exact[0].token_start
+
+    forward_exact = [m for m in exact_matches if m.token_start >= min_start]
+    if forward_exact:
+        return min(forward_exact[0].token_start, max_start)
+
+    trigger_tokens = tokenize(raw_trigger)
+    if not trigger_tokens:
+        return min(prev_start + max(1, default_step), max_start)
+
+    # Tier 1: Sub-phrase matching (sliding windows of length 5 down to 2)
+    trig_len = len(trigger_tokens)
+    for sub_len in range(min(5, trig_len), 1, -1):
+        for start_idx in range(trig_len - sub_len + 1):
+            sub_c_start = trigger_tokens[start_idx].start_char
+            sub_c_end = trigger_tokens[start_idx + sub_len - 1].end_char
+            sub_phrase = raw_trigger[sub_c_start:sub_c_end]
+            sub_matches = find_phrase_matches(narration, sub_phrase)
+            valid_sub = [m for m in sub_matches if min_start <= m.token_start <= max_start]
+            if valid_sub:
+                adjusted_start = max(min_start, valid_sub[0].token_start - start_idx)
+                return min(adjusted_start, max_start)
+
+    # Tier 2: Lexical word overlap in the window [min_start, max_start]
+    trig_words = {t.normalized_text for t in trigger_tokens}
+    best_tok = -1
+    best_score = 0
+
+    for tok_idx in range(min_start, max_start + 1):
+        window_words = {
+            tokens[tok_idx + offset].normalized_text
+            for offset in range(min(4, len(tokens) - tok_idx))
+        }
+        overlap = len(trig_words.intersection(window_words))
+        if overlap > best_score:
+            best_score = overlap
+            best_tok = tok_idx
+
+    if best_score > 0 and best_tok >= min_start:
+        return best_tok
+
+    # Tier 3: Proportional gap placement
+    return min(prev_start + max(1, default_step), max_start)
+
+
 def resolve_and_reanchor_triggers(
     narration: str,
     scene_items: list[SceneDraftItem],
+    *,
+    auto_repair: bool = False,
 ) -> list[SceneDraft]:
     """Re-anchor spoken phrase triggers in Python to exact token and character spans.
 
     Enforces:
     1. Scene 1 begins at token 0 and character 0.
     2. Zero gaps and zero overlaps across adjacent scene spans.
-    3. Detection and rejection of ambiguous, missing, or out-of-order triggers.
+    3. Monotonic chronological ordering of scene triggers.
+    4. Exact, contiguous, unique trigger phrases (3 to 6 speech tokens).
+
+    When auto_repair is False (default):
+        Strictly raises ValueError on any missing, ambiguous, or out-of-order triggers.
+    When auto_repair is True:
+        Recovers missing, paraphrased, ambiguous, or drifting triggers using multi-tier
+        sub-phrase matching, lexical similarity search, and unique span extraction without
+        failing the pipeline.
     """
     tokens = tokenize(narration)
     if not tokens:
@@ -135,40 +262,116 @@ def resolve_and_reanchor_triggers(
     total_tokens = len(tokens)
     total_chars = len(narration)
 
-    # 1. Resolve and match all triggers
-    matches = []
-    for item in scene_items:
-        trigger_matches = find_phrase_matches(narration, item.spoken_phrase_trigger)
-        if not trigger_matches:
-            raise ValueError(
-                f"Trigger phrase '{item.spoken_phrase_trigger}' for scene {item.scene_id} not found in script narration."
-            )
-        if len(trigger_matches) > 1:
-            raise ValueError(
-                f"Trigger phrase '{item.spoken_phrase_trigger}' for scene {item.scene_id} is ambiguous: "
-                f"matches {len(trigger_matches)} times in narration."
-            )
-        matches.append((item, trigger_matches[0]))
+    if not auto_repair:
+        # Strict validation mode: preserves original exact-match and error assertions
+        matches: list[tuple[SceneDraftItem, TokenMatch]] = []
+        for item in scene_items:
+            trigger_matches = find_phrase_matches(narration, item.spoken_phrase_trigger)
+            if not trigger_matches:
+                raise ValueError(
+                    f"Trigger phrase '{item.spoken_phrase_trigger}' for scene {item.scene_id} not found in script narration."
+                )
+            if len(trigger_matches) > 1:
+                raise ValueError(
+                    f"Trigger phrase '{item.spoken_phrase_trigger}' for scene {item.scene_id} is ambiguous: "
+                    f"matches {len(trigger_matches)} times in narration."
+                )
+            matches.append((item, trigger_matches[0]))
 
-    # 2. Enforce Scene 1 starts at token 0
-    first_item, first_match = matches[0]
-    if first_match.token_start != 0:
-        raise ValueError(
-            f"Scene 1 must start at token 0, but trigger '{first_item.spoken_phrase_trigger}' "
-            f"starts at token {first_match.token_start} (skipped leading words)."
-        )
-
-    # 3. Check chronological ordering
-    for i in range(1, len(matches)):
-        prev_item, prev_match = matches[i - 1]
-        curr_item, curr_match = matches[i]
-        if curr_match.token_start <= prev_match.token_start:
+        # Enforce Scene 1 starts at token 0
+        first_item, first_match = matches[0]
+        if first_match.token_start != 0:
             raise ValueError(
-                f"Scene triggers drift out of order: scene {curr_item.scene_id} starts at token {curr_match.token_start} "
-                f"<= scene {prev_item.scene_id} at token {prev_match.token_start}."
+                f"Scene 1 must start at token 0, but trigger '{first_item.spoken_phrase_trigger}' "
+                f"starts at token {first_match.token_start} (skipped leading words)."
             )
 
-    # 4. Partition continuous narration into adjacent, non-overlapping spans covering start-to-end
+        # Check chronological ordering
+        for i in range(1, len(matches)):
+            prev_item, prev_match = matches[i - 1]
+            curr_item, curr_match = matches[i]
+            if curr_match.token_start <= prev_match.token_start:
+                raise ValueError(
+                    f"Scene triggers drift out of order: scene {curr_item.scene_id} starts at token {curr_match.token_start} "
+                    f"<= scene {prev_item.scene_id} at token {prev_match.token_start}."
+                )
+    else:
+        # Auto-repair mode: multi-tier recovery and re-anchoring
+        items_to_process = list(scene_items)
+        if len(tokens) < len(items_to_process):
+            logger.warning(
+                "Narration has fewer tokens (%d) than requested scenes (%d); clamping scenes.",
+                len(tokens),
+                len(items_to_process),
+            )
+            items_to_process = items_to_process[: len(tokens)]
+
+        k_count = len(items_to_process)
+        matches = []
+        prev_start = -1
+
+        for i, item in enumerate(items_to_process):
+            if i == 0:
+                # Scene 1 must start strictly at token 0
+                first_matches = find_phrase_matches(narration, item.spoken_phrase_trigger)
+                trig_len = len(tokenize(item.spoken_phrase_trigger))
+                if (
+                    first_matches
+                    and len(first_matches) == 1
+                    and first_matches[0].token_start == 0
+                    and 3 <= trig_len <= 6
+                ):
+                    match = first_matches[0]
+                else:
+                    match = _extract_unique_slice_at_token(narration, tokens, 0)
+                    logger.info(
+                        "Auto-reanchored Scene 1 trigger for scene %d from '%s' to '%s'",
+                        item.scene_id,
+                        item.spoken_phrase_trigger,
+                        match.matched_text,
+                    )
+                matches.append((item, match))
+                prev_start = 0
+            else:
+                min_start = prev_start + 1
+                max_start = max(min_start, total_tokens - (k_count - i))
+                scenes_remaining = k_count - i
+                tokens_remaining = max(1, max_start - min_start)
+                default_step = max(1, round(tokens_remaining / (scenes_remaining + 1)))
+
+                # Check if current trigger is already perfectly valid
+                curr_matches = find_phrase_matches(narration, item.spoken_phrase_trigger)
+                trig_len = len(tokenize(item.spoken_phrase_trigger))
+                if (
+                    curr_matches
+                    and len(curr_matches) == 1
+                    and min_start <= curr_matches[0].token_start <= max_start
+                    and 3 <= trig_len <= 6
+                ):
+                    match = curr_matches[0]
+                else:
+                    target_tok = _find_anchor_token_for_scene(
+                        narration=narration,
+                        tokens=tokens,
+                        raw_trigger=item.spoken_phrase_trigger,
+                        min_start=min_start,
+                        max_start=max_start,
+                        default_step=default_step,
+                        prev_start=prev_start,
+                    )
+                    match = _extract_unique_slice_at_token(narration, tokens, target_tok)
+                    logger.info(
+                        "Auto-repaired trigger for scene %d from '%s' to '%s' at token %d",
+                        item.scene_id,
+                        item.spoken_phrase_trigger,
+                        match.matched_text,
+                        target_tok,
+                    )
+
+                matches.append((item, match))
+                prev_start = match.token_start
+
+    # Partition continuous narration into adjacent, non-overlapping spans covering start-to-end
     scenes: list[SceneDraft] = []
     k = len(matches)
 
@@ -280,8 +483,9 @@ def generate_storyboard(
         f"Allowed Claim IDs: [{valid_ids_str}]\n\n"
         f"Requirements:\n"
         f"- Generate an adaptive list of between {min_scenes} and {max_scenes} visual scenes.\n"
-        f"- Scene 1 MUST start at the very beginning of the narration.\n"
-        f"- Every scene must specify a contiguous 3-6 token spoken_phrase_trigger.\n"
+        f"- Scene 1 MUST start at the very beginning of the narration (first 3-6 words).\n"
+        f"- Every scene must specify an exact, contiguous 3-6 word spoken_phrase_trigger copied verbatim from the Script Narration.\n"
+        f"- Never paraphrase, summarize, or alter words in triggers; copy the exact substring from the narration.\n"
         f"- All prompts composed for vertical 9:16 mobile aspect ratio.\n"
         f"- Relegate text/labels/charts to manual_overlay_notes; no text inside image prompts.\n"
         f"- Provide a comprehensive VisualStyleGuide for aesthetic and scientific continuity.\n"
@@ -348,8 +552,8 @@ def generate_storyboard(
             )
             first_scene.spoken_phrase_trigger = repaired
 
-    # 5. Resolve Triggers and Spans Locally in Python
-    scenes = resolve_and_reanchor_triggers(narration, response.scenes)
+    # 5. Resolve Triggers and Spans Locally in Python with auto-repair
+    scenes = resolve_and_reanchor_triggers(narration, response.scenes, auto_repair=True)
 
     result = StoryboardResult(
         scenes=scenes,

@@ -147,6 +147,19 @@ class DatabaseManager:
             "ALTER TABLE script_variants ADD COLUMN scenes_json TEXT",
             "ALTER TABLE script_variants ADD COLUMN style_guide_json TEXT",
             "ALTER TABLE script_variants ADD COLUMN evaluation_json TEXT",
+            # Stage 15/Harden: origin_mode & quarantine on candidates
+            "ALTER TABLE candidates ADD COLUMN origin_mode VARCHAR(32) DEFAULT 'live'",
+            "ALTER TABLE candidates ADD COLUMN is_quarantined BOOLEAN DEFAULT 0",
+            "ALTER TABLE candidates ADD COLUMN quarantine_reason TEXT",
+            # origin_mode & discovery_run_id on candidate_sightings
+            "ALTER TABLE candidate_sightings ADD COLUMN origin_mode VARCHAR(32) DEFAULT 'live'",
+            "ALTER TABLE candidate_sightings ADD COLUMN discovery_run_id VARCHAR(64)",
+            # resolved_url, http_status, etc. on source_documents
+            "ALTER TABLE source_documents ADD COLUMN resolved_url VARCHAR(1024)",
+            "ALTER TABLE source_documents ADD COLUMN origin_mode VARCHAR(32) DEFAULT 'live'",
+            "ALTER TABLE source_documents ADD COLUMN http_status INTEGER",
+            "ALTER TABLE source_documents ADD COLUMN is_primary_candidate_url BOOLEAN DEFAULT 0",
+            "ALTER TABLE source_documents ADD COLUMN response_headers_json TEXT DEFAULT '{}'",
         ]
         with self.engine.connect() as conn:
             for stmt in additive_stmts:

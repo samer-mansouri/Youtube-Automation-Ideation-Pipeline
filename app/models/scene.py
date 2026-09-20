@@ -43,6 +43,9 @@ class SceneDraft(DomainBaseModel):
     """A semantic visual beat triggered at an exact phrase offset in narration."""
 
     scene_id: int = Field(..., gt=0, description="Positive 1-based sequential scene number")
+    script_version_id: str = Field(
+        default="v1", description="Script version identifier anchoring this visual scene"
+    )
     spoken_phrase_trigger: str = Field(
         ...,
         min_length=1,
