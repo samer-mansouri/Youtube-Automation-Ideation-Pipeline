@@ -117,7 +117,7 @@ class WorkflowContext:
     research_service: ResearchService | None = None
     settings: Settings = field(default_factory=get_settings)
     output_directory: Path | None = None
-    is_fixture_demo: bool = False
+    is_fixture_demo: bool = True
     max_rewrites: int | None = None
 
 
@@ -148,10 +148,19 @@ class WorkflowOrchestrator:
     def __init__(self, context: WorkflowContext | None = None) -> None:
         self.ctx = context or WorkflowContext()
         self.settings = self.ctx.settings
-        self.llm_gateway = self.ctx.llm_gateway or FixtureLLMProvider(
-            budget_service=self.ctx.budget_service,
-            cache_service=self.ctx.cache_service,
-        )
+
+        if self.ctx.llm_gateway is None:
+            if not self.ctx.is_fixture_demo:
+                raise ValueError(
+                    "Missing live LLM gateway in live execution mode; fixture gateway cannot be instantiated."
+                )
+            self.llm_gateway = FixtureLLMProvider(
+                budget_service=self.ctx.budget_service,
+                cache_service=self.ctx.cache_service,
+                settings=self.settings,
+            )
+        else:
+            self.llm_gateway = self.ctx.llm_gateway
 
     def execute(self, candidate: Candidate) -> WorkflowResult:
         """Execute the end-to-end bounded workflow for a selected candidate topic."""

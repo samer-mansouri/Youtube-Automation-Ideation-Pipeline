@@ -57,19 +57,20 @@ RUBRIC_WEIGHTS: dict[str, float] = {
     "originality": 0.10,
 }
 
-HOOK_SYSTEM_PROMPT = """You are an elite science documentary writer specializing in cinematic YouTube Shorts on future science, space, and extreme engineering.
+HOOK_SYSTEM_PROMPT = """You are an elite science documentary writer specializing in cinematic YouTube Shorts on future science, space, and extreme engineering. (Prompt Version 2.0)
 
 Your task is to generate 5 materially different, highly engaging opening hooks for a Short.
 Each hook is the spoken first sentence (roughly 6-16 words, 3-5 seconds of narration).
 
-Tone and principles:
-- Simple global English with concrete, visceral imagery.
-- Desired emotions: intellectual curiosity, awe, and wonder. Danger is an optional narrative lens, never sensational misinformation.
-- Every hook must promise a payoff that the provided research actually supports.
+Audience & Principles:
+- Global English: simple, direct, accessible to worldwide viewers without colloquial or idiom barriers.
+- Desired emotions: intellectual curiosity, visceral awe, and scientific wonder. Danger is an optional narrative lens, never sensationalized.
+- Hook opening: a specific, intelligible question, surprising contrast, scale comparison, or mechanism justified by evidence.
+- Promised Payoff: the spoken opening MUST make a clear promise that the script narrative can fulfill.
 - Avoid misleading anthropomorphism, unsupported superlatives, fake certainty, and invented deadlines.
 - If a claim is a prototype, simulation, or proposal, the qualification must survive into narration.
 
-Available archetypes (use diverse archetypes across the 5 options):
+Available Archetypes (use diverse archetypes across the 5 options):
 1. Hostile Environment: a machine or organism against extreme conditions.
 2. Inverse Reality: a supported fact that reverses a familiar expectation.
 3. Scale Shock: an intelligible, source-supported scale comparison.

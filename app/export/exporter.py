@@ -1064,25 +1064,66 @@ def validate_exported_package(
 
     # Layer 8: Editorial Assessment
     if "validation.json" not in json_data:
-        layer_statuses["editorial_assessment"] = ValidationLayerStatus.BLOCKED
-        layer_issues["editorial_assessment"].append(
-            "Blocked: validation.json missing; cannot evaluate editorial assessment"
-        )
+        if diag_text or (pdir / "diagnostics.log").exists():
+            layer_statuses["editorial_assessment"] = ValidationLayerStatus.NOT_APPLICABLE
+            layer_issues["editorial_assessment"].append(
+                "N/A: Evaluation not run for diagnostic failure run"
+            )
+        else:
+            layer_statuses["editorial_assessment"] = ValidationLayerStatus.BLOCKED
+            layer_issues["editorial_assessment"].append(
+                "Blocked: validation.json missing; cannot evaluate editorial assessment"
+            )
     else:
         qa = validation_dict.get("quality_assessment")
         score = validation_dict.get("editorial_quality_score")
         if qa and isinstance(qa, dict):
-            if not qa.get("passed", True):
+            status_val = qa.get("status", "COMPLETED")
+            passed_val = qa.get("passed", False)
+            rubric = qa.get("rubric_scores", [])
+            eval_ver = qa.get("eval_version")
+            if status_val == "FAILED":
+                err = f"validation.json: editorial quality assessment failed: {qa.get('eval_error_reason', 'Evaluation failed')}"
+                issues.append(err)
+                layer_issues["editorial_assessment"].append(err)
+                layer_statuses["editorial_assessment"] = ValidationLayerStatus.FAIL
+            elif status_val in ("BLOCKED", "NOT_EVALUATED"):
+                err = f"validation.json: editorial quality assessment was not run or blocked ({status_val})."
+                issues.append(err)
+                layer_issues["editorial_assessment"].append(err)
+                layer_statuses["editorial_assessment"] = ValidationLayerStatus.BLOCKED
+            elif not passed_val:
                 err = "validation.json: editorial quality assessment marked as failed."
                 issues.append(err)
                 layer_issues["editorial_assessment"].append(err)
                 layer_statuses["editorial_assessment"] = ValidationLayerStatus.FAIL
+            elif len(rubric) != 9 or not eval_ver:
+                err = "validation.json: editorial quality assessment missing required 9-dimension rubric or version evidence."
+                issues.append(err)
+                layer_issues["editorial_assessment"].append(err)
+                layer_statuses["editorial_assessment"] = ValidationLayerStatus.LEGACY_UNVERIFIED
             else:
                 layer_statuses["editorial_assessment"] = ValidationLayerStatus.PASS
         elif score is not None:
-            layer_statuses["editorial_assessment"] = ValidationLayerStatus.PASS
+            layer_issues["editorial_assessment"].append(
+                "Legacy package: scalar score present but 9-dimension rubric evidence missing."
+            )
+            layer_statuses["editorial_assessment"] = ValidationLayerStatus.LEGACY_UNVERIFIED
         else:
-            layer_statuses["editorial_assessment"] = ValidationLayerStatus.NOT_APPLICABLE
+            if (
+                validation_dict.get("status") in ("needs_review", "failed")
+                or pdir.name.startswith(("needs_review_", "failed_"))
+                or diag_text
+            ):
+                layer_issues["editorial_assessment"].append(
+                    "N/A: Evaluation not run for diagnostic failure run."
+                )
+                layer_statuses["editorial_assessment"] = ValidationLayerStatus.NOT_APPLICABLE
+            else:
+                layer_issues["editorial_assessment"].append(
+                    "Editorial quality assessment is missing."
+                )
+                layer_statuses["editorial_assessment"] = ValidationLayerStatus.BLOCKED
 
     # Layer 9: Human Review Requirement
     layer_statuses["human_review"] = ValidationLayerStatus.REQUIRED
@@ -1817,11 +1858,15 @@ def _build_validation_json(result: WorkflowResult, is_demo: bool = False) -> dic
         "editorial_assessment": {
             "name": "Editorial Assessment",
             "status": (
-                ValidationLayerStatus.PASS.value
-                if (result.quality_assessment.passed if result.quality_assessment else True)
-                else ValidationLayerStatus.FAIL.value
+                (
+                    result.quality_assessment.status.value
+                    if hasattr(result.quality_assessment.status, "value")
+                    else str(result.quality_assessment.status)
+                )
+                if result.quality_assessment
+                else ValidationLayerStatus.BLOCKED.value
             ),
-            "passed": result.quality_assessment.passed if result.quality_assessment else True,
+            "passed": result.quality_assessment.passed if result.quality_assessment else False,
             "score": score,
             "rubric_assessment_only": True,
             "summary": f"{score_str} (Model Rubric Assessment - Not Audience Retention)",
@@ -1829,7 +1874,11 @@ def _build_validation_json(result: WorkflowResult, is_demo: bool = False) -> dic
                 "Model Rubric Assessment only - reflects heuristic/LLM rubric evaluation, "
                 "not predicted human viewer retention or performance."
             ),
-            "issues": [],
+            "issues": (
+                [result.quality_assessment.eval_error_reason]
+                if (result.quality_assessment and result.quality_assessment.eval_error_reason)
+                else []
+            ),
         },
         "human_review": {
             "name": "Human Review",
@@ -1899,7 +1948,7 @@ def _build_validation_json(result: WorkflowResult, is_demo: bool = False) -> dic
         "claim_audit_passed": factual_audit_passed,
         "factual_audit_status": semantic_status_str,
         "editorial_quality_passed": (
-            result.quality_assessment.passed if result.quality_assessment else True
+            result.quality_assessment.passed if result.quality_assessment else False
         ),
         "editorial_quality_score": score,
         "editorial_assessment_notes": (

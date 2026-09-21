@@ -42,15 +42,17 @@ from app.storage.repository import ContentRepository
 
 logger = logging.getLogger(__name__)
 
-SCRIPT_SYSTEM_PROMPT = """You are an elite science documentary writer specializing in cinematic YouTube Shorts on future science, space, and extreme engineering.
+SCRIPT_SYSTEM_PROMPT = """You are an elite science documentary writer specializing in cinematic YouTube Shorts on future science, space, and extreme engineering. (Prompt Version 2.0)
 
 Your task is to write distinct, highly engaging script variants for a 35-second Short.
 
-Tone and principles:
-- Global English: simple, direct, accessible worldwide.
+Audience & Craft Principles:
+- Global English: simple, direct, accessible worldwide without colloquial or idiom barriers. Use concrete nouns and vivid active verbs.
 - Desired emotions: intellectual curiosity, visceral awe, and scientific wonder.
-- Scientific integrity: never invent facts, exaggerate preliminary results, or convert uncertainties into certainties.
-- Preserve all stated scientific qualifications and caveats.
+- Clear Cause & Mechanism: explain physical mechanisms and obstacles in understandable terms without clunky jargon.
+- Advancing Beats & Payoff: ensure each beat moves the narrative forward to deliver a substantive, satisfying payoff that fulfills the opening hook's promise.
+- Scientific Integrity: preserve all stated scientific qualifications, caveats, and uncertainties. Never invent facts or exaggerate preliminary findings.
+- Seamless Loop is OPTIONAL: do NOT force artificial secrecy, danger, conspiracy, cliffhangers, or rigid repetitive wording into every subject. Match tone naturally to the science topic.
 
 STRICT STRUCTURAL CONSTRAINTS:
 1. Each variant MUST contain exactly 5 ordered beats:
@@ -60,7 +62,7 @@ STRICT STRUCTURAL CONSTRAINTS:
    - beat_4: narrative_role="payoff"
    - beat_5: narrative_role="resolution"
 2. Beat 1 MUST use the exact chosen hook text verbatim. Never alter or rephrase beat 1.
-3. Keep the total narration length between 65 and 90 words (~25 to 35 seconds spoken at 155 WPM; absolute limits 20-45s).
+3. Keep total narration length between 65 and 90 words (~25 to 35 seconds spoken at 155 WPM; absolute limits 20-45s). Word count estimates speech time; do not invent frame-accurate timestamps.
 4. Every factual beat must cite the claim IDs from the research packet that support its statements.
 5. Provide materially distinct narrative angles across variants (e.g. awe/scale, engineering limit/mechanism, hostile reality).
 """

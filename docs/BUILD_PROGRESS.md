@@ -63,3 +63,36 @@ This tracker records the implementation status of all fifteen sequential build s
   - **Controlled Live Smoke Test (`--target 1 --live`)**: Exited code `0`, `TARGET_REACHED` (`batch_20260920_192725_371842`), exported project `proj_cand_a7121263bf60a3eb_20260920_193550` independently verified as `STATUS: MACHINE_VALID_READY_FOR_REVIEW` across all 10 validation layers.
   - **Secret Protection**: Verified `keys.txt` and `.env` remain untracked and gitignored.
 - **Lint**: `ruff check app tests` clean (0 errors).
+
+---
+
+## Milestone 1: Trustworthy Evaluation and Reproducible Baseline (2026-09-21)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **Eliminated Fabricated Fallback Scores (`app/validation/quality.py`)**: Removed `_deterministic_fallback_quality`, ensuring LLM/evaluator failures result in `EvaluationStatus.FAILED` or `BLOCKED` instead of disguising errors as an editorial PASS score (~85.0).
+  - **Strict 9-Dimension Rubric Schema Boundary (`app/validation/quality.py`)**: Implemented `validate_rubric_scores`, verifying finite float scores in [0.0, 100.0], presence of all 9 required criteria (`hook_clarity`, `curiosity`, `mechanism_clarity`, `narrative_progression`, `payoff`, `global_english_readability`, `visual_feasibility`, `originality`, `scientific_fidelity`), and Python aggregate score recomputation.
+  - **Explicit Evaluator & Provider Selection (`app/workflow/orchestrator.py`)**: Disallowed silent fallback to `FixtureLLMProvider` in live mode (`is_fixture_demo=False`), raising an explicit `ValueError` when `llm_gateway` is unconfigured. Defaulted `WorkflowContext.is_fixture_demo` to `True` for offline fixture runs.
+  - **Truthful Status Propagation Across Layers (`app/export/exporter.py`)**: Updated Layer 8 (`editorial_assessment`) validation logic. Missing evaluation yields `BLOCKED` or `NOT_APPLICABLE` (for diagnostic runs); missing 9-dimension rubric evidence or version yields `LEGACY_UNVERIFIED`; failed evaluation yields `FAIL`.
+  - **Reproducible Baseline Evaluation Dataset (`tests/fixtures/baseline_eval/12_baseline_cases.json`, `tests/test_evaluation_baseline.py`)**: Established a 12-case labeled evaluation fixture dataset covering positive cases and specific defect types (unsupported certainty, wrong entity, irrelevant citation, weak hook, absent payoff, scene mismatch, ambiguous trigger, valid paraphrase, out-of-range rubric, missing dimension, duplicate dimension, budget exhaustion). Explicitly labeled with `is_test_fixture=True` and `held_out_subset=True`.
+- **Offline & Live Verification Summary:**
+  - **Pytest Suite**: 417 / 417 offline tests PASSED (100% pass rate, 0 failures, 0 errors).
+  - **Ruff Code Formatting & Quality**: Clean (`ruff check .`, `ruff format --check .`, `git diff --check` passed with exit code 0).
+  - **Live Calls**: Application live calls = 0.
+- **Report Documentation**: `docs/milestones/01_trustworthy_baseline.md` published.
+
+---
+
+## Milestone 2: Strong Generation Prompts and Evidence-Backed LLM Reviews (2026-09-21)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **Versioned Prompts & Creative Principles (`app/generation/`)**: Upgraded system prompts to Version 2.0 across hooks (`HOOK_SYSTEM_PROMPT`), scripts (`SCRIPT_SYSTEM_PROMPT`), storyboard (`STORYBOARD_SYSTEM_PROMPT`), research (`RESEARCH_SYSTEM_PROMPT`), and review modules. Enforced global English, concrete verbs/nouns, clear hook promises, understandable cause/mechanism, advancing beats, substantive payoff, optional seamless loop semantics, and 9:16 vertical visual prompts.
+  - **Structured Evidence-Backed Review (`app/validation/evidence_review.py`, `app/models/drafts.py`)**: Added `StructuredReviewFindingDraft` and `StructuredReviewReportDraft` schemas. Built structured evidence review service inspecting hooks, script, scenes, and research ledger together.
+  - **Prompt Injection Defense (`app/validation/evidence_review.py`, `app/research/service.py`)**: Wrapped retrieved source document passages and generated draft artifacts in `<untrusted_source_content>` and `<untrusted_draft_content>` blocks to prevent indirect prompt injection.
+  - **Python Finding Span, ID & Coverage Validation (`app/validation/evidence_review.py`)**: Validates in Python that returned finding `stable_id` values and `exact_span` text exist in target artifacts, and checks review completeness across all script beats and storyboard scenes. Reviewer failure or incomplete coverage fails machine acceptance.
+- **Offline Verification Summary:**
+  - **Pytest Suite**: 422 / 422 offline tests PASSED (100% pass rate, 0 failures, 0 errors).
+  - **Ruff Code Formatting & Quality**: Clean (`ruff check .`, `ruff format --check .`, `git diff --check` passed with exit code 0).
+  - **Live Calls**: Application live calls = 0.
+- **Report Documentation**: `docs/milestones/02_generation_and_evidence_reviews.md` published.
+
+

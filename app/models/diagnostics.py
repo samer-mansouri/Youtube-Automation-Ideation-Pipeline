@@ -84,21 +84,42 @@ class QualityCriterionScore(DomainBaseModel):
     )
 
 
+class EvaluationStatus(StrEnum):
+    """Execution status of an editorial evaluation."""
+
+    COMPLETED = "COMPLETED"
+    NOT_EVALUATED = "NOT_EVALUATED"
+    FAILED = "FAILED"
+    BLOCKED = "BLOCKED"
+    LEGACY_UNVERIFIED = "LEGACY_UNVERIFIED"
+
+
 class QualityAssessment(DomainBaseModel):
     """Subjective qualitative evaluation of script variants and hook candidates."""
 
+    status: EvaluationStatus = Field(
+        default=EvaluationStatus.COMPLETED, description="Status of the quality evaluation pass"
+    )
     overall_score: float = Field(
-        ..., ge=0.0, le=100.0, description="Aggregated overall quality score"
+        default=0.0, ge=0.0, le=100.0, description="Aggregated overall quality score"
     )
     rubric_scores: list[QualityCriterionScore] = Field(
         default_factory=list, description="Individual rubric evaluations"
     )
     passed: bool = Field(
-        ..., description="Whether the package satisfies minimum editorial quality thresholds"
+        default=False,
+        description="Whether the package satisfies minimum editorial quality thresholds",
     )
-    summary: str = Field(..., min_length=1, description="High-level editorial summary")
+    summary: str = Field(default="", description="High-level editorial summary")
     recommendations: list[str] = Field(
         default_factory=list, description="Suggestions for manual revision or refinement"
+    )
+    reviewer_model: str | None = Field(
+        default=None, description="Model or gateway used for quality evaluation"
+    )
+    eval_version: str = Field(default="1.0", description="Version of the evaluation prompt/schema")
+    eval_error_reason: str | None = Field(
+        default=None, description="Failure or blockage reason if evaluation could not complete"
     )
 
 

@@ -357,3 +357,67 @@ class ResearchSynthesisDraft(DraftBaseModel):
     decision_reasons: list[str] = Field(
         default_factory=list, description="Editorial rationale explaining the decision"
     )
+
+
+class StructuredReviewFindingDraft(DraftBaseModel):
+    """Draft schema for an actionable evidence-backed review finding."""
+
+    issue_code: str = Field(
+        ..., description="Standard issue code (e.g. ERR_FACT_UNSUPPORTED, WARN_HOOK_PROMISE)"
+    )
+    severity: str = Field(..., description="Severity level: ERROR, WARNING, INFO")
+    affected_artifact_type: str = Field(
+        ..., description="Affected artifact type: hook, script, scene, research"
+    )
+    stable_id: str = Field(
+        ..., description="Stable element ID (e.g. hook_1, beat_2, scene_3, claim_1)"
+    )
+    version: str = Field(default="2.0", description="Version of affected artifact or prompt")
+    exact_span: str = Field(..., description="Exact relevant text span or phrase from the artifact")
+    description: str = Field(
+        ..., description="Detailed explanation of what is wrong and why it matters"
+    )
+    evidence_quote: str | None = Field(
+        default=None, description="Relevant evidence quote or source excerpt where factual"
+    )
+    claim_ids: list[str] = Field(
+        default_factory=list, description="Associated claim IDs from research ledger"
+    )
+    source_ids: list[str] = Field(
+        default_factory=list, description="Associated source document IDs"
+    )
+    suggested_correction: str = Field(
+        ..., description="Concrete suggested correction or missing research question"
+    )
+
+
+class StructuredReviewReportDraft(DraftBaseModel):
+    """Draft schema for a comprehensive evidence-aware review report."""
+
+    hook_reviewed: bool = Field(
+        default=True, description="Whether hook promise and clarity were reviewed"
+    )
+    story_reviewed: bool = Field(
+        default=True, description="Whether narrative progression and payoff were reviewed"
+    )
+    facts_reviewed: bool = Field(
+        default=True, description="Whether factual grounding and caveats were reviewed"
+    )
+    scenes_reviewed: bool = Field(
+        default=True, description="Whether visual scenes and image prompts were reviewed"
+    )
+    reviewed_beat_ids: list[str] = Field(
+        default_factory=list, description="IDs of all script beats covered in this review"
+    )
+    reviewed_scene_ids: list[int] = Field(
+        default_factory=list, description="IDs of all storyboard scenes covered in this review"
+    )
+    findings: list[StructuredReviewFindingDraft] = Field(
+        default_factory=list, description="Actionable findings identified during review"
+    )
+    overall_verdict: str = Field(
+        default="PASS", description="Overall review verdict: PASS, REJECT, NEEDS_REVISION"
+    )
+    verdict_summary: str = Field(
+        default="", description="High-level summary of review findings and verdict rationale"
+    )

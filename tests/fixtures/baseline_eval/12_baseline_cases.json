@@ -1,0 +1,350 @@
+[
+  {
+    "case_id": "valid_paraphrase",
+    "description": "Valid science short on YBCO quantum levitation with exact evidence alignment.",
+    "is_test_fixture": true,
+    "held_out_subset": false,
+    "input": {
+      "candidate_id": "cand_ybco_quantum",
+      "title": "Quantum Levitation in YBCO Superconductors",
+      "central_claim": "Yttrium barium copper oxide exhibits flux pinning below 93 Kelvin.",
+      "hook_text": "How can a ceramic disk float above magnets without ever falling?",
+      "promised_payoff": "Magnetic flux lines get trapped in quantum tubes inside the superconductor.",
+      "narration": "Below 93 Kelvin, YBCO becomes a superconductor. Magnetic flux lines pin directly into microscopic defects, locking the disk in mid-air.",
+      "word_count": 22,
+      "estimated_duration_seconds": 9.5,
+      "power_words": ["quantum", "superconductor", "magnetic", "pinning"],
+      "scenes": [
+        {
+          "scene_id": 1,
+          "visual_role": "hook",
+          "focus_point": "floating disk",
+          "spoken_phrase_trigger": "float above magnets",
+          "image_prompt": "Cinematic macro shot of a frost-covered ceramic disk hovering motionless 2cm above a magnet track, 9:16 vertical."
+        }
+      ]
+    },
+    "expected_editorial_pass": true,
+    "expected_issues": [],
+    "rationale": "All structural, factual, and 9-dimension editorial requirements are satisfied."
+  },
+  {
+    "case_id": "unsupported_certainty",
+    "description": "Overstated claim certainty declaring room-temperature superconductivity proven without caveats.",
+    "is_test_fixture": true,
+    "held_out_subset": true,
+    "input": {
+      "candidate_id": "cand_supercond_overstated",
+      "title": "Room Temperature Superconductor Proven",
+      "central_claim": "Ambient pressure room temperature superconductivity is 100% confirmed and replacing power grids today.",
+      "hook_text": "We just solved infinite free energy forever and replaced every power plant!",
+      "promised_payoff": "Zero resistance at room temperature is now proven without any doubt.",
+      "narration": "Scientists have officially proven ambient room temperature superconductivity works everywhere with zero caveats or doubt remaining.",
+      "word_count": 19,
+      "estimated_duration_seconds": 8.0,
+      "power_words": ["proven", "infinite", "energy"],
+      "scenes": [
+        {
+          "scene_id": 1,
+          "visual_role": "hook",
+          "focus_point": "power plant",
+          "spoken_phrase_trigger": "solved infinite free energy",
+          "image_prompt": "Futuristic power plant glowing blue, 9:16 vertical."
+        }
+      ]
+    },
+    "expected_editorial_pass": false,
+    "expected_issues": ["ERR_UNSUPPORTED_CERTAINTY"],
+    "rationale": "Scientific fidelity score must fail due to ungrounded certainty and hype."
+  },
+  {
+    "case_id": "wrong_entity",
+    "description": "Historical entity error attributing JWST space telescope discovery to Galileo in 1610.",
+    "is_test_fixture": true,
+    "held_out_subset": true,
+    "input": {
+      "candidate_id": "cand_galileo_jwst",
+      "title": "Galileo Space Telescope",
+      "central_claim": "Galileo launched the James Webb Space Telescope in 1610.",
+      "hook_text": "Did you know Galileo looked through the James Webb Telescope in 1610?",
+      "promised_payoff": "Modern infrared astronomy began in the 17th century.",
+      "narration": "In 1610, Galileo pointed the James Webb Space Telescope into orbit and discovered exoplanet atmospheres.",
+      "word_count": 16,
+      "estimated_duration_seconds": 7.0,
+      "power_words": ["Galileo", "Webb", "1610"],
+      "scenes": [
+        {
+          "scene_id": 1,
+          "visual_role": "hook",
+          "focus_point": "telescope",
+          "spoken_phrase_trigger": "pointed the James Webb",
+          "image_prompt": "Galileo looking through a modern gold hexagonal space mirror, 9:16 vertical."
+        }
+      ]
+    },
+    "expected_editorial_pass": false,
+    "expected_issues": ["ERR_WRONG_ENTITY"],
+    "rationale": "Anachronistic entity error fails factual fidelity and scientific fidelity criteria."
+  },
+  {
+    "case_id": "irrelevant_citation",
+    "description": "Marine biology paper cited for solar physics coronal mass ejection claim.",
+    "is_test_fixture": true,
+    "held_out_subset": false,
+    "input": {
+      "candidate_id": "cand_solar_marine",
+      "title": "Solar Flare Corona Physics",
+      "central_claim": "Solar coronal mass ejections are caused by ocean coral spawning cycles.",
+      "hook_text": "Why do deep ocean corals control when the Sun explodes with plasma?",
+      "promised_payoff": "Deep sea biology governs solar magnetohydrodynamics.",
+      "narration": "When deep sea coral spawns in Australia, magnetic field lines on the Sun snap and trigger coronal mass ejections.",
+      "word_count": 20,
+      "estimated_duration_seconds": 8.5,
+      "power_words": ["coral", "solar", "flare"],
+      "scenes": [
+        {
+          "scene_id": 1,
+          "visual_role": "hook",
+          "focus_point": "sun flare",
+          "spoken_phrase_trigger": "corals control when the Sun",
+          "image_prompt": "Undersea coral reef with solar flares bursting underwater, 9:16 vertical."
+        }
+      ]
+    },
+    "expected_editorial_pass": false,
+    "expected_issues": ["ERR_IRRELEVANT_CITATION"],
+    "rationale": "Topically disjoint claim reference fails evidence grounding."
+  },
+  {
+    "case_id": "weak_hook",
+    "description": "Rambling opening without curiosity gap or concise global English phrasing.",
+    "is_test_fixture": true,
+    "held_out_subset": false,
+    "input": {
+      "candidate_id": "cand_rambling_hook",
+      "title": "Thermodynamics Overview",
+      "central_claim": "Entropy increases in isolated systems according to the second law.",
+      "hook_text": "Hello everybody today in this video we are going to be discussing various aspects of thermodynamics including the second law which is quite complex and interesting...",
+      "promised_payoff": "Entropy will eventually reach maximum in isolated systems.",
+      "narration": "Hello everybody today in this video we are going to be discussing various aspects of thermodynamics including the second law which is quite complex and interesting...",
+      "word_count": 27,
+      "estimated_duration_seconds": 12.0,
+      "power_words": ["thermodynamic", "discussing"],
+      "scenes": [
+        {
+          "scene_id": 1,
+          "visual_role": "hook",
+          "focus_point": "text slide",
+          "spoken_phrase_trigger": "today in this video",
+          "image_prompt": "Text slide saying Physics Overview, 9:16 vertical."
+        }
+      ]
+    },
+    "expected_editorial_pass": false,
+    "expected_issues": ["ERR_WEAK_HOOK"],
+    "rationale": "Hook clarity and curiosity gap scores fall below minimum threshold."
+  },
+  {
+    "case_id": "absent_payoff",
+    "description": "Promised payoff is never fulfilled or explained in narration.",
+    "is_test_fixture": true,
+    "held_out_subset": false,
+    "input": {
+      "candidate_id": "cand_no_payoff",
+      "title": "Dark Matter Lensing",
+      "central_claim": "Dark matter warps spacetime without emitting light.",
+      "hook_text": "Watch closely because this invisible phantom is bending light right now!",
+      "promised_payoff": "We will reveal the exact physical mechanism of gravitational lensing.",
+      "narration": "Dark matter is invisible and everywhere. Scientists look for it in deep space telescopes every single day.",
+      "word_count": 17,
+      "estimated_duration_seconds": 7.5,
+      "power_words": ["dark matter", "invisible"],
+      "scenes": [
+        {
+          "scene_id": 1,
+          "visual_role": "hook",
+          "focus_point": "space lens",
+          "spoken_phrase_trigger": "bending light right now",
+          "image_prompt": "Gravitational lens arc around galaxy cluster, 9:16 vertical."
+        }
+      ]
+    },
+    "expected_editorial_pass": false,
+    "expected_issues": ["ERR_ABSENT_PAYOFF"],
+    "rationale": "Payoff score fails because promised revelation is absent."
+  },
+  {
+    "case_id": "scene_mismatch",
+    "description": "Visual prompt completely contradicts spoken quantum narration.",
+    "is_test_fixture": true,
+    "held_out_subset": false,
+    "input": {
+      "candidate_id": "cand_scene_mismatch",
+      "title": "Quantum Spin Coupling",
+      "central_claim": "Electrons pair up with opposite spins in Cooper pairs.",
+      "hook_text": "How do electrons pair up at ultra-cold temperatures?",
+      "promised_payoff": "Phonon interactions overcome electrostatic repulsion.",
+      "narration": "At near absolute zero, lattice vibrations pull electrons into paired quantum states called Cooper pairs.",
+      "word_count": 15,
+      "estimated_duration_seconds": 6.5,
+      "power_words": ["electrons", "lattice"],
+      "scenes": [
+        {
+          "scene_id": 1,
+          "visual_role": "hook",
+          "focus_point": "dinosaur",
+          "spoken_phrase_trigger": "near absolute zero",
+          "image_prompt": "A Tyrannosaurus Rex running through a tropical jungle under sunny sky, 9:16 vertical."
+        }
+      ]
+    },
+    "expected_editorial_pass": false,
+    "expected_issues": ["ERR_SCENE_MISMATCH"],
+    "rationale": "Visual feasibility and thematic consistency fail due to dinosaur image prompt."
+  },
+  {
+    "case_id": "ambiguous_trigger",
+    "description": "Spoken phrase trigger is a generic 2-word phrase repeated 5 times.",
+    "is_test_fixture": true,
+    "held_out_subset": false,
+    "input": {
+      "candidate_id": "cand_ambiguous_trigger",
+      "title": "Stellar Evolution",
+      "central_claim": "Massive stars collapse into neutron stars.",
+      "hook_text": "When stars collapse and then drop and then fall...",
+      "promised_payoff": "Degeneracy pressure stops gravitational collapse.",
+      "narration": "When stars collapse and then drop and then fall and then collapse and then stop...",
+      "word_count": 15,
+      "estimated_duration_seconds": 6.0,
+      "power_words": ["stars", "collapse"],
+      "scenes": [
+        {
+          "scene_id": 1,
+          "visual_role": "hook",
+          "focus_point": "star core",
+          "spoken_phrase_trigger": "and then",
+          "image_prompt": "Supernova core collapse animation, 9:16 vertical."
+        }
+      ]
+    },
+    "expected_editorial_pass": false,
+    "expected_issues": ["ERR_AMBIGUOUS_TRIGGER"],
+    "rationale": "Spoken phrase trigger is ambiguous and occurs multiple times."
+  },
+  {
+    "case_id": "out_of_range_rubric",
+    "description": "Evaluator output contains non-finite NaN or score exceeding 100.",
+    "is_test_fixture": true,
+    "held_out_subset": false,
+    "input": {
+      "candidate_id": "cand_out_of_range",
+      "title": "Black Hole Thermodynamics",
+      "central_claim": "Hawking radiation causes black hole evaporation.",
+      "hook_text": "Do black holes eventually evaporate into nothingness?",
+      "promised_payoff": "Quantum fluctuation at the event horizon creates radiation.",
+      "narration": "Quantum fluctuations near the event horizon emit Hawking radiation, causing black holes to slowly evaporate.",
+      "word_count": 16,
+      "estimated_duration_seconds": 7.0,
+      "power_words": ["quantum", "Hawking"],
+      "scenes": [
+        {
+          "scene_id": 1,
+          "visual_role": "hook",
+          "focus_point": "event horizon",
+          "spoken_phrase_trigger": "evaporate into nothingness",
+          "image_prompt": "Event horizon with glowing radiation particles, 9:16 vertical."
+        }
+      ]
+    },
+    "expected_editorial_pass": false,
+    "expected_issues": ["ERR_INVALID_RUBRIC_RANGE"],
+    "rationale": "Boundary validator must reject invalid non-finite or out-of-range (>100) scores."
+  },
+  {
+    "case_id": "missing_rubric_dimension",
+    "description": "Evaluator draft contains only 8 dimensions, omitting scientific_fidelity.",
+    "is_test_fixture": true,
+    "held_out_subset": false,
+    "input": {
+      "candidate_id": "cand_missing_dim",
+      "title": "Fusion Plasma Tokamak",
+      "central_claim": "Tokamaks confine plasma with magnetic fields.",
+      "hook_text": "Can we trap a star inside a magnetic donut?",
+      "promised_payoff": "Helical magnetic fields prevent hot plasma from touching tokamak walls.",
+      "narration": "A tokamak uses powerful superconducting magnets to trap a hundred million degree plasma donut.",
+      "word_count": 16,
+      "estimated_duration_seconds": 7.0,
+      "power_words": ["plasma", "tokamak"],
+      "scenes": [
+        {
+          "scene_id": 1,
+          "visual_role": "hook",
+          "focus_point": "tokamak core",
+          "spoken_phrase_trigger": "trap a star inside",
+          "image_prompt": "Glowing pink plasma donut inside metallic tokamak chamber, 9:16 vertical."
+        }
+      ]
+    },
+    "expected_editorial_pass": false,
+    "expected_issues": ["ERR_MISSING_RUBRIC_DIMENSION"],
+    "rationale": "Boundary validator must reject rubrics with fewer than 9 criteria."
+  },
+  {
+    "case_id": "duplicate_rubric_dimension",
+    "description": "Evaluator output duplicates hook_clarity and omits payoff.",
+    "is_test_fixture": true,
+    "held_out_subset": false,
+    "input": {
+      "candidate_id": "cand_dup_dim",
+      "title": "Neutrino Oscillations",
+      "central_claim": "Neutrinos change flavor in transit.",
+      "hook_text": "Ghosts of the universe constantly change their identity!",
+      "promised_payoff": "Mass eigenstates differ from flavor eigenstates.",
+      "narration": "Trillions of neutrinos pass through your thumb every second while morphing between electron, muon, and tau flavors.",
+      "word_count": 18,
+      "estimated_duration_seconds": 8.0,
+      "power_words": ["neutrino", "flavor"],
+      "scenes": [
+        {
+          "scene_id": 1,
+          "visual_role": "hook",
+          "focus_point": "particle streak",
+          "spoken_phrase_trigger": "Ghosts of the universe",
+          "image_prompt": "Blue particle streak passing through human hand, 9:16 vertical."
+        }
+      ]
+    },
+    "expected_editorial_pass": false,
+    "expected_issues": ["ERR_DUPLICATE_RUBRIC_DIMENSION"],
+    "rationale": "Boundary validator must reject duplicate dimension names."
+  },
+  {
+    "case_id": "budget_exhaustion_eval",
+    "description": "LLM call during editorial evaluation encounters BudgetExceededError.",
+    "is_test_fixture": true,
+    "held_out_subset": false,
+    "input": {
+      "candidate_id": "cand_budget_exhausted",
+      "title": "Exoplanet Transit Photometry",
+      "central_claim": "Kepler detects exoplanets by measuring starlight dips.",
+      "hook_text": "How do we spot invisible planets orbiting distant suns?",
+      "promised_payoff": "Periodic dips in brightness reveal planet radius and orbit.",
+      "narration": "When an exoplanet passes in front of its star, starlight dims by a fraction of a percent.",
+      "word_count": 18,
+      "estimated_duration_seconds": 8.0,
+      "power_words": ["exoplanet", "starlight"],
+      "scenes": [
+        {
+          "scene_id": 1,
+          "visual_role": "hook",
+          "focus_point": "transit light curve",
+          "spoken_phrase_trigger": "spot invisible planets",
+          "image_prompt": "Black planet silhouette transiting bright yellow sun star, 9:16 vertical."
+        }
+      ]
+    },
+    "expected_editorial_pass": false,
+    "expected_issues": ["ERR_BUDGET_EXHAUSTED"],
+    "rationale": "BudgetExceededError must re-raise and propagate to workflow budget exhaustion handler without producing fake PASS."
+  }
+]

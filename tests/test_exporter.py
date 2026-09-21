@@ -18,6 +18,7 @@ from app.export.exporter import (
 )
 from app.models.candidate import Candidate
 from app.models.diagnostics import (
+    EvaluationStatus,
     QualityAssessment,
     QualityCriterionScore,
     RunManifest,
@@ -283,19 +284,20 @@ def sample_ready_workflow_result(sample_candidate: Candidate) -> WorkflowResult:
         narration=full_text,
     )
 
+    from app.validation.quality import DIMENSION_NAMES
+
     quality_assessment = QualityAssessment(
+        status=EvaluationStatus.COMPLETED,
         overall_score=88.0,
         rubric_scores=[
-            QualityCriterionScore(
-                criterion_name="hook_punch", score=90.0, explanation="Strong paradox"
-            ),
-            QualityCriterionScore(
-                criterion_name="factual_clarity", score=92.0, explanation="Grounded evidence"
-            ),
+            QualityCriterionScore(criterion_name=dim, score=88.0, explanation=f"High quality {dim}")
+            for dim in DIMENSION_NAMES
         ],
         passed=True,
         summary="High-impact science short draft ready for editorial review.",
         recommendations=["Ensure narrator emphasizes 'either' in closing beat."],
+        reviewer_model="gpt-4o",
+        eval_version="1.0",
     )
 
     payload = IdeationPayload(
