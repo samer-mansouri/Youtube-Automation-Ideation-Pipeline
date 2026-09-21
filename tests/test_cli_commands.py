@@ -223,3 +223,80 @@ def test_cli_validate_demo_package(tmp_path: Path, capsys: pytest.CaptureFixture
     assert exit_code_corrupt == 1
     captured_corrupt = capsys.readouterr()
     assert "STATUS: INVALID" in (captured_corrupt.out + captured_corrupt.err)
+
+
+def test_subprocess_cli_commands_terminology_and_non_approval(tmp_path: Path) -> None:
+    """Subprocess assertions proving STATUS: MACHINE_VALID_READY_FOR_REVIEW and Production approved: NO appear in demo, validate, and generate."""
+    import os
+    import subprocess
+    import sys
+
+    demo_out = tmp_path / "subproc_demo_out"
+    gen_out = tmp_path / "subproc_gen_out"
+    db_file = tmp_path / "subproc.db"
+
+    env = os.environ.copy()
+    env["DATABASE_URL"] = f"sqlite:///{db_file.as_posix()}"
+
+    # 1. Subprocess run demo
+    demo_res = subprocess.run(
+        [sys.executable, "-m", "app", "demo", "--output-dir", str(demo_out)],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    )
+    assert "STATUS: MACHINE_VALID_READY_FOR_REVIEW" in demo_res.stdout
+    assert "Production approved: NO" in demo_res.stdout
+
+    pkg_dirs = list(demo_out.glob("demo_proj_*"))
+    assert len(pkg_dirs) >= 1
+    pkg_dir = pkg_dirs[0]
+
+    # 2. Subprocess run validate
+    val_res = subprocess.run(
+        [sys.executable, "-m", "app", "validate", str(pkg_dir)],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    )
+    assert "STATUS: MACHINE_VALID_READY_FOR_REVIEW" in val_res.stdout
+    assert "Production approved: NO" in val_res.stdout
+
+    # 3. Populate subproc.db with a candidate and shortlist snapshot aligned with FixtureLLMProvider for generate
+    db_conn_code = (
+        "from app.storage.db import DatabaseManager; "
+        "from app.models.candidate import Candidate; "
+        "from app.storage.repository import CandidateRepository, ShortlistRepository; "
+        "from pydantic import HttpUrl; "
+        "from datetime import datetime, UTC; "
+        f"db = DatabaseManager(r'{db_file}'); "
+        "db.initialize(); "
+        "cand = Candidate(id='cand_demo_gliese_subproc', provider='rss', source='nature', canonical_url=HttpUrl('https://example.org/gliese_subproc'), title='Atmospheric Water Vapor Detected on Scorched Super-Earth Gliese 486 b', summary='JWST reveals exoplanet atmosphere.', category='space', published_at=datetime.now(UTC), status='shortlisted', preliminary_score=99.0, enriched_score=99.0); "
+        "session = db._session_factory(); "
+        "repo = CandidateRepository(session); "
+        "repo.upsert_candidate(cand); "
+        "sl_repo = ShortlistRepository(session); "
+        "sl_repo.save_snapshot(['cand_demo_gliese_subproc'], {}); "
+        "session.commit(); "
+        "session.close()"
+    )
+    subprocess.run(
+        [sys.executable, "-c", db_conn_code],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    )
+
+    # Subprocess run generate
+    gen_res = subprocess.run(
+        [sys.executable, "-m", "app", "generate", "--rank", "1", "--output-dir", str(gen_out)],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    )
+    assert "STATUS: MACHINE_VALID_READY_FOR_REVIEW" in gen_res.stdout
+    assert "Production approved: NO" in gen_res.stdout

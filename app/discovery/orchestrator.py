@@ -114,6 +114,7 @@ class DiscoveryOrchestrator:
         lookback_days: int | None = None,
         enrich: bool = False,
         max_results: int = 50,
+        pool_size: int | None = None,
         fixture_dir: Path | None = None,
     ) -> DiscoverySummary:
         """Execute discovery workflow with isolated failures and explainable ranking."""
@@ -222,24 +223,16 @@ class DiscoveryOrchestrator:
         # Stable tie-breaking ranking
         ranked_eligible = rank_candidates(eligible, enriched=False)
 
-        # 6. Frozen Shortlist Boundary (Top N candidates frozen)
-        top_n = self.settings.YOUTUBE_ENRICH_TOP_N
-        shortlist = ranked_eligible[:top_n]
-        outside_candidates = ranked_eligible[top_n:]
-
-        for cand in shortlist:
-            cand.status = ProcessingStatus.SHORTLISTED
-
-        # 7. Optional YouTube Public Metadata Enrichment (ONLY for top N)
+        # 6. Optional YouTube Public Metadata Enrichment (ONLY for top candidates up to YOUTUBE_ENRICH_TOP_N)
         enrichment_results: list[YouTubeEnrichmentResult] = []
-        if enrich and shortlist and self.youtube_service is not None:
+        if enrich and ranked_eligible and self.youtube_service is not None:
             try:
                 (
-                    _,
+                    ranked_eligible,
                     enrich_res_list,
                     yt_provider_res,
                 ) = self.youtube_service.enrich_shortlist(
-                    candidates=shortlist + outside_candidates,
+                    candidates=ranked_eligible,
                     run_id=active_run_id,
                 )
                 if yt_provider_res:
@@ -248,12 +241,9 @@ class DiscoveryOrchestrator:
 
                 # Re-score enriched shortlist candidates using Prompt 09 explainable formula
                 for res in enrich_res_list:
-                    matched = next((c for c in shortlist if c.id == res.candidate_id), None)
+                    matched = next((c for c in ranked_eligible if c.id == res.candidate_id), None)
                     if matched and res.signals and res.signals.valid_views_count > 0:
                         self.scorer.score_candidate(matched, signals=res.signals, now=now)
-
-                # Reorder ONLY the shortlist based on enriched scores
-                shortlist = rank_candidates(shortlist, enriched=True)
 
             except Exception as exc:
                 err = f"YouTube enrichment failed: {exc}"
@@ -267,6 +257,17 @@ class DiscoveryOrchestrator:
                         error_message=err,
                     )
                 )
+
+        # 7. Frozen Shortlist Boundary (Top N candidates frozen for pool_size)
+        top_n = pool_size if pool_size is not None else self.settings.YOUTUBE_ENRICH_TOP_N
+        top_slice = ranked_eligible[:top_n]
+        outside_candidates = ranked_eligible[top_n:]
+
+        # Reorder top candidates if enriched scores exist
+        shortlist = rank_candidates(top_slice, enriched=True)
+
+        for cand in shortlist:
+            cand.status = ProcessingStatus.SHORTLISTED
 
         # 8. Persist Shortlist Snapshot
         snapshot_id = None
@@ -466,5 +467,170 @@ class DiscoveryOrchestrator:
                             candidates.append(cand)
             except Exception as exc:
                 logger.warning("Could not load NASA fixture %s: %s", nasa_fixture, exc)
+
+        # 3. Ensure offline test pool has >= min_count deterministic fixture candidates
+        now = self.current_time()
+        topics = [
+            (
+                "JWST Direct Imaging of Earth-like Exoplanet Atmosphere",
+                "Infrared spectrograph reveals water vapor and methane biosignatures in habitable zone orbit.",
+            ),
+            (
+                "Net Energy Gain Breakthrough at National Ignition Facility",
+                "Laser compression triggers sustained deuterium-tritium fusion reaction exceeding Q-factor threshold.",
+            ),
+            (
+                "Ambient Temperature Ambient Pressure Superconductor Synthesis",
+                "Modified lead-apatite crystal lattice exhibits zero electrical resistance and Meissner levitation at room temperature.",
+            ),
+            (
+                "Quantum Gravimeter Maps Subterranean Magma Chambers",
+                "Atom interferometry sensor measures minute gravitational field shifts to forecast volcanic eruptions.",
+            ),
+            (
+                "Parker Solar Probe Enters Outer Solar Corona Plasma",
+                "Heat shield withstands two million degree plasma stream during close perihelion passage.",
+            ),
+            (
+                "Cortical Neural Interface Restores High Speed Speech Typing",
+                "High-density microelectrode array decodes motor cortex signals into 150 words per minute text output.",
+            ),
+            (
+                "CRISPR Gene Drive Eliminates Vector Disease Population",
+                "Self-propagating genetic alteration suppresses mosquito reproduction across island field trial.",
+            ),
+            (
+                "Subsurface Liquid Water Reservoir Detected under Martian Pole",
+                "Orbital radar sounding confirms persistent sub-glacial brine lake beneath south polar ice cap.",
+            ),
+            (
+                "Graphene Ribbon Field Effect Transistor Reaches Sub-Nanometer Gate",
+                "Ballistic electron transport enables 100 gigahertz logic switching at room temperature.",
+            ),
+            (
+                "IceCube Neutrino Observatory Detects Galactic Core Jet",
+                "High-energy astrophysical neutrino event traced directly to relativistic jet of active supermassive black hole.",
+            ),
+            (
+                "Deep Sea Hydrothermal Vent Ecosystem Thrives on Radiolysis",
+                "Chemoautotrophic bacteria utilize gamma radiation from crustal uranium deposits for metabolic energy.",
+            ),
+            (
+                "Axion Dark Matter Search Constraints Narrowed by Cavity Haloscope",
+                "Superconducting microwave resonator rules out benchmark axion mass range with high sensitivity.",
+            ),
+            (
+                "LIGO Third Generation Detector Detects Intermediate Mass Black Hole",
+                "Gravitational wave strain signal captures collision of 150 solar mass stellar black hole merger.",
+            ),
+            (
+                "Photonic Quantum Computer Solves Boson Sampling Benchmark",
+                "Integrated optical circuit demonstrates quantum computational supremacy over classical supercomputers.",
+            ),
+            (
+                "Thorium Molten Salt Reactor Completes Continuous Power Test",
+                "Passive safety liquid fluoride reactor operates for 100 days without high pressure containment.",
+            ),
+            (
+                "Cold Anti-Hydrogen Trapping Enables Precision Spectroscopy",
+                "Penning-Trap constraint permits optical laser measurement of 1S-2S transition in antimatter.",
+            ),
+            (
+                "Artificial Synthetic Ribosome Synthesizes Unnatural Polymer",
+                "Modified cellular translation machinery constructs non-biological peptide chains with D-amino acids.",
+            ),
+            (
+                "Autonomous Interstellar Probe Concept Selected for Laser Sail Array",
+                "Gigawatt phased array ground laser accelerates gram-scale probe to twenty percent light speed.",
+            ),
+            (
+                "Ultra High Energy Cosmic Ray Source Localized to Starburst Galaxy",
+                "Surface detector array measures 100 EeV proton arrival direction matching nearby galactic outflow.",
+            ),
+            (
+                "Solid State Lithium Metal Battery Achieves Double Energy Density",
+                "Inorganic sulfide electrolyte prevents dendrite formation through 1000 fast charge cycles.",
+            ),
+            (
+                "Optical Lattice Atomic Clock Reaches Fractional Frequency Uncertainty",
+                "Strontium ion clock demonstrates time dilation precision sensitive to millimeter elevation changes.",
+            ),
+            (
+                "Maglev Hyperloop Capsule Achieves Subsonic Vacuum Speed",
+                "Linear induction motor propels evacuated tube vehicle past 600 kilometers per hour in tunnel test.",
+            ),
+            (
+                "Carbon Nanotube Tether Tensile Strength Breakthrough",
+                "Macroscopic single-walled nanotube fiber achieves 100 gigapascals ultimate tensile capacity for space elevator.",
+            ),
+            (
+                "Perovskite Silicon Tandem Solar Cell Exceeds Efficiency Record",
+                "Monolithic dual-junction photovoltaic cell converts over 33 percent of solar spectrum into electricity.",
+            ),
+            (
+                "Deep Mind AlphaFold Predicts Complex Protein Assembly Dynamic",
+                "Neural network models transient macromolecular interactions across entire cellular proteome.",
+            ),
+            (
+                "Solid Oxide Electrolyzer Produces Green Hydrogen at Scale",
+                "High temperature steam electrolysis achieves 90 percent electrical energy conversion efficiency.",
+            ),
+            (
+                "Solid State Quantum Memory Stores Entangled Photons",
+                "Rare-earth ion doped crystal preserves quantum state coherence for over one hour.",
+            ),
+            (
+                "Bi-Layer Graphene Superlattice Exhibits Topological Insulator State",
+                "Twisted magic angle carbon sheets exhibit dissipationless edge transport without external magnetic field.",
+            ),
+            (
+                "Extromophile Bacteria Engineered for Microplastic Bioremediation",
+                "Enzymatic pathway breaks down polyethylene terephthalate into harmless organic monomers.",
+            ),
+            (
+                "Lunar Water Ice Extraction Test Bed Operational at South Pole",
+                "Thermal mining rover extracts 10 kilograms of pure water ice from permanently shadowed crater soil.",
+            ),
+            (
+                "Neuromorphic Spiking Chip Executes Real-Time Robotics Vision",
+                "Asynchronous event-driven silicon architecture processes visual motion with micro-watt power consumption.",
+            ),
+            (
+                "Deep Space Optical Communication Sets Laser Bit Rate Record",
+                "Deep space optical transceiver transmits 267 megabits per second from Mars orbital distance.",
+            ),
+            (
+                "Synthetic Microtubule Network Drives Artificial Cell Motility",
+                "Kinesin motor proteins self-assemble actin filaments into self-propelling synthetic lipid vesicle.",
+            ),
+            (
+                "Bose-Einstein Condensate Created in Microgravity Space Station",
+                "Sub-nanokelvin rubidium gas cloud demonstrates quantum wave expansion for record duration.",
+            ),
+            (
+                "Magnet inertial Fusion Concept Achieves Megajoule Yield",
+                "Pulsed magnetic field compresses magnetized plasma target inside liquid metal liner.",
+            ),
+            (
+                "High Temperature Superconducting Magnet Reaches Field Strength Record",
+                "REBCO tape coil generates 20 tesla magnetic field for compact tokamak fusion confinement.",
+            ),
+        ]
+
+        for idx in range(len(candidates), max(len(candidates), len(topics) + len(candidates))):
+            t_idx = idx % len(topics)
+            title, summary = topics[t_idx]
+            synth_cand = normalize_candidate_sighting(
+                title=f"{title} #{idx:02d}",
+                url=f"https://example.com/fixture/topic-{idx:02d}",
+                summary=summary,
+                provider="fixture_gen",
+                source="deterministic_fixture_source",
+                category="space",
+                published_at=now,
+                retrieved_at=now,
+                raw_metadata={"synthetic_index": idx},
+            )
+            candidates.append(synth_cand)
 
         return candidates

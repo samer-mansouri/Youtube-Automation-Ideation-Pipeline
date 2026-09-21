@@ -51,6 +51,10 @@ Framing & Composition Rules:
 - Relegate any required on-screen text, labels, or technical charts to `manual_overlay_notes` for post-production graphics.
 - If a visual beat can be created by cropping or zooming in on an earlier master render, explicitly flag it with `is_reused: true` and set `reused_from_scene_id` to that scene's ID.
 
+Scientific Caution Rules:
+- If a scene depicts scientists, laboratories, observatories, control rooms, or displays, you MUST set `scientific_caution` to "Illustrative narrative framing, not observational data."
+- If a scene depicts unobserved interior features (such as planetary cores, nightside, or unverified atmospheric composition), you MUST set `scientific_caution` explicitly stating it is an unobserved conceptual visualization.
+
 Trigger Anchoring Rules:
 - Each scene must have a `spoken_phrase_trigger`: an EXACT VERBATIM contiguous 3 to 6 word substring copied DIRECTLY from the Script Narration text that cues this visual change.
 - Do NOT paraphrase, summarize, reword, or modify punctuation in `spoken_phrase_trigger`. Copy the exact words as written in the narration.

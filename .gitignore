@@ -53,6 +53,8 @@ logs/
 logs
 *.log
 *.zip
+tmp_*/
+tmp_*
 
 # Generated SearXNG settings / secrets
 searxng/settings.yml

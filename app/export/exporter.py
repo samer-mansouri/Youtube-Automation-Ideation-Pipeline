@@ -630,26 +630,35 @@ def validate_exported_package(
             layer_issues["schemas"].append(err)
 
         # Check candidate duplicate provenance records.
-        # Dedup key: (provider_name, provider_item_id, retrieved_at).
-        # Entries with null provider_item_id but different retrieved_at are
-        # legitimate re-sightings (e.g. repeated RSS poll), not true duplicates.
-        # A record is only flagged as a duplicate when all three fields match.
         prov_list = candidate_dict.get("provenance", [])
         if prov_list:
             seen_prov: set[tuple] = set()
             dup_prov = 0
+            has_run_id = any(isinstance(p, dict) and p.get("discovery_run_id") for p in prov_list)
             for p in prov_list:
                 if isinstance(p, dict):
-                    pkey = (
-                        p.get("provider_name"),
-                        p.get("provider_item_id"),
-                        p.get("retrieved_at"),
-                    )
+                    if has_run_id:
+                        pkey = (
+                            p.get("provider_name"),
+                            p.get("provider_item_id"),
+                            p.get("discovery_run_id"),
+                        )
+                    else:
+                        pkey = (
+                            p.get("provider_name"),
+                            p.get("provider_item_id"),
+                            p.get("retrieved_at"),
+                        )
                     if pkey in seen_prov:
                         dup_prov += 1
                     seen_prov.add(pkey)
             if dup_prov > 0:
-                err = f"candidate.json: contains {dup_prov} true-duplicate provenance/sighting records ({len(prov_list)} total; dedup key: provider_name+provider_item_id+retrieved_at)."
+                dedup_label = (
+                    "provider_name+provider_item_id+discovery_run_id"
+                    if has_run_id
+                    else "LEGACY_FALLBACK: provider_name + provider_item_id + retrieved_at"
+                )
+                err = f"candidate.json: contains {dup_prov} true-duplicate provenance/sighting records ({len(prov_list)} total; dedup key: {dedup_label})."
                 issues.append(err)
                 layer_issues["schemas"].append(err)
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from sqlalchemy import (
+    Boolean,
     DateTime,
     Float,
     ForeignKey,
@@ -12,6 +13,7 @@ from sqlalchemy import (
     String,
     Text,
     TypeDecorator,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -288,3 +290,44 @@ class DailyUsageModel(Base):
     )  # YYYY-MM-DD in quota reset TZ
     bucket_name: Mapped[str] = mapped_column(String(32), primary_key=True)
     units_used: Mapped[float] = mapped_column(Float, default=0.0)
+
+
+class BatchRunModel(Base):
+    """Execution state and checkpoint store for Batch Generation V1."""
+
+    __tablename__ = "batch_runs"
+
+    batch_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    target: Mapped[int] = mapped_column(Integer)
+    max_attempts: Mapped[int] = mapped_column(Integer)
+    pool_size: Mapped[int] = mapped_column(Integer)
+    allow_degraded: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_live: Mapped[bool] = mapped_column(Boolean, default=False)
+    frozen_pool_json: Mapped[str] = mapped_column(Text, default="[]")
+    attempted_candidate_ids_json: Mapped[str] = mapped_column(Text, default="[]")
+    accepted_project_ids_json: Mapped[str] = mapped_column(Text, default="[]")
+    degraded_project_ids_json: Mapped[str] = mapped_column(Text, default="[]")
+    rejected_records_json: Mapped[str] = mapped_column(Text, default="[]")
+    provider_retries_json: Mapped[str] = mapped_column(Text, default="{}")
+    usage_summary_json: Mapped[str] = mapped_column(Text, default="{}")
+    budget_limits_json: Mapped[str] = mapped_column(Text, default="{}")
+    terminal_state: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(TZDateTime)
+    updated_at: Mapped[datetime] = mapped_column(TZDateTime)
+
+
+class BatchCandidateAcceptanceModel(Base):
+    """Uniqueness constraints for candidate acceptance per batch."""
+
+    __tablename__ = "batch_candidate_acceptances"
+    __table_args__ = (
+        UniqueConstraint("batch_id", "candidate_id", name="uq_batch_candidate_acceptance"),
+        UniqueConstraint("batch_id", "project_id", name="uq_batch_project_acceptance"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    batch_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("batch_runs.batch_id", ondelete="CASCADE"), index=True
+    )
+    candidate_id: Mapped[str] = mapped_column(String(64), index=True)
+    project_id: Mapped[str] = mapped_column(String(64), index=True)

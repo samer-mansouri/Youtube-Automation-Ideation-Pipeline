@@ -67,11 +67,13 @@ class YouTubeClient:
         base_url: str | None = None,
         http_client: httpx.Client | None = None,
         timeout_seconds: float = 15.0,
+        budget_tracker: Any | None = None,
     ) -> None:
         self.api_key = api_key
         self.base_url = (base_url or "https://www.googleapis.com/youtube/v3").rstrip("/")
         self._external_client = http_client
         self.timeout_seconds = timeout_seconds
+        self.budget_tracker = budget_tracker
 
     def _get_client(self) -> httpx.Client:
         if self._external_client is not None:
@@ -123,6 +125,9 @@ class YouTubeClient:
         if not self.api_key or not self.api_key.strip():
             raise YouTubeAuthError("Cannot query YouTube: missing or empty YOUTUBE_API_KEY.")
 
+        if self.budget_tracker is not None:
+            self.budget_tracker.consume_youtube_units(100)
+
         params: dict[str, Any] = {
             "part": "id",
             "type": "video",
@@ -171,6 +176,8 @@ class YouTubeClient:
         client = self._get_client()
         try:
             for i in range(0, len(video_ids), 50):
+                if self.budget_tracker is not None:
+                    self.budget_tracker.consume_youtube_units(1)
                 chunk = video_ids[i : i + 50]
                 params = {
                     "part": "snippet,contentDetails,statistics",

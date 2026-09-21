@@ -47,3 +47,19 @@ This tracker records the implementation status of all fifteen sequential build s
   - **Immutable Sighting Origin & Provenance Deduplication (`app/models/candidate.py`, `app/storage/models.py`)**: Stored `origin_mode` on every candidate sighting and source document. Refined provenance deduplication to match `(provider_name, provider_item_id, retrieved_at)` to preserve legitimate repeated sightings.
   - **Script Variant Sync (`app/export/exporter.py`)**: Ensured `chosen_variant` in `script_variants.json` is updated to match final `payload.narration` post-rewrite.
 - **Test Suite**: 387 offline tests passing across all active test suites (100% pass rate, 0 failures)
+
+## Stage 16: Batch Generation V1 Implementation & Live Verification (2026-09-20)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **Batch Orchestrator & Pool Expansion (`app/workflow/batch_orchestrator.py`, `app/cli.py`)**: Implemented `BatchOrchestrator` wrapping the single-candidate pipeline without duplicating logic. Added `--pool-size` parameter (`pool_size >= max(target * 2, max_attempts)`), removing the 5-candidate bottleneck.
+  - **Immutable Candidate Pool & Persistence (`app/models/batch.py`, `app/storage/models.py`)**: Persisted immutable ordered frozen candidate pools and atomic execution checkpoints in SQLite `batch_runs` and `batch_candidate_acceptances`.
+  - **Atomic CLI & Checkpoint Resume (`app/cli.py`, `app/workflow/batch_orchestrator.py`)**: Added `python -m app batch-generate` with `--resume`, `--target`, `--max-attempts`, `--pool-size`, and `--live`. Supports atomic SIGINT/SIGTERM recovery.
+  - **Budget Tracker Integration (`app/workflow/budget_tracker.py`, `app/providers/llm.py`)**: Integrated `BatchBudgetTracker` for hard ceilings (`--max-openai-calls`, `--max-tavily-calls`, `--max-youtube-units`), enforcing pre-call checks and raising `BUDGET_EXHAUSTED`.
+  - **Prompt & Validation Hardening (`app/generation/scripts.py`, `app/generation/storyboard.py`, `app/research/service.py`)**: Reinforced verbatim claim excerpt extraction, qualified scientific caveat preservation, and mandatory scientific cautions for non-observational lab scenes and speculative features.
+  - **Batch Summary & Artifact Export (`app/workflow/batch_orchestrator.py`)**: Atomic export of `batch_summary.json` and `batch_summary.md` in output batch directory detailing target progress, attempted candidates, usage summary, terminal states (`TARGET_REACHED`, `MAX_ATTEMPTS_REACHED`, `BUDGET_EXHAUSTED`, `DEGRADED_HALT`), and rejected records.
+- **Offline & Live Verification Summary:**
+  - **Pytest Suite**: 402 / 402 offline tests PASSED (100% pass rate, 0 failures, 0 errors).
+  - **Offline Batch Generation (`--target 14 --max-attempts 30 --pool-size 35`)**: Exited code `0`, `TARGET_REACHED` (14/14 machine-valid packages exported, 14/14 passing all 10 validation layers).
+  - **Controlled Live Smoke Test (`--target 1 --live`)**: Exited code `0`, `TARGET_REACHED` (`batch_20260920_192725_371842`), exported project `proj_cand_a7121263bf60a3eb_20260920_193550` independently verified as `STATUS: MACHINE_VALID_READY_FOR_REVIEW` across all 10 validation layers.
+  - **Secret Protection**: Verified `keys.txt` and `.env` remain untracked and gitignored.
+- **Lint**: `ruff check app tests` clean (0 errors).

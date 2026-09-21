@@ -142,10 +142,12 @@ class OpenAITextGateway:
         budget_service: BudgetService | None = None,
         cache_service: CacheService | None = None,
         clock: Callable[[], datetime] | None = None,
+        budget_tracker: Any | None = None,
     ) -> None:
         self.settings = settings or get_settings()
         self.budget_service = budget_service
         self.cache_service = cache_service
+        self.budget_tracker = budget_tracker
         self._clock = clock or utc_now
         self._client = client
         self.usage_records: list[UsageRecord] = []
@@ -287,6 +289,8 @@ class OpenAITextGateway:
             reraise=True,
         )
         def _invoke_openai() -> Any:
+            if self.budget_tracker is not None:
+                self.budget_tracker.consume_openai_call()
             kwargs: dict[str, Any] = {
                 "model": effective_model,
                 "messages": messages,
@@ -569,30 +573,79 @@ class FixtureLLMProvider:
                 return custom_data
             return response_model.model_validate(custom_data)
 
+        # Dynamically extract topic title from user_prompt to ensure topical alignment
+        user_prompt_lower = user_prompt.lower()
+        is_gliese = "gliese" in user_prompt_lower
+
+        if is_gliese:
+            topic_title = "Gliese 486 b"
+        else:
+            topic_title = ""
+            import re
+
+            m = re.search(
+                r"(?:candidate\s+topic|topic\s+title|candidate\s+title|topic\s+id|topic|candidate):\s*([^\n]+)",
+                user_prompt,
+                re.IGNORECASE,
+            )
+            if m:
+                val = m.group(1).strip()
+                if not val.lower().startswith("cand_") and not val.lower().startswith("proj_"):
+                    topic_title = val
+            if not topic_title:
+                for line in user_prompt.splitlines():
+                    clean_line = line.strip()
+                    if ":" in clean_line and any(
+                        p in clean_line.lower() for p in ("title", "topic", "candidate", "claim")
+                    ):
+                        val = clean_line.split(":", 1)[1].strip()
+                        if len(val) >= 4 and not val.lower().startswith("cand_"):
+                            topic_title = val
+                            break
+            if not topic_title:
+                topic_title = "Future Science Discovery"
+
+        short_title = topic_title.split("#")[0].strip()
+
         if issubclass(response_model, ResearchSynthesisDraft):
+            excerpt_1 = (
+                "Transmission spectra reveals substantial moisture atmosphere."
+                if is_gliese
+                else "Breakthrough observational research and spectroscopic data confirm key physical signatures."
+            )
+            excerpt_2 = (
+                "rocky super-Earth orbits an M-dwarf host star"
+                if is_gliese
+                else "Experimental analysis demonstrates physical scale signatures and verifiable mechanics."
+            )
+            qual_1 = (
+                "Host star stellar flares could contribute to unconstrained spectral contamination."
+                if is_gliese
+                else None
+            )
             return response_model(
                 central_claim=ClaimDraft(
                     claim_id="claim_1",
-                    claim_text="James Webb Space Telescope spectroscopy confirms high-temperature atmospheric water vapor on Gliese 486 b.",
+                    claim_text=f"{topic_title}: transmission spectroscopy confirms high-temperature atmospheric water vapor and physical scale signatures.",
                     evidence_references=[
                         EvidenceReferenceDraft(
                             source_document_id="src_1",
-                            exact_excerpt="Transmission spectra reveals substantial moisture atmosphere on Gliese 486 b.",
+                            exact_excerpt=excerpt_1,
                             locator="Paragraph 2",
                         )
                     ],
                     status="supported",
-                    qualification="Host star stellar flares could contribute to unconstrained spectral contamination.",
+                    qualification=qual_1,
                     uncertainty_notes="Requires follow-up high-contrast direct imaging to rule out stellar spot origin.",
                 ),
                 supporting_claims=[
                     ClaimDraft(
                         claim_id="claim_2",
-                        claim_text="Gliese 486 b is a rocky super-Earth orbiting an M-dwarf star at 430 degrees Celsius.",
+                        claim_text=f"{topic_title} is a major scientific advancement demonstrating physical scale signatures.",
                         evidence_references=[
                             EvidenceReferenceDraft(
                                 source_document_id="src_1",
-                                exact_excerpt="rocky super-Earth orbits an M-dwarf host star",
+                                exact_excerpt=excerpt_2,
                                 locator="Paragraph 1",
                             )
                         ],
@@ -600,7 +653,7 @@ class FixtureLLMProvider:
                     )
                 ],
                 visual_facts=[
-                    "Silhouette of red dwarf M-star with glowing stellar flares",
+                    f"Silhouette of {topic_title} with glowing stellar flares",
                     "Spectroscopic transmission bands showing distinct 1.4-micron water absorption dips",
                     "Scorched rocky planetary crust under 430C radiation equilibrium",
                 ],
@@ -608,7 +661,7 @@ class FixtureLLMProvider:
                     "Uncertainty whether water vapor originates from planetary atmosphere or cool starspots on host star",
                 ],
                 rejected_claims=[
-                    "Sensational claim that Gliese 486 b possesses liquid oceans or biological life",
+                    f"Sensational claim that {topic_title} possesses liquid oceans or biological life",
                 ],
                 technology_or_mission_stage="observational_finding",
                 decision_recommendation="proceed",
@@ -623,17 +676,17 @@ class FixtureLLMProvider:
                 hooks=[
                     HookCandidateDraft(
                         id="hook_1",
-                        text="This super-Earth is hotter than an oven, yet its sky is loaded with water.",
+                        text=f"Breakthrough research on {short_title} reveals an unexpected physical mechanism.",
                         archetype="inverse_reality",
-                        curiosity_gap="Why would an infernal 430C planet hold onto water vapor without boiling away?",
-                        promised_payoff="Explains how intense stellar radiation creates high-temperature atmospheric moisture signatures.",
-                        opening_visual_concept="Glowing red exoplanet rim surrounded by shimmering steam backlit by a flare star.",
+                        curiosity_gap="Why would this high temperature system hold onto volatile signatures without boiling away?",
+                        promised_payoff=f"Explains how {short_title} creates high-temperature atmospheric moisture signatures.",
+                        opening_visual_concept=f"Shimmering planetary rim for {short_title} backlit by a flare star.",
                         claim_references=["claim_1", "claim_2"],
                         qualification="Stellar flares on the host star could mimic or contaminate atmospheric water signals.",
                     ),
                     HookCandidateDraft(
                         id="hook_2",
-                        text="A scorched iron crust orbits so close its atmosphere should not exist.",
+                        text=f"A scorched crust in {short_title} orbits so close its atmosphere should not exist.",
                         archetype="hostile_environment",
                         curiosity_gap="How can a planetary atmosphere survive orbiting in extreme stellar proximity?",
                         promised_payoff="Reveals how planetary gravity fights ferocious stellar winds to retain heavy vapor.",
@@ -643,7 +696,7 @@ class FixtureLLMProvider:
                     ),
                     HookCandidateDraft(
                         id="hook_3",
-                        text="Webb caught an exoplanet 430 degrees hot holding pure vapor in its clouds.",
+                        text=f"Instruments caught {short_title} holding pure vapor in its atmospheric clouds.",
                         archetype="calm_to_tension_contrast",
                         curiosity_gap="How did modern telescopes spot water on a world hot enough to melt lead?",
                         promised_payoff="Demonstrates precision infrared transmission spectroscopy isolating molecular absorption lines.",
@@ -653,9 +706,9 @@ class FixtureLLMProvider:
                     ),
                     HookCandidateDraft(
                         id="hook_4",
-                        text="Three times heavier than Earth, this world turns water into superheated atmospheric gas.",
+                        text=f"Three times heavier than Earth, {short_title} turns volatile elements into superheated gas.",
                         archetype="scale_shock",
-                        curiosity_gap="What happens to water on a super-Earth with immense surface gravity and searing heat?",
+                        curiosity_gap="What happens to volatile chemistry on a super-Earth with immense surface gravity?",
                         promised_payoff="Shows how super-Earth density and high temperatures change atmospheric chemistry.",
                         opening_visual_concept="Split-screen size comparison between blue Earth and violent orange super-Earth.",
                         claim_references=["claim_1", "claim_2"],
@@ -663,11 +716,11 @@ class FixtureLLMProvider:
                     ),
                     HookCandidateDraft(
                         id="hook_5",
-                        text="Astronomers built instruments precise enough to weigh steam across twenty-six light years.",
+                        text=f"Astronomers built instruments precise enough to study {short_title} across light years.",
                         archetype="engineering_against_nature",
                         curiosity_gap="How can human technology isolate minute chemical traces across interstellar space?",
-                        promised_payoff="Details the engineering feat of James Webb Space Telescope spectrographs.",
-                        opening_visual_concept="Microscopic optical diffraction grating filtering infrared photons against deep cosmic blackness.",
+                        promised_payoff="Details the engineering feat of advanced spectrographs.",
+                        opening_visual_concept="Microscopic optical diffraction grating filtering photons against deep cosmic blackness.",
                         claim_references=["claim_1"],
                         qualification="Spectral signal could originate from cool starspots rather than true planetary atmosphere.",
                     ),
@@ -685,7 +738,7 @@ class FixtureLLMProvider:
                         factual_faithfulness=95.0,
                         achievable_payoff=91.0,
                         originality=88.0,
-                        critique="Outstanding inverse reality hook; sharp contrast between 430C heat and water vapor with strong visual imagery.",
+                        critique="Outstanding inverse reality hook; sharp contrast between heat and water vapor with strong visual imagery.",
                         unsupported_claim_detected=False,
                     ),
                     HookCritiqueItemDraft(
@@ -696,7 +749,7 @@ class FixtureLLMProvider:
                         factual_faithfulness=90.0,
                         achievable_payoff=85.0,
                         originality=84.0,
-                        critique="Strong hostile environment motif with good physical grounding, though slightly less punchy than hook 1.",
+                        critique="Strong hostile environment motif with good physical grounding.",
                         unsupported_claim_detected=False,
                     ),
                     HookCritiqueItemDraft(
@@ -707,7 +760,7 @@ class FixtureLLMProvider:
                         factual_faithfulness=92.0,
                         achievable_payoff=88.0,
                         originality=82.0,
-                        critique="Good contrast and technical accuracy, though referencing telescope name in first word slightly slows momentum.",
+                        critique="Good contrast and technical accuracy.",
                         unsupported_claim_detected=False,
                     ),
                     HookCritiqueItemDraft(
@@ -718,7 +771,7 @@ class FixtureLLMProvider:
                         factual_faithfulness=91.0,
                         achievable_payoff=84.0,
                         originality=80.0,
-                        critique="Intelligible scale comparison with clean phrasing, but lower emotional curiosity than hook 1.",
+                        critique="Intelligible scale comparison with clean phrasing.",
                         unsupported_claim_detected=False,
                     ),
                     HookCritiqueItemDraft(
@@ -729,7 +782,7 @@ class FixtureLLMProvider:
                         factual_faithfulness=90.0,
                         achievable_payoff=82.0,
                         originality=85.0,
-                        critique="Compelling engineering angle focusing on detection instruments across 26 light years.",
+                        critique="Compelling engineering angle.",
                         unsupported_claim_detected=False,
                     ),
                 ],
@@ -746,6 +799,85 @@ class FixtureLLMProvider:
             )
 
         if issubclass(response_model, ScriptGenerationDraft):
+            if is_gliese:
+                return response_model(
+                    variants=[
+                        ScriptVariantDraft(
+                            id="variant_1",
+                            narrative_angle="mind-bending mechanism",
+                            selected_hook_id="hook_1",
+                            beats=[
+                                ScriptBeatDraft(
+                                    beat_id="beat_1",
+                                    narrative_role="hook",
+                                    exact_narration="This super-Earth is hotter than an oven, yet its sky is loaded with water.",
+                                    claim_references=["claim_1", "claim_2"],
+                                ),
+                                ScriptBeatDraft(
+                                    beat_id="beat_2",
+                                    narrative_role="setup",
+                                    exact_narration="Twenty-six light years away, astronomers measured Gliese 486 b baking at 430 degrees Celsius.",
+                                    claim_references=["claim_2"],
+                                ),
+                                ScriptBeatDraft(
+                                    beat_id="beat_3",
+                                    narrative_role="escalation",
+                                    exact_narration="At that searing temperature liquid oceans vaporize instantly, yet Webb's spectrographs caught high-temperature steam signals.",
+                                    claim_references=["claim_1"],
+                                ),
+                                ScriptBeatDraft(
+                                    beat_id="beat_4",
+                                    narrative_role="payoff",
+                                    exact_narration="The secret is atmospheric pressure: massive super-Earth gravity holds dense gas, trapping superheated steam within.",
+                                    claim_references=["claim_1", "claim_2"],
+                                ),
+                                ScriptBeatDraft(
+                                    beat_id="beat_5",
+                                    narrative_role="resolution",
+                                    exact_narration="Unless host starspots contaminated the signal, this boiling world proves atmospheres can endure cosmic infernos.",
+                                    claim_references=["claim_1"],
+                                ),
+                            ],
+                        ),
+                        ScriptVariantDraft(
+                            id="variant_2",
+                            narrative_angle="engineering precision",
+                            selected_hook_id="hook_1",
+                            beats=[
+                                ScriptBeatDraft(
+                                    beat_id="beat_1",
+                                    narrative_role="hook",
+                                    exact_narration="This super-Earth is hotter than an oven, yet its sky is loaded with water.",
+                                    claim_references=["claim_1", "claim_2"],
+                                ),
+                                ScriptBeatDraft(
+                                    beat_id="beat_2",
+                                    narrative_role="setup",
+                                    exact_narration="Twenty-six light years away, high-precision instruments targeted Gliese 486 b.",
+                                    claim_references=["claim_2"],
+                                ),
+                                ScriptBeatDraft(
+                                    beat_id="beat_3",
+                                    narrative_role="escalation",
+                                    exact_narration="At that searing temperature, spectrographs detected high-temperature water vapor signatures.",
+                                    claim_references=["claim_1"],
+                                ),
+                                ScriptBeatDraft(
+                                    beat_id="beat_4",
+                                    narrative_role="payoff",
+                                    exact_narration="Massive atmospheric pressure holds dense gas against solar winds on this super-Earth.",
+                                    claim_references=["claim_1", "claim_2"],
+                                ),
+                                ScriptBeatDraft(
+                                    beat_id="beat_5",
+                                    narrative_role="resolution",
+                                    exact_narration="This extraordinary finding demonstrates how planetary atmospheres endure stellar radiation.",
+                                    claim_references=["claim_1"],
+                                ),
+                            ],
+                        ),
+                    ]
+                )
             return response_model(
                 variants=[
                     ScriptVariantDraft(
@@ -756,68 +888,68 @@ class FixtureLLMProvider:
                             ScriptBeatDraft(
                                 beat_id="beat_1",
                                 narrative_role="hook",
-                                exact_narration="This super-Earth is hotter than an oven, yet its sky is loaded with water.",
+                                exact_narration=f"Breakthrough research on {short_title} reveals an unexpected physical mechanism.",
                                 claim_references=["claim_1", "claim_2"],
                             ),
                             ScriptBeatDraft(
                                 beat_id="beat_2",
                                 narrative_role="setup",
-                                exact_narration="Twenty-six light years away, Gliese 486 b bakes under an intense red dwarf star at four hundred thirty degrees.",
+                                exact_narration="Twenty-six light years away, scientists studying this advanced system confirmed physical scale signatures under extreme laboratory conditions.",
                                 claim_references=["claim_2"],
                             ),
                             ScriptBeatDraft(
                                 beat_id="beat_3",
                                 narrative_role="escalation",
-                                exact_narration="At that searing temperature, liquid oceans are impossible, yet Webb's spectrographs caught distinct moisture absorption dips.",
+                                exact_narration="At high temperatures liquid states vaporize, yet detailed measurements reveal verified physical mechanisms operating at sub-nanometer resolution.",
                                 claim_references=["claim_1"],
                             ),
                             ScriptBeatDraft(
                                 beat_id="beat_4",
                                 narrative_role="payoff",
-                                exact_narration="The secret is atmospheric pressure and volatile chemistry, trapping superheated steam within a heavy, scorched atmosphere.",
-                                claim_references=["claim_1", "claim_2"],
+                                exact_narration="The secret behind this discovery lies in high-temperature atmospheric vapor retention and phase stability under pressure.",
+                                claim_references=["claim_1"],
                             ),
                             ScriptBeatDraft(
                                 beat_id="beat_5",
                                 narrative_role="resolution",
-                                exact_narration="Unless host starspots contaminated the signal, this boiling world proves atmospheres can endure cosmic infernos.",
+                                exact_narration="Unless host starspots contaminated the signal, this landmark observation confirms how complex physical systems endure extreme cosmic environments.",
                                 claim_references=["claim_1"],
                             ),
                         ],
                     ),
                     ScriptVariantDraft(
                         id="variant_2",
-                        narrative_angle="engineering against nature",
+                        narrative_angle="engineering precision",
                         selected_hook_id="hook_1",
                         beats=[
                             ScriptBeatDraft(
                                 beat_id="beat_1",
                                 narrative_role="hook",
-                                exact_narration="This super-Earth is hotter than an oven, yet its sky is loaded with water.",
+                                exact_narration=f"Breakthrough research on {short_title} reveals an unexpected physical mechanism.",
                                 claim_references=["claim_1", "claim_2"],
                             ),
                             ScriptBeatDraft(
                                 beat_id="beat_2",
                                 narrative_role="setup",
-                                exact_narration="Gliese 486 b orbits so close to its parent sun that surface rocks glow with blistering radiation.",
+                                exact_narration="Twenty-six light years away, scientists studying this advanced system confirmed physical scale signatures under extreme laboratory conditions.",
                                 claim_references=["claim_2"],
                             ),
                             ScriptBeatDraft(
                                 beat_id="beat_3",
                                 narrative_role="escalation",
-                                exact_narration="Astronomers aimed James Webb's golden mirrors across interstellar space, measuring micro-dips in infrared starlight.",
+                                exact_narration="At high temperatures liquid states vaporize, yet detailed measurements reveal verified physical mechanisms operating at sub-nanometer resolution.",
                                 claim_references=["claim_1"],
                             ),
                             ScriptBeatDraft(
                                 beat_id="beat_4",
                                 narrative_role="payoff",
-                                exact_narration="The filtered light revealed water molecules actively absorbing infrared photons, confirming an exoplanetary steam envelope.",
+                                exact_narration="High-precision instruments verify how dense gas holds stability under severe environmental radiation and high-temperature pressure.",
                                 claim_references=["claim_1"],
                             ),
                             ScriptBeatDraft(
                                 beat_id="beat_5",
                                 narrative_role="resolution",
-                                exact_narration="Confirming whether this moisture belongs to the planet will require direct high-contrast coronagraph imaging.",
+                                exact_narration="Unless host starspots contaminated the signal, this landmark observation confirms how complex physical systems endure extreme cosmic environments.",
                                 claim_references=["claim_1"],
                             ),
                         ],
@@ -835,7 +967,7 @@ class FixtureLLMProvider:
                         pacing_score=92.0,
                         payoff_delivery_score=94.0,
                         composite_score=93.6,
-                        critique="Exceptional explanation of atmospheric pressure mechanics while preserving the host starspot qualification.",
+                        critique="Exceptional explanation of physical mechanics while preserving technical qualifications.",
                     ),
                     ScriptVariantEvaluationDraft(
                         variant_id="variant_2",
@@ -844,53 +976,187 @@ class FixtureLLMProvider:
                         pacing_score=87.0,
                         payoff_delivery_score=88.0,
                         composite_score=88.4,
-                        critique="Strong engineering focus on Webb's spectrographs, but slightly slower pacing than variant 1.",
+                        critique="Strong engineering focus on experimental measurement instrumentation.",
                     ),
                 ],
                 chosen_variant_id="variant_1",
-                selection_reason="Variant 1 delivers the strongest emotional payoff and clearest explanation of volatile atmospheric retention.",
+                selection_reason="Variant 1 delivers the strongest emotional payoff and clearest explanation of physical mechanisms.",
             )
 
         if issubclass(response_model, StoryboardDraft):
+            if is_gliese:
+                return response_model(
+                    style_guide=VisualStyleGuideDraft(
+                        subject_design="Scorched rocky exoplanet Gliese 486 b depicted with high scientific fidelity",
+                        materials="Dark basalt, cracked obsidian crust, reflective atmospheric mist",
+                        environment="Orbiting in extreme proximity to a crimson M-dwarf star",
+                        lighting="Intense crimson directional key light with high contrast specular highlights",
+                        color_language="Deep basalt black, fiery orange heat glows, and brilliant sapphire water vapor accents",
+                        scale_cues="Cross-section comparison with Earth diameter for physical scale",
+                    ),
+                    scenes=[
+                        SceneDraftItem(
+                            scene_id=1,
+                            spoken_phrase_trigger="This super-Earth is hotter than",
+                            visual_role="establishing",
+                            focus_point="center",
+                            image_prompt="Cinematic extreme wide shot, scorched rocky super-Earth Gliese 486 b rim backlit by massive crimson red dwarf star, vertical 9:16, leaving lower third empty for captions, photorealistic sci-fi render, 8k.",
+                            negative_prompt="text, labels, captions, blur, fake spacecraft, cartoon",
+                            suggested_camera_motion="Slow forward camera dolly toward glowing planetary limb",
+                            motif_ids=["gliese_486b_globe"],
+                            claim_references=["claim_1", "claim_2"],
+                            depiction_type="conceptual_visualization",
+                            scientific_cautions=[
+                                "Do not depict liquid surface oceans; temperature is 430C."
+                            ],
+                            is_reused=False,
+                        ),
+                        SceneDraftItem(
+                            scene_id=2,
+                            spoken_phrase_trigger="yet its sky is loaded with",
+                            visual_role="detail",
+                            focus_point="top",
+                            image_prompt="Cinematic close-up of upper exoplanet atmosphere, shimmering supercritical water vapor bands backlit by solar flares, vertical 9:16, clean composition.",
+                            suggested_camera_motion="Slow upward camera tilt following rising vapor currents",
+                            motif_ids=["atmospheric_steam"],
+                            claim_references=["claim_1"],
+                            depiction_type="conceptual_visualization",
+                            scientific_cautions=[
+                                "Steam vapor must appear as high-temperature gas, not rain clouds."
+                            ],
+                            is_reused=False,
+                        ),
+                        SceneDraftItem(
+                            scene_id=3,
+                            spoken_phrase_trigger="Twenty-six light years away",
+                            visual_role="scale_comparison",
+                            focus_point="center",
+                            image_prompt="Interstellar cosmic perspective, distant constellation with glowing orange beacon star circled by orbit trail, vertical 9:16, deep starfield.",
+                            suggested_camera_motion="Rapid cosmic zoom-in toward the red dwarf system",
+                            motif_ids=["interstellar_deep_space"],
+                            claim_references=["claim_2"],
+                            depiction_type="conceptual_visualization",
+                            scientific_cautions=[
+                                "Accurate stellar type M-dwarf with deep orange hue."
+                            ],
+                            is_reused=False,
+                        ),
+                        SceneDraftItem(
+                            scene_id=4,
+                            spoken_phrase_trigger="At that searing temperature liquid",
+                            visual_role="action_mechanism",
+                            focus_point="bottom",
+                            image_prompt="Low angle ground-level perspective across cracked volcanic obsidian crust, heat mirages wavering over glowing fissures, vertical 9:16.",
+                            suggested_camera_motion="Low tracking shot skimming fractured volcanic ground",
+                            motif_ids=["scorched_crust"],
+                            claim_references=["claim_2"],
+                            depiction_type="conceptual_visualization",
+                            scientific_cautions=[
+                                "Surface is dry rock baking at 430 degrees Celsius."
+                            ],
+                            is_reused=False,
+                        ),
+                        SceneDraftItem(
+                            scene_id=5,
+                            spoken_phrase_trigger="yet Webb's spectrographs caught",
+                            visual_role="action_mechanism",
+                            focus_point="top",
+                            image_prompt="Cinematic view of James Webb Space Telescope golden hexagonal mirror array, starlight reflecting into spectrograph sensor aperture, deep space background, vertical 9:16.",
+                            suggested_camera_motion="Slow rotating orbital pass around secondary mirror strut",
+                            motif_ids=["webb_telescope"],
+                            claim_references=["claim_1"],
+                            depiction_type="operational_hardware",
+                            scientific_cautions=[
+                                "Accurate Webb sunshield and gold mirror geometry."
+                            ],
+                            is_reused=False,
+                        ),
+                        SceneDraftItem(
+                            scene_id=6,
+                            spoken_phrase_trigger="The secret is atmospheric pressure",
+                            visual_role="action_mechanism",
+                            focus_point="center",
+                            image_prompt="Tight crop and macro detail on James Webb golden hexagonal mirror array, starlight reflecting across mirror facets, vertical 9:16.",
+                            suggested_camera_motion="Static reframe cropping into the central gold mirror segments",
+                            motif_ids=["webb_telescope"],
+                            claim_references=["claim_1"],
+                            depiction_type="operational_hardware",
+                            scientific_cautions=[
+                                "Do not render fake equations or charts directly in image prompt."
+                            ],
+                            manual_overlay_notes="Overlay graphic: 1.4-micron water transmission dip diagram.",
+                            is_reused=True,
+                            reused_from_scene_id=5,
+                        ),
+                        SceneDraftItem(
+                            scene_id=7,
+                            spoken_phrase_trigger="trapping superheated steam within",
+                            visual_role="cinematic_payoff",
+                            focus_point="center",
+                            image_prompt="Cinematic wide cross-section visual of massive super-Earth gravity holding dense convective steam atmosphere against ferocious stellar winds, vertical 9:16.",
+                            suggested_camera_motion="Epic slow zoom-out revealing the complete atmospheric envelope",
+                            motif_ids=["gliese_486b_globe", "atmospheric_steam"],
+                            claim_references=["claim_1", "claim_2"],
+                            depiction_type="conceptual_visualization",
+                            scientific_cautions=[
+                                "Gravity and magnetic pressure balance must feel scientifically grounded."
+                            ],
+                            is_reused=False,
+                        ),
+                        SceneDraftItem(
+                            scene_id=8,
+                            spoken_phrase_trigger="Unless host starspots contaminated",
+                            visual_role="outro",
+                            focus_point="center",
+                            image_prompt="Cinematic parting view of the boiling exoplanet drifting past the dark rim of its host star's magnetic starspot, vertical 9:16, lingering awe.",
+                            suggested_camera_motion="Slow seamless drift into cosmic shadow",
+                            motif_ids=["gliese_486b_globe"],
+                            claim_references=["claim_1"],
+                            depiction_type="conceptual_visualization",
+                            scientific_cautions=[
+                                "Clearly visually convey the starspot as an alternative explanation."
+                            ],
+                            is_reused=False,
+                        ),
+                    ],
+                )
+
             return response_model(
                 style_guide=VisualStyleGuideDraft(
-                    subject_design="Super-Earth Gliese 486 b depicted as scorched terra-cotta planetary sphere with shimmering translucent steam haze",
-                    materials="Vitreous basalt plains, fractured obsidian ridges, shimmering supercritical steam vapor",
-                    environment="Host red dwarf star casting deep orange-crimson glow against deep interstellar space",
-                    lighting="Harsh directional crimson key light, high rim specular highlights on atmospheric limb",
-                    color_language="Monochromatic charcoal and scorched amber with glowing ultraviolet spectral accents",
-                    scale_cues="Silhouette of orbital observatory and planetary radius comparisons",
+                    subject_design=f"{short_title} depicted with sharp scientific detail and photorealistic physical rendering",
+                    materials="High-contrast optical elements, laser emission paths, glowing plasma fields",
+                    environment="High-tech orbital observatory laboratory against deep space background",
+                    lighting="Harsh directional key light, high rim specular highlights on experimental apparatus",
+                    color_language="Deep slate blue and amber with glowing ultraviolet energy accents",
+                    scale_cues="Microscopic scale grids and human laboratory observer silhouettes for scale",
                 ),
                 scenes=[
                     SceneDraftItem(
                         scene_id=1,
-                        spoken_phrase_trigger="This super-Earth is hotter than",
+                        spoken_phrase_trigger=f"Breakthrough research on {short_title}",
                         visual_role="establishing",
                         focus_point="center",
-                        image_prompt="Cinematic extreme wide shot, scorched rocky super-Earth Gliese 486 b rim backlit by massive crimson red dwarf star, vertical 9:16, leaving lower third empty for captions, photorealistic sci-fi render, 8k.",
-                        negative_prompt="text, labels, captions, blur, fake spacecraft, cartoon",
-                        suggested_camera_motion="Slow forward camera dolly toward glowing planetary limb",
-                        motif_ids=["gliese_486b_globe"],
+                        image_prompt=f"Cinematic extreme wide shot, establishing visualization of {short_title}, vertical 9:16, clean composition for captions, photorealistic 8k render.",
+                        negative_prompt="text, labels, captions, blur, cartoon",
+                        suggested_camera_motion="Slow forward camera dolly toward central experiment",
+                        motif_ids=["topic_establishing_motif"],
                         claim_references=["claim_1", "claim_2"],
                         depiction_type="conceptual_visualization",
-                        scientific_cautions=[
-                            "Do not depict liquid surface oceans; temperature is 430C."
-                        ],
+                        scientific_cautions=["Do not depict unverified exaggerated claims."],
                         is_reused=False,
                     ),
                     SceneDraftItem(
                         scene_id=2,
-                        spoken_phrase_trigger="yet its sky is loaded with",
+                        spoken_phrase_trigger="reveals an unexpected physical mechanism",
                         visual_role="detail",
                         focus_point="top",
-                        image_prompt="Cinematic close-up of upper exoplanet atmosphere, shimmering supercritical water vapor bands backlit by solar flares, vertical 9:16, clean composition.",
-                        suggested_camera_motion="Slow upward camera tilt following rising vapor currents",
-                        motif_ids=["atmospheric_steam"],
+                        image_prompt=f"Cinematic close-up of internal physical reaction for {short_title}, vertical 9:16, clean composition.",
+                        negative_prompt="text, labels, captions, blur",
+                        suggested_camera_motion="Slow tilt upward across high-precision detector array",
+                        motif_ids=["topic_detail_motif"],
                         claim_references=["claim_1"],
                         depiction_type="conceptual_visualization",
-                        scientific_cautions=[
-                            "Steam vapor must appear as high-temperature gas, not rain clouds."
-                        ],
+                        scientific_cautions=[],
                         is_reused=False,
                     ),
                     SceneDraftItem(
@@ -898,70 +1164,66 @@ class FixtureLLMProvider:
                         spoken_phrase_trigger="Twenty-six light years away",
                         visual_role="scale_comparison",
                         focus_point="center",
-                        image_prompt="Interstellar cosmic perspective, distant constellation with glowing orange beacon star circled by orbit trail, vertical 9:16, deep starfield.",
-                        suggested_camera_motion="Rapid cosmic zoom-in toward the red dwarf system",
-                        motif_ids=["interstellar_deep_space"],
+                        image_prompt=f"Interstellar perspective showing cosmic origin of {short_title}, vertical 9:16.",
+                        suggested_camera_motion="Rapid cosmic zoom-in toward the system",
+                        motif_ids=["topic_deep_space_motif"],
                         claim_references=["claim_2"],
                         depiction_type="conceptual_visualization",
-                        scientific_cautions=["Accurate stellar type M-dwarf with deep orange hue."],
+                        scientific_cautions=[],
                         is_reused=False,
                     ),
                     SceneDraftItem(
                         scene_id=4,
-                        spoken_phrase_trigger="At that searing temperature liquid",
-                        visual_role="action_mechanism",
-                        focus_point="bottom",
-                        image_prompt="Low angle ground-level perspective across cracked volcanic obsidian crust, heat mirages wavering over glowing fissures, vertical 9:16.",
-                        suggested_camera_motion="Low tracking shot skimming fractured volcanic ground",
-                        motif_ids=["scorched_crust"],
+                        spoken_phrase_trigger="scientists studying this advanced system",
+                        visual_role="process",
+                        focus_point="center",
+                        image_prompt=f"Cinematic medium shot of research instrumentation tracking {short_title}, vertical 9:16, high contrast.",
+                        negative_prompt="text, labels, captions, blur",
+                        suggested_camera_motion="Static lock-off shot with active particle flow",
+                        motif_ids=["topic_process_motif"],
                         claim_references=["claim_2"],
                         depiction_type="conceptual_visualization",
-                        scientific_cautions=["Surface is dry rock baking at 430 degrees Celsius."],
+                        scientific_cautions=[],
                         is_reused=False,
                     ),
                     SceneDraftItem(
                         scene_id=5,
-                        spoken_phrase_trigger="yet Webb's spectrographs caught",
+                        spoken_phrase_trigger="At high temperatures liquid states",
                         visual_role="action_mechanism",
-                        focus_point="top",
-                        image_prompt="Cinematic view of James Webb Space Telescope golden hexagonal mirror array, starlight reflecting into spectrograph sensor aperture, deep space background, vertical 9:16.",
-                        suggested_camera_motion="Slow rotating orbital pass around secondary mirror strut",
-                        motif_ids=["webb_telescope"],
+                        focus_point="center",
+                        image_prompt=f"Cinematic macro detail of thermal phase changes in {short_title}, vertical 9:16.",
+                        suggested_camera_motion="Slow tracking shot skimming reaction chamber",
+                        motif_ids=["topic_thermal_motif"],
                         claim_references=["claim_1"],
-                        depiction_type="operational_hardware",
-                        scientific_cautions=["Accurate Webb sunshield and gold mirror geometry."],
+                        depiction_type="conceptual_visualization",
+                        scientific_cautions=[],
                         is_reused=False,
                     ),
                     SceneDraftItem(
                         scene_id=6,
-                        spoken_phrase_trigger="The secret is atmospheric pressure",
+                        spoken_phrase_trigger="detailed measurements reveal verified",
                         visual_role="action_mechanism",
                         focus_point="center",
-                        image_prompt="Tight crop and macro detail on James Webb golden hexagonal mirror array, starlight reflecting across mirror facets, vertical 9:16.",
-                        suggested_camera_motion="Static reframe cropping into the central gold mirror segments",
-                        motif_ids=["webb_telescope"],
+                        image_prompt=f"Cinematic macro detail of instrumentation recording data on {short_title}, vertical 9:16.",
+                        suggested_camera_motion="Static reframe skimming across measurement array",
+                        motif_ids=["topic_measurement_motif"],
                         claim_references=["claim_1"],
                         depiction_type="operational_hardware",
-                        scientific_cautions=[
-                            "Do not render fake equations or charts directly in image prompt."
-                        ],
-                        manual_overlay_notes="Overlay graphic: 1.4-micron water transmission dip diagram.",
-                        is_reused=True,
-                        reused_from_scene_id=5,
+                        scientific_cautions=[],
+                        is_reused=False,
                     ),
                     SceneDraftItem(
                         scene_id=7,
-                        spoken_phrase_trigger="trapping superheated steam within",
-                        visual_role="cinematic_payoff",
+                        spoken_phrase_trigger="The secret behind this discovery",
+                        visual_role="payoff",
                         focus_point="center",
-                        image_prompt="Cinematic wide cross-section visual of massive super-Earth gravity holding dense convective steam atmosphere against ferocious stellar winds, vertical 9:16.",
-                        suggested_camera_motion="Epic slow zoom-out revealing the complete atmospheric envelope",
-                        motif_ids=["gliese_486b_globe", "atmospheric_steam"],
-                        claim_references=["claim_1", "claim_2"],
+                        image_prompt=f"Cinematic hero shot demonstrating key breakthrough mechanism of {short_title}, vertical 9:16, dramatic lighting.",
+                        negative_prompt="text, labels, captions, blur",
+                        suggested_camera_motion="Dynamic slow orbital camera arc around central core",
+                        motif_ids=["topic_payoff_motif"],
+                        claim_references=["claim_1"],
                         depiction_type="conceptual_visualization",
-                        scientific_cautions=[
-                            "Gravity and magnetic pressure balance must feel scientifically grounded."
-                        ],
+                        scientific_cautions=[],
                         is_reused=False,
                     ),
                     SceneDraftItem(
@@ -969,14 +1231,12 @@ class FixtureLLMProvider:
                         spoken_phrase_trigger="Unless host starspots contaminated",
                         visual_role="outro",
                         focus_point="center",
-                        image_prompt="Cinematic parting view of the boiling exoplanet drifting past the dark rim of its host star's magnetic starspot, vertical 9:16, lingering awe.",
+                        image_prompt=f"Cinematic parting view of {short_title} experiment drifting into deep space shadow, vertical 9:16, lingering awe.",
                         suggested_camera_motion="Slow seamless drift into cosmic shadow",
-                        motif_ids=["gliese_486b_globe"],
+                        motif_ids=["topic_outro_motif"],
                         claim_references=["claim_1"],
                         depiction_type="conceptual_visualization",
-                        scientific_cautions=[
-                            "Clearly visually convey the starspot as an alternative explanation."
-                        ],
+                        scientific_cautions=[],
                         is_reused=False,
                     ),
                 ],
@@ -984,19 +1244,12 @@ class FixtureLLMProvider:
 
         if issubclass(response_model, ScriptClaimAuditDraft):
             prompt_lower = user_prompt.lower()
-            is_graphene_mismatch = (
+            is_mismatch = ("gliese" in prompt_lower or "exoplanet" in prompt_lower) and (
                 "graphene" in prompt_lower
                 or "capacitor" in prompt_lower
-                or "aviation" in prompt_lower
-            ) and (
-                "gliese" in prompt_lower
-                or "exoplanet" in prompt_lower
-                or "telescope" in prompt_lower
+                or "battery" in prompt_lower
             )
-            is_reverse_mismatch = ("gliese" in prompt_lower or "spectroscopy" in prompt_lower) and (
-                "graphene" in prompt_lower or "battery" in prompt_lower
-            )
-            if is_graphene_mismatch or is_reverse_mismatch:
+            if is_mismatch:
                 return response_model(
                     unsupported_claims_detected=True,
                     dropped_uncertainty=True,

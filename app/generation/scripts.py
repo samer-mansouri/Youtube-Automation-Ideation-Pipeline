@@ -298,6 +298,7 @@ def generate_script_variants(
         f"- Exactly 5 beats per variant: hook -> setup -> escalation -> payoff -> resolution.\n"
         f"- Beat 1 MUST use the exact chosen hook text verbatim.\n"
         f"- Only cite valid claim IDs from [{valid_ids_str}]. Do NOT invent new claim IDs.\n"
+        f"- IMPORTANT: If any cited claim has a caution/qualification caveat, the narration beat citing that claim MUST include keywords from the qualification caveat text.\n"
     )
 
     # 2. Call LLM for Structured Script Variants

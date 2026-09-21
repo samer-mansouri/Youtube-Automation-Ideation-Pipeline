@@ -188,6 +188,62 @@ def build_parser() -> argparse.ArgumentParser:
         "--json", action="store_true", help="Output quarantine report in JSON format."
     )
 
+    # 8. Batch Generate
+    batch_parser = subparsers.add_parser(
+        "batch-generate", help="Execute Batch Generation V1 to produce N valid ideation packages."
+    )
+    batch_parser.add_argument(
+        "--target",
+        type=int,
+        default=None,
+        help="Target number of machine-valid packages (default: 14).",
+    )
+    batch_parser.add_argument(
+        "--max-attempts",
+        type=int,
+        default=None,
+        help="Maximum distinct candidate attempts (default: 30).",
+    )
+    batch_parser.add_argument(
+        "--pool-size",
+        type=int,
+        default=None,
+        help="Candidate pool size to freeze at batch creation.",
+    )
+    batch_parser.add_argument(
+        "--live",
+        action="store_true",
+        default=None,
+        help="Perform live generation with OpenAI API calls.",
+    )
+    batch_parser.add_argument(
+        "--resume", type=str, default=None, help="Batch ID to resume from persisted checkpoint."
+    )
+    batch_parser.add_argument(
+        "--allow-degraded",
+        action="store_true",
+        default=None,
+        help="Accept packages with DEGRADED_READY_FOR_REVIEW status.",
+    )
+    batch_parser.add_argument(
+        "--max-openai-calls", type=int, default=None, help="Maximum OpenAI API calls for batch."
+    )
+    batch_parser.add_argument(
+        "--max-tavily-calls", type=int, default=None, help="Maximum Tavily search calls for batch."
+    )
+    batch_parser.add_argument(
+        "--max-youtube-units",
+        type=int,
+        default=None,
+        help="Maximum YouTube API quota units for batch.",
+    )
+    batch_parser.add_argument(
+        "--output-dir", type=str, default="output", help="Base output directory (default: output)."
+    )
+    batch_parser.add_argument(
+        "--json", action="store_true", help="Output batch summary in JSON format."
+    )
+
     return parser
 
 
@@ -588,7 +644,12 @@ def handle_demo(args: argparse.Namespace) -> int:
         }
         sys.stdout.write(json.dumps(demo_summary, indent=2) + "\n")
     else:
+        overall_status_str = layers.get(
+            "overall_status", "MACHINE_VALID_READY_FOR_REVIEW" if is_valid else "INVALID"
+        )
         sys.stdout.write("\n=== Future Science Shorts Engine — Offline Demo Run ===\n")
+        sys.stdout.write(f"STATUS: {overall_status_str}\n")
+        sys.stdout.write("Production approved: NO\n")
         sys.stdout.write(f"Project ID:       {project_id}\n")
         sys.stdout.write(f"Topic:            {demo_candidate.title}\n")
         sys.stdout.write(f"Workflow Status:  {result.status.value.upper()}\n")
@@ -874,7 +935,12 @@ def handle_generate(args: argparse.Namespace) -> int:
         total_calls = sum(u.total_calls for u in usage_records)
         mode_label = "LIVE (OpenAI API)" if is_live else "OFFLINE DEMO (Deterministic Fixture)"
 
+        overall_status_str = layers.get(
+            "overall_status", "MACHINE_VALID_READY_FOR_REVIEW" if is_valid else "INVALID"
+        )
         sys.stdout.write(f"\n=== Generation Complete: {project_id} ===\n")
+        sys.stdout.write(f"STATUS: {overall_status_str}\n")
+        sys.stdout.write("Production approved: NO\n")
         sys.stdout.write(f"Candidate:        {candidate_obj.title}\n")
         sys.stdout.write(f"Mode:             {mode_label}\n")
         sys.stdout.write(f"Workflow Status:  {result.status.value.upper()}\n")
@@ -1192,6 +1258,68 @@ def handle_quarantine(args: argparse.Namespace) -> int:
     return 0
 
 
+def handle_batch_generate(args: argparse.Namespace) -> int:
+    """Execute or resume Batch Generation V1 run."""
+    target = getattr(args, "target", 14)
+    max_attempts = getattr(args, "max_attempts", 30)
+    pool_size = getattr(args, "pool_size", None)
+    is_live = getattr(args, "live", False)
+    resume = getattr(args, "resume", None)
+    allow_degraded = getattr(args, "allow_degraded", False)
+    max_openai_calls = getattr(args, "max_openai_calls", None)
+    max_tavily_calls = getattr(args, "max_tavily_calls", None)
+    max_youtube_units = getattr(args, "max_youtube_units", None)
+    output_dir = getattr(args, "output_dir", "output")
+    output_json = getattr(args, "json", False)
+
+    from app.storage.db import DatabaseManager
+    from app.workflow.batch_orchestrator import BatchConfigurationError, BatchOrchestrator
+
+    db = DatabaseManager()
+    db.initialize()
+    orch = BatchOrchestrator(db_manager=db, output_dir=output_dir)
+
+    try:
+        summary, exit_code = orch.execute(
+            target=target,
+            max_attempts=max_attempts,
+            pool_size=pool_size,
+            is_live=is_live,
+            resume_batch_id=resume,
+            allow_degraded=allow_degraded,
+            max_openai_calls=max_openai_calls,
+            max_tavily_calls=max_tavily_calls,
+            max_youtube_units=max_youtube_units,
+        )
+    except BatchConfigurationError as exc:
+        sys.stderr.write(f"Error: Invalid batch configuration: {exc}\n")
+        return 1
+    except Exception as exc:
+        sys.stderr.write(f"Error: Batch execution failed: {exc}\n")
+        return 1
+
+    if output_json:
+        sys.stdout.write(summary.model_dump_json(indent=2) + "\n")
+    else:
+        status_str = "TARGET_REACHED" if summary.target_reached else summary.terminal_state
+        sys.stdout.write("\n=== Future Science Shorts Engine — Batch Generation V1 ===\n")
+        sys.stdout.write(f"STATUS: {status_str}\n")
+        sys.stdout.write("Production approved: NO\n")
+        sys.stdout.write(f"Batch ID:                  {summary.batch_id}\n")
+        sys.stdout.write(
+            f"Target / Fully Valid:       {summary.fully_valid_count} / {summary.target}\n"
+        )
+        sys.stdout.write(f"Degraded Accepted:          {summary.degraded_accepted_count}\n")
+        sys.stdout.write(
+            f"Candidate Attempts:        {summary.attempted_distinct_candidates_count}\n"
+        )
+        sys.stdout.write(
+            f"Target Reached:             {'YES' if summary.target_reached else 'NO'}\n\n"
+        )
+
+    return exit_code
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point.
 
@@ -1225,6 +1353,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "quarantine":
         return handle_quarantine(args)
+
+    if args.command == "batch-generate":
+        return handle_batch_generate(args)
 
     parser.print_help()
     return 0

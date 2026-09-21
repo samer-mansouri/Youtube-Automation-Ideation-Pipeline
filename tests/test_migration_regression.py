@@ -146,3 +146,22 @@ def test_existing_data_ideation_db_disposable_copy_migration(tmp_path: Path):
     assert "discovery_run_id" in cols
     assert cand_count_post == cand_count_pre
     assert sight_count_post == sight_count_pre
+
+
+def test_additive_migration_is_idempotent_when_executed_twice(tmp_path: Path):
+    """Verify that DatabaseManager._apply_additive_migrations() is idempotent when executed twice."""
+    db_file = tmp_path / "idempotent_test.db"
+    db_mgr = DatabaseManager(db_file)
+    db_mgr.initialize()
+
+    # Explicitly execute additive migrations a second time
+    db_mgr._apply_additive_migrations()
+
+    # Verify database remains in valid state and discovery_run_id column is present
+    conn = sqlite3.connect(db_file)
+    cursor = conn.cursor()
+    cursor.execute("PRAGMA table_info(candidate_sightings);")
+    cols = [row[1] for row in cursor.fetchall()]
+    conn.close()
+
+    assert "discovery_run_id" in cols

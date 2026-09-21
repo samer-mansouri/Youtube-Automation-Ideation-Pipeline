@@ -314,7 +314,8 @@ class ResearchService:
             f"Candidate Topic: {candidate.title}\n"
             f"Summary Lead: {candidate.summary or 'None'}\n\n"
             f"Source Documents:\n{sources_context}\n\n"
-            f"Please synthesize the research packet strictly from these sources."
+            f"Please synthesize the research packet strictly from these sources.\n"
+            f"CRITICAL: For every evidence reference, exact_excerpt MUST be a literal, verbatim substring copied word-for-word directly from the provided source document content. Do not alter, paraphrase, or truncate words."
         )
 
         # 4. Call LLM extraction route

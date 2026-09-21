@@ -248,6 +248,7 @@ def _format_research_context(research_packet: ResearchPacket) -> str:
     """Format research packet data for inclusion in prompts."""
     lines = [
         f"Topic ID: {research_packet.candidate_id}",
+        f"Candidate Topic: {research_packet.central_claim.claim_text.split(':', 1)[0] if ':' in research_packet.central_claim.claim_text else research_packet.candidate_id}",
         f"Central Claim ({research_packet.central_claim.claim_id}): {research_packet.central_claim.claim_text}",
         f"Central Claim Status: {research_packet.central_claim.status}",
     ]

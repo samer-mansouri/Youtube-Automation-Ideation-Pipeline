@@ -127,6 +127,8 @@ class DatabaseManager:
                         f"Expected: '{CURRENT_SCHEMA_VERSION}'. "
                         f"Please back up your database file at '{backup_target}' before migrating."
                     )
+            # Ensure any newly added Declarative ORM tables exist
+            Base.metadata.create_all(self.engine)
             # Apply additive column migrations for databases created before
             # these columns were added (safe to run on every startup).
             self._apply_additive_migrations()

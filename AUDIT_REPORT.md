@@ -59,7 +59,7 @@ Validation Layers:
   10. Source integrity:     FAILED (2 source lineage violations)
 
 Found 11 issue(s):
-  - candidate.json: contains 74 true-duplicate provenance/sighting records (133 total; dedup key: provider_name+provider_item_id+retrieved_at).
+  - candidate.json: contains 74 true-duplicate provenance/sighting records (133 total; dedup key: LEGACY_FALLBACK: provider_name + provider_item_id + retrieved_at).
   - script_variants.json: chosen variant 'variant_1' narration does not match payload.narration.
   - script_variants.json: chosen variant 'variant_1' word count (67) does not match payload.word_count (79).
   - Entity reconciliation violation: ERR_CANDIDATE_ENTITY_DRIFT: Candidate specifies 'gas_giant', but research synthesised evidence for contradictory class 'rocky_terrestrial'.

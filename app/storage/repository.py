@@ -24,6 +24,8 @@ from app.models.research import ResearchPacket
 from app.models.script import ScriptVariant
 from app.models.source import ExtractedPassage, ExtractionStatus, SourceDocument, SourceType
 from app.storage.models import (
+    BatchCandidateAcceptanceModel,
+    BatchRunModel,
     CandidateModel,
     CandidateSightingModel,
     DuplicateDecisionModel,
@@ -1014,6 +1016,102 @@ class RunRepository:
         return self.session.get(RunModel, run_id)
 
 
+class BatchRepository:
+    """Persistence operations for Batch Generation V1 checkpoints and candidate acceptances."""
+
+    def __init__(self, session: Session) -> None:
+        self.session = session
+
+    def create_batch(self, checkpoint: Any) -> BatchRunModel:
+        now = _utcnow()
+        model = BatchRunModel(
+            batch_id=checkpoint.batch_id,
+            target=checkpoint.target,
+            max_attempts=checkpoint.max_attempts,
+            pool_size=checkpoint.pool_size,
+            allow_degraded=checkpoint.allow_degraded,
+            is_live=checkpoint.is_live,
+            frozen_pool_json=json.dumps(
+                [
+                    f.model_dump(mode="json") if hasattr(f, "model_dump") else f
+                    for f in checkpoint.frozen_pool
+                ]
+            ),
+            attempted_candidate_ids_json=json.dumps(checkpoint.attempted_candidate_ids),
+            accepted_project_ids_json=json.dumps(checkpoint.accepted_project_ids),
+            degraded_project_ids_json=json.dumps(checkpoint.degraded_project_ids),
+            rejected_records_json=json.dumps(
+                [
+                    r.model_dump(mode="json") if hasattr(r, "model_dump") else r
+                    for r in checkpoint.rejected_records
+                ]
+            ),
+            provider_retries_json=json.dumps(checkpoint.provider_retries),
+            usage_summary_json=json.dumps(checkpoint.usage_summary),
+            budget_limits_json=json.dumps(
+                checkpoint.budget_limits.model_dump(mode="json")
+                if hasattr(checkpoint.budget_limits, "model_dump")
+                else checkpoint.budget_limits
+            ),
+            terminal_state=checkpoint.terminal_state.value
+            if hasattr(checkpoint.terminal_state, "value")
+            else checkpoint.terminal_state,
+            created_at=getattr(checkpoint, "created_at", now),
+            updated_at=now,
+        )
+        self.session.add(model)
+        self.session.flush()
+        return model
+
+    def get_batch(self, batch_id: str) -> BatchRunModel | None:
+        return self.session.get(BatchRunModel, batch_id)
+
+    def save_checkpoint(self, checkpoint: Any) -> BatchRunModel:
+        model = self.get_batch(checkpoint.batch_id)
+        now = _utcnow()
+        if not model:
+            return self.create_batch(checkpoint)
+
+        model.attempted_candidate_ids_json = json.dumps(checkpoint.attempted_candidate_ids)
+        model.accepted_project_ids_json = json.dumps(checkpoint.accepted_project_ids)
+        model.degraded_project_ids_json = json.dumps(checkpoint.degraded_project_ids)
+        model.rejected_records_json = json.dumps(
+            [
+                r.model_dump(mode="json") if hasattr(r, "model_dump") else r
+                for r in checkpoint.rejected_records
+            ]
+        )
+        model.provider_retries_json = json.dumps(checkpoint.provider_retries)
+        model.usage_summary_json = json.dumps(checkpoint.usage_summary)
+        model.terminal_state = (
+            checkpoint.terminal_state.value
+            if hasattr(checkpoint.terminal_state, "value")
+            else checkpoint.terminal_state
+        )
+        model.updated_at = now
+        self.session.flush()
+        return model
+
+    def record_candidate_acceptance(
+        self, batch_id: str, candidate_id: str, project_id: str
+    ) -> BatchCandidateAcceptanceModel:
+        acc = BatchCandidateAcceptanceModel(
+            batch_id=batch_id,
+            candidate_id=candidate_id,
+            project_id=project_id,
+        )
+        self.session.add(acc)
+        self.session.flush()
+        return acc
+
+    def is_candidate_accepted(self, batch_id: str, candidate_id: str) -> bool:
+        stmt = select(BatchCandidateAcceptanceModel).where(
+            (BatchCandidateAcceptanceModel.batch_id == batch_id)
+            & (BatchCandidateAcceptanceModel.candidate_id == candidate_id)
+        )
+        return self.session.scalars(stmt).first() is not None
+
+
 class StorageRepository:
     """Unified repository aggregator for convenient transactional access."""
 
@@ -1027,3 +1125,4 @@ class StorageRepository:
         self.projects = ProjectRepository(session)
         self.duplicates = DuplicateDecisionRepository(session)
         self.runs = RunRepository(session)
+        self.batches = BatchRepository(session)

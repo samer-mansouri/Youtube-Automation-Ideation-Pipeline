@@ -539,13 +539,20 @@ class OfflineFetcher:
             SourceType,
         )
 
-        text = (
-            "Transmission spectra reveals substantial moisture atmosphere on Gliese 486 b. "
-            "A rocky super-Earth orbits an M-dwarf host star."
-        )
         url_str = str(target_url)
         if not url_str.startswith("http"):
             url_str = "https://example.com/fixture"
+
+        if "gliese" in url_str.lower():
+            text = (
+                "Transmission spectra reveals substantial moisture atmosphere on Gliese 486 b. "
+                "A rocky super-Earth orbits an M-dwarf host star."
+            )
+        else:
+            text = (
+                "Breakthrough observational research and spectroscopic data confirm key physical signatures. "
+                "Experimental analysis demonstrates physical scale signatures and verifiable mechanics."
+            )
 
         from app.models.candidate import OriginMode
 

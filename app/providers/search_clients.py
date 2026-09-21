@@ -349,6 +349,7 @@ class TavilyClient:
         http_client: httpx.Client | None = None,
         base_url: str = "https://api.tavily.com",
         search_depth: str = "basic",
+        budget_tracker: Any | None = None,
     ) -> None:
         self.api_key = api_key
         if self.api_key:
@@ -356,6 +357,7 @@ class TavilyClient:
         self._external_client = http_client
         self.base_url = base_url.rstrip("/")
         self.search_depth = search_depth
+        self.budget_tracker = budget_tracker
 
     def _get_client(self) -> httpx.Client:
         if self._external_client is not None:
@@ -408,6 +410,9 @@ class TavilyClient:
                     items_count=0,
                 ),
             )
+
+        if self.budget_tracker is not None:
+            self.budget_tracker.consume_tavily_call()
 
         endpoint_url = f"{self.base_url}/search"
         payload = {
