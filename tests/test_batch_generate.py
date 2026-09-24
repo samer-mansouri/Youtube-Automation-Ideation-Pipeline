@@ -408,8 +408,13 @@ def test_offline_batch_reaches_target_14(tmp_path: Path) -> None:
         assert summary.target_reached is True
         assert summary.fully_valid_count == 14
         assert summary.attempted_distinct_candidates_count >= 14
-        assert (output_dir / f"batch_{summary.batch_id}" / "batch_summary.json").exists()
-        assert (output_dir / f"batch_{summary.batch_id}" / "batch_summary.md").exists()
+        batch_dir_name = (
+            summary.batch_id
+            if str(summary.batch_id).startswith("batch_")
+            else f"batch_{summary.batch_id}"
+        )
+        assert (output_dir / batch_dir_name / "batch_summary.json").exists()
+        assert (output_dir / batch_dir_name / "batch_summary.md").exists()
 
 
 def test_resume_immutable_semantics_and_conflicts_subprocess(tmp_path: Path) -> None:

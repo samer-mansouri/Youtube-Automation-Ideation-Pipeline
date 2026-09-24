@@ -48,9 +48,14 @@ def test_batch_graph_orchestration_target_14(tmp_path: Path) -> None:
     assert summary.terminal_state == BatchTerminalState.TARGET_REACHED.value
 
     # Validate every single exported package through authoritative validator
+    batch_dir = output_dir / (
+        summary.batch_id
+        if summary.batch_id.startswith("batch_")
+        else f"batch_{summary.batch_id}"
+    )
     for proj_item in summary.accepted_projects:
         proj_id = proj_item["project_id"]
-        pkg_path = output_dir / proj_id
+        pkg_path = batch_dir / proj_id if (batch_dir / proj_id).exists() else output_dir / proj_id
         assert pkg_path.exists()
         is_valid, issues = validate_exported_package(pkg_path)
         assert is_valid, f"Exported package '{proj_id}' failed validation: {issues}"
@@ -151,7 +156,12 @@ def test_subprocess_cli_batch_exit_codes_and_summaries(tmp_path: Path) -> None:
     assert data["engine"] == "langgraph"
     assert data["routing_mode"] == "agent"
 
-    batch_dir = output_dir / f"batch_{data['batch_id']}"
+    batch_dir_name = (
+        data["batch_id"]
+        if str(data["batch_id"]).startswith("batch_")
+        else f"batch_{data['batch_id']}"
+    )
+    batch_dir = output_dir / batch_dir_name
     assert (batch_dir / "batch_summary.json").exists()
     assert (batch_dir / "batch_summary.md").exists()
 

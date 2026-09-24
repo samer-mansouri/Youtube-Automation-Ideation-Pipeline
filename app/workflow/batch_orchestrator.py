@@ -256,7 +256,12 @@ class BatchOrchestrator:
             checkpoint.frozen_pool = frozen_entries
             self._create_batch(checkpoint)
 
-        batch_folder = self.output_dir / f"batch_{checkpoint.batch_id}"
+        batch_folder_name = (
+            checkpoint.batch_id
+            if checkpoint.batch_id.startswith("batch_")
+            else f"batch_{checkpoint.batch_id}"
+        )
+        batch_folder = self.output_dir / batch_folder_name
         batch_folder.mkdir(parents=True, exist_ok=True)
 
         # Signal handler for atomic Ctrl+C recovery
@@ -387,7 +392,7 @@ class BatchOrchestrator:
                     project_id=project_id,
                     llm_gateway=llm_gateway,
                     db_manager=self.db_manager,
-                    output_directory=self.output_dir,
+                    output_directory=batch_folder,
                     is_fixture_demo=not checkpoint.is_live,
                 )
 
@@ -437,7 +442,7 @@ class BatchOrchestrator:
 
                 checkpoint.usage_summary = tracker.get_usage_summary()
 
-                package_path = self.output_dir / project_id
+                package_path = batch_folder / project_id
                 if wf_result.status != WorkflowStatus.READY_FOR_REVIEW:
                     checkpoint.rejected_records.append(
                         RejectionRecord(
