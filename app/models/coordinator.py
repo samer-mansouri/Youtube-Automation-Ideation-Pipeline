@@ -25,6 +25,30 @@ class CoordinatorActionType(StrEnum):
     RECOMMEND_COMPLETION = "RECOMMEND_COMPLETION"
 
 
+from pydantic import BaseModel, Field
+
+class TargetArtifactVersions(BaseModel):
+    """Artifact versions target specification for coordinator actions."""
+
+    research_v: int = Field(default=0, ge=0, description="Target version of research packet")
+    hook_v: int = Field(default=0, ge=0, description="Target version of hook result")
+    script_v: int = Field(default=0, ge=0, description="Target version of script result")
+    storyboard_v: int = Field(default=0, ge=0, description="Target version of storyboard result")
+    review_v: int = Field(default=0, ge=0, description="Target version of review results")
+
+    def items(self) -> list[tuple[str, int]]:
+        return list(self.model_dump().items())
+
+    def get(self, key: str, default: Any = None) -> Any:
+        return getattr(self, key, default)
+
+    def __getitem__(self, key: str) -> Any:
+        return getattr(self, key)
+
+    def __bool__(self) -> bool:
+        return any(v > 0 for v in self.model_dump().values())
+
+
 class CoordinatorAction(DomainBaseModel):
     """Structured action recommendation produced by the coordinator."""
 
@@ -34,8 +58,9 @@ class CoordinatorAction(DomainBaseModel):
     target_artifact_type: Literal[
         "research", "hook", "script", "storyboard", "review", "candidate", "none"
     ] = Field(default="none", description="Target artifact type for action execution")
-    target_artifact_versions: dict[str, int] = Field(
-        default_factory=dict, description="Artifact versions targeting by this action"
+    target_artifact_versions: TargetArtifactVersions = Field(
+        default_factory=TargetArtifactVersions,
+        description="Artifact versions targeting by this action",
     )
     relevant_finding_ids: list[str] = Field(
         default_factory=list, description="Claim IDs or finding codes driving this action"
