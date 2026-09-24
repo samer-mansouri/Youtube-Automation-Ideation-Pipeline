@@ -26,15 +26,35 @@ def build_parser() -> argparse.ArgumentParser:
     Does not inspect environment variables, read secrets, initialize database connections,
     or perform network calls.
     """
+    parent_parser = argparse.ArgumentParser(add_help=False)
+    parent_parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="Enable verbose DEBUG logging output.",
+    )
+    parent_parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="Enable debug logging level.",
+    )
+    parent_parser.add_argument(
+        "--log-level",
+        type=str,
+        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
+        default="INFO",
+        help="Set logging verbosity level (default: INFO).",
+    )
+
     parser = argparse.ArgumentParser(
         prog="python -m app",
         description=(
             "Future Science Shorts Ideation Engine - Local Python ideation engine "
             "for future science, space, and extreme engineering cinematic Shorts."
         ),
+        parents=[parent_parser],
     )
     parser.add_argument(
-        "-v",
         "--version",
         action="version",
         version=f"%(prog)s {__version__}",
@@ -49,7 +69,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     # 1. Health
     health_parser = subparsers.add_parser(
-        "health", help="Check local environment, configuration, and optional live services."
+        "health",
+        parents=[parent_parser],
+        help="Check local environment, configuration, and optional live services.",
     )
     health_parser.add_argument(
         "--live", action="store_true", help="Probe live network endpoints (requires opt-in)."
@@ -67,7 +89,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     # 2. Demo
     demo_parser = subparsers.add_parser(
-        "demo", help="Generate an offline demo production package using deterministic fixtures."
+        "demo",
+        parents=[parent_parser],
+        help="Generate an offline demo production package using deterministic fixtures.",
     )
     demo_parser.add_argument(
         "--output-dir",
@@ -81,7 +105,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     # 3. Discover
     discover_parser = subparsers.add_parser(
-        "discover", help="Discover candidate topics from feeds and run explainable ranking."
+        "discover",
+        parents=[parent_parser],
+        help="Discover candidate topics from feeds and run explainable ranking.",
     )
     discover_parser.add_argument(
         "--live", action="store_true", help="Query live discovery endpoints (requires opt-in)."
@@ -116,7 +142,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     # 4. Shortlist
     shortlist_parser = subparsers.add_parser(
-        "shortlist", help="Display current ranked candidate shortlist (offline)."
+        "shortlist",
+        parents=[parent_parser],
+        help="Display current ranked candidate shortlist (offline).",
     )
     shortlist_parser.add_argument(
         "--snapshot-id", type=str, default=None, help="Inspect a specific shortlist snapshot ID."
@@ -127,7 +155,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     # 5. Generate
     generate_parser = subparsers.add_parser(
-        "generate", help="Generate production package for a candidate topic."
+        "generate",
+        parents=[parent_parser],
+        help="Generate production package for a candidate topic.",
     )
     gen_group = generate_parser.add_mutually_exclusive_group(required=True)
     gen_group.add_argument("--candidate-id", type=str, help="Candidate ID to generate for.")
@@ -165,7 +195,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     # 6. Validate
     validate_parser = subparsers.add_parser(
-        "validate", help="Validate a generated production package directory."
+        "validate",
+        parents=[parent_parser],
+        help="Validate a generated production package directory.",
     )
     validate_parser.add_argument("path", help="Path to package directory to validate.")
     validate_parser.add_argument(
@@ -179,7 +211,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     # 7. Quarantine
     quarantine_parser = subparsers.add_parser(
-        "quarantine", help="Inspect, apply, or reverse candidate quarantine isolation."
+        "quarantine",
+        parents=[parent_parser],
+        help="Inspect, apply, or reverse candidate quarantine isolation.",
     )
     quarantine_parser.add_argument(
         "--dry-run", action="store_true", help="Simulate quarantine scan without mutating database."
@@ -202,7 +236,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     # 8. Batch Generate
     batch_parser = subparsers.add_parser(
-        "batch-generate", help="Execute Batch Generation V1 to produce N valid ideation packages."
+        "batch-generate",
+        parents=[parent_parser],
+        help="Execute Batch Generation V1 to produce N valid ideation packages.",
     )
     batch_parser.add_argument(
         "--target",
@@ -1373,6 +1409,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     """
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    log_level = logging.INFO
+    if getattr(args, "debug", False) or getattr(args, "verbose", False):
+        log_level = logging.DEBUG
+    elif getattr(args, "log_level", None):
+        lvl_name = str(args.log_level).upper()
+        log_level = getattr(logging, lvl_name, logging.INFO)
+
+    logging.basicConfig(
+        level=log_level,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+        datefmt="%H:%M:%S",
+        stream=sys.stderr,
+        force=True,
+    )
 
     if args.command is None:
         parser.print_help()

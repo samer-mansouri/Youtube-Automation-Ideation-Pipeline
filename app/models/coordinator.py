@@ -7,9 +7,9 @@ decision traces, and policy validation results.
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from app.models.base import DomainBaseModel
 
@@ -24,8 +24,6 @@ class CoordinatorActionType(StrEnum):
     RECOMMEND_REJECTION = "RECOMMEND_REJECTION"
     RECOMMEND_COMPLETION = "RECOMMEND_COMPLETION"
 
-
-from pydantic import BaseModel, Field
 
 class TargetArtifactVersions(BaseModel):
     """Artifact versions target specification for coordinator actions."""
