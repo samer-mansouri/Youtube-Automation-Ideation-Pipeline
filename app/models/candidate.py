@@ -167,8 +167,14 @@ class Candidate(DomainBaseModel):
         if not self.provenance:
             prov_lower = (self.provider or "").lower()
             src_lower = (self.source or "").lower()
-            if "fixture" in prov_lower or "fixture" in src_lower:
+            if (
+                self.origin_mode == OriginMode.FIXTURE
+                or "fixture" in prov_lower
+                or "fixture" in src_lower
+            ):
                 derived_mode = OriginMode.FIXTURE
+            elif self.origin_mode == OriginMode.MIXED:
+                derived_mode = OriginMode.MIXED
             else:
                 derived_mode = OriginMode.LIVE
         else:

@@ -148,6 +148,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="Base directory for project export (default: output).",
     )
     generate_parser.add_argument(
+        "--engine",
+        choices=["legacy", "langgraph"],
+        default="legacy",
+        help="Workflow execution engine (default: legacy).",
+    )
+    generate_parser.add_argument(
+        "--routing-mode",
+        choices=["fixed", "agent"],
+        default="fixed",
+        help="Graph routing mode: fixed or agent (default: fixed).",
+    )
+    generate_parser.add_argument(
         "--json", action="store_true", help="Output generation summary in JSON format."
     )
 
@@ -241,7 +253,25 @@ def build_parser() -> argparse.ArgumentParser:
         "--output-dir", type=str, default="output", help="Base output directory (default: output)."
     )
     batch_parser.add_argument(
+        "--engine",
+        choices=["legacy", "langgraph"],
+        default=None,
+        help="Workflow execution engine (default: legacy).",
+    )
+    batch_parser.add_argument(
+        "--routing-mode",
+        choices=["fixed", "agent"],
+        default=None,
+        help="Graph routing mode: fixed or agent (default: fixed).",
+    )
+    batch_parser.add_argument(
         "--json", action="store_true", help="Output batch summary in JSON format."
+    )
+    batch_parser.add_argument(
+        "--db",
+        type=str,
+        default=None,
+        help="Path to the SQLite database file (default: configured DATABASE_URL).",
     )
 
     return parser
@@ -890,6 +920,9 @@ def handle_generate(args: argparse.Namespace) -> int:
     from app.export.exporter import validate_exported_package
     from app.workflow.orchestrator import WorkflowContext, WorkflowOrchestrator, WorkflowStatus
 
+    engine = getattr(args, "engine", "legacy")
+    routing_mode = getattr(args, "routing_mode", "fixed")
+
     ctx = WorkflowContext(
         run_id=f"run_{project_id}",
         project_id=project_id,
@@ -899,7 +932,13 @@ def handle_generate(args: argparse.Namespace) -> int:
         is_fixture_demo=not is_live,
     )
 
-    orchestrator = WorkflowOrchestrator(context=ctx)
+    if engine == "langgraph":
+        from app.workflow.graph_orchestrator import LangGraphOrchestrator
+
+        orchestrator = LangGraphOrchestrator(context=ctx, routing_mode=routing_mode)
+    else:
+        orchestrator = WorkflowOrchestrator(context=ctx)
+
     result = orchestrator.execute(candidate_obj)
 
     package_path = base_out / project_id
@@ -1275,9 +1314,13 @@ def handle_batch_generate(args: argparse.Namespace) -> int:
     from app.storage.db import DatabaseManager
     from app.workflow.batch_orchestrator import BatchConfigurationError, BatchOrchestrator
 
-    db = DatabaseManager()
+    db_path = getattr(args, "db", None)
+    db = DatabaseManager(db_path) if db_path is not None else DatabaseManager()
     db.initialize()
     orch = BatchOrchestrator(db_manager=db, output_dir=output_dir)
+
+    engine = getattr(args, "engine", None)
+    routing_mode = getattr(args, "routing_mode", None)
 
     try:
         summary, exit_code = orch.execute(
@@ -1290,6 +1333,8 @@ def handle_batch_generate(args: argparse.Namespace) -> int:
             max_openai_calls=max_openai_calls,
             max_tavily_calls=max_tavily_calls,
             max_youtube_units=max_youtube_units,
+            engine=engine,
+            routing_mode=routing_mode,
         )
     except BatchConfigurationError as exc:
         sys.stderr.write(f"Error: Invalid batch configuration: {exc}\n")

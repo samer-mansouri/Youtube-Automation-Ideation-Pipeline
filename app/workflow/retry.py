@@ -29,6 +29,35 @@ class FailureCategory(StrEnum):
     UNKNOWN = "UNKNOWN"
 
 
+class RecoveryCategory(StrEnum):
+    """Specific recovery categories for error handling and workflow resilience."""
+
+    TRANSPORT_RETRY = "TRANSPORT_RETRY"
+    OUTPUT_REPAIR = "OUTPUT_REPAIR"
+    CONTENT_REVISION = "CONTENT_REVISION"
+    CANDIDATE_REJECTION = "CANDIDATE_REJECTION"
+
+
+def classify_recovery_category(error: Exception) -> tuple[RecoveryCategory, str, str]:
+    """Classify an exception into explicit recovery categories.
+
+    Returns:
+        tuple[RecoveryCategory, error_code, reason]
+    """
+    if isinstance(
+        error, (httpx.TimeoutException, httpx.NetworkError, httpcore.NetworkError, TimeoutError)
+    ):
+        return (RecoveryCategory.TRANSPORT_RETRY, "ERR_NETWORK_TIMEOUT", str(error))
+    if isinstance(error, httpx.HTTPStatusError):
+        code = error.response.status_code if error.response else 0
+        if code in (429, 502, 503, 504) or code >= 500:
+            return (RecoveryCategory.TRANSPORT_RETRY, f"ERR_HTTP_{code}", str(error))
+        return (RecoveryCategory.CANDIDATE_REJECTION, f"ERR_HTTP_{code}", str(error))
+    if isinstance(error, (json.JSONDecodeError, ValidationError, LLMResponseValidationError)):
+        return (RecoveryCategory.OUTPUT_REPAIR, "ERR_SCHEMA_VALIDATION", str(error))
+    return (RecoveryCategory.CANDIDATE_REJECTION, type(error).__name__, str(error))
+
+
 def classify_stage_error(error: Exception) -> tuple[FailureCategory, str, str]:
     """Classify an exception using typed attributes, HTTP status codes, and error types.
 

@@ -104,6 +104,13 @@ class WorkflowStatus(StrEnum):
     FAILED = "failed"
 
 
+class WorkflowEngine(StrEnum):
+    """Execution engine implementation options for workflow orchestration."""
+
+    LEGACY = "legacy"
+    LANGGRAPH = "langgraph"
+
+
 @dataclass
 class WorkflowContext:
     """Execution context and dependency container for the bounded workflow."""
@@ -145,9 +152,14 @@ class WorkflowResult:
 class WorkflowOrchestrator:
     """Coordinates the full Shorts ideation lifecycle from candidate to export package."""
 
-    def __init__(self, context: WorkflowContext | None = None) -> None:
+    def __init__(
+        self,
+        context: WorkflowContext | None = None,
+        engine: WorkflowEngine | str = WorkflowEngine.LEGACY,
+    ) -> None:
         self.ctx = context or WorkflowContext()
         self.settings = self.ctx.settings
+        self.engine = WorkflowEngine(engine)
 
         if self.ctx.llm_gateway is None:
             if not self.ctx.is_fixture_demo:
@@ -163,6 +175,11 @@ class WorkflowOrchestrator:
             self.llm_gateway = self.ctx.llm_gateway
 
     def execute(self, candidate: Candidate) -> WorkflowResult:
+        """Execute the end-to-end bounded workflow for a selected candidate topic."""
+        if self.engine == WorkflowEngine.LANGGRAPH:
+            from app.workflow.graph_orchestrator import LangGraphOrchestrator
+
+            return LangGraphOrchestrator(self.ctx).execute(candidate)
         """Execute the end-to-end bounded workflow for a selected candidate topic."""
         run_id = self.ctx.run_id
         project_id = self.ctx.project_id

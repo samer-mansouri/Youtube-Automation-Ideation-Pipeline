@@ -421,3 +421,33 @@ class StructuredReviewReportDraft(DraftBaseModel):
     verdict_summary: str = Field(
         default="", description="High-level summary of review findings and verdict rationale"
     )
+
+
+class TargetedRevisionDraft(DraftBaseModel):
+    """Draft schema for structured output of a targeted content revision."""
+
+    target_element_id: str = Field(
+        ..., description="ID of the revised element, e.g. beat_2, scene_1, or hook_1"
+    )
+    revised_text: str = Field(
+        ..., description="The corrected spoken narration or visual prompt text"
+    )
+    explanation: str = Field(..., description="Explanation of how the review finding was resolved")
+    preserved_elements_intact: bool = Field(
+        default=True, description="Confirmation that non-target elements were left untouched"
+    )
+
+
+class TargetedRevisionRequestDraft(DraftBaseModel):
+    """Draft schema specifying a targeted revision request."""
+
+    finding_ids: list[str] = Field(
+        default_factory=list, description="IDs of review findings triggering revision"
+    )
+    target_artifact_type: str = Field(
+        ..., description="Target artifact type: hook, script, scene, research"
+    )
+    target_element_id: str = Field(
+        ..., description="Target element ID, e.g. beat_1, scene_2, claim_1"
+    )
+    required_correction: str = Field(..., description="Detailed description of required change")

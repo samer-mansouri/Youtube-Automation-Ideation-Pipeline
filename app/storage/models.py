@@ -279,6 +279,22 @@ class BudgetReservationModel(Base):
     error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
+class CampaignLedgerModel(Base):
+    """Live-verification campaign ledger tracking cumulative limits and usage across CLI processes."""
+
+    __tablename__ = "campaign_ledger"
+
+    campaign_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    immutable_limits_json: Mapped[str] = mapped_column(Text, default="{}")
+    participating_batch_ids_json: Mapped[str] = mapped_column(Text, default="[]")
+    participating_run_ids_json: Mapped[str] = mapped_column(Text, default="[]")
+    consumed_usage_json: Mapped[str] = mapped_column(Text, default="{}")
+    reserved_usage_json: Mapped[str] = mapped_column(Text, default="{}")
+    status: Mapped[str] = mapped_column(String(32), default="active")
+    created_at: Mapped[datetime] = mapped_column(TZDateTime)
+    updated_at: Mapped[datetime] = mapped_column(TZDateTime)
+
+
 class DailyUsageModel(Base):
     """Aggregated daily provider usage indexed by provider and quota date."""
 
@@ -303,6 +319,8 @@ class BatchRunModel(Base):
     pool_size: Mapped[int] = mapped_column(Integer)
     allow_degraded: Mapped[bool] = mapped_column(Boolean, default=False)
     is_live: Mapped[bool] = mapped_column(Boolean, default=False)
+    engine: Mapped[str] = mapped_column(String(32), default="legacy")
+    routing_mode: Mapped[str] = mapped_column(String(32), default="fixed")
     frozen_pool_json: Mapped[str] = mapped_column(Text, default="[]")
     attempted_candidate_ids_json: Mapped[str] = mapped_column(Text, default="[]")
     accepted_project_ids_json: Mapped[str] = mapped_column(Text, default="[]")

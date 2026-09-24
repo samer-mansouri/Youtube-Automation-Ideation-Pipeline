@@ -66,3 +66,7 @@ searxng/limiter.toml
 .idea/
 .DS_Store
 Thumbs.db
+
+# LangGraph CLI local build cache
+.langgraph_api/
+

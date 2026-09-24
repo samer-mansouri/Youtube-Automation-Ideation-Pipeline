@@ -84,6 +84,7 @@ def export_production_package(
     result: WorkflowResult,
     base_output_dir: Path | str,
     is_demo: bool = False,
+    allow_existing: bool = False,
 ) -> Path:
     """Atomically export an approved production package into a versioned project folder.
 
@@ -91,13 +92,14 @@ def export_production_package(
         result: Completed WorkflowResult with READY_FOR_REVIEW status.
         base_output_dir: Base directory where project output folders reside (e.g. Path("output")).
         is_demo: Flag indicating whether this is a fixture-based demo run.
+        allow_existing: Flag allowing idempotent return of existing completed package on resume.
 
     Returns:
         Path to the finalized project directory.
 
     Raises:
         ValueError: If result is not ready or missing required components.
-        FileExistsError: If the target project directory already exists.
+        FileExistsError: If target project directory exists and allow_existing is False.
         RuntimeError: If serialized file validation or atomic move fails.
     """
     from app.workflow.orchestrator import WorkflowStatus
@@ -130,7 +132,13 @@ def export_production_package(
         is_demo = getattr(result.manifest, "is_fixture_demo", False)
 
     target_dir = base_dir / safe_pid
+    receipt_file = target_dir / "export_receipt.json"
     if target_dir.exists():
+        if allow_existing and receipt_file.exists():
+            logger.info(
+                "Validated existing production package receipt for %s at %s", safe_pid, target_dir
+            )
+            return target_dir
         raise FileExistsError(
             f"Target project directory already exists: '{target_dir}'. Refusing to overwrite."
         )
@@ -168,26 +176,16 @@ def export_production_package(
         # payload.narration after script selection, the original chosen_variant
         # text would be stale.  Syncing here ensures Layer 3 cross-file checks
         # pass on legitimately rewritten packages.
-        scripts_path = temp_dir / "script_variants.json"
-        script_result_dict = result.script_result.model_dump(mode="json")
-        if result.payload is not None and result.script_result.chosen_variant is not None:
-            final_narration = result.payload.narration
-            final_wc = result.payload.word_count
-            cv_dict = script_result_dict.get("chosen_variant")
-            if isinstance(cv_dict, dict):
-                cv_dict["full_script_continuous"] = final_narration
-                cv_dict["word_count"] = final_wc
-                # Propagate the update back to the variants list as well.
-                cv_id = cv_dict.get("id") or cv_dict.get("variant_id")
-                for v in script_result_dict.get("variants", []):
-                    if isinstance(v, dict) and (
-                        v.get("id") == cv_id or v.get("variant_id") == cv_id
-                    ):
-                        v["full_script_continuous"] = final_narration
-                        v["word_count"] = final_wc
-                        break
-        scripts_path.write_text(
-            json.dumps(script_result_dict, indent=2),
+        sv_dict = result.script_result.model_dump(mode="json")
+        if result.payload is not None:
+            chosen_id = sv_dict.get("chosen_variant_id")
+            for var in sv_dict.get("variants", []):
+                if var.get("variant_id") == chosen_id:
+                    var["full_script_continuous"] = result.payload.narration
+                    var["word_count"] = result.payload.word_count
+                    break
+        (temp_dir / "script_variants.json").write_text(
+            json.dumps(sv_dict, indent=2),
             encoding="utf-8",
         )
 
@@ -203,8 +201,8 @@ def export_production_package(
         (temp_dir / "script.md").write_text(script_md_content, encoding="utf-8")
 
         # 7. image_prompts.md (Visual storyboard prompts)
-        prompts_md_content = _build_image_prompts_markdown(result, is_demo=is_demo)
-        (temp_dir / "image_prompts.md").write_text(prompts_md_content, encoding="utf-8")
+        image_prompts_content = _build_image_prompts_markdown(result, is_demo=is_demo)
+        (temp_dir / "image_prompts.md").write_text(image_prompts_content, encoding="utf-8")
 
         # 8. sources.md (Source attribution & claim evidence)
         sources_md_content = _build_sources_markdown(result, is_demo=is_demo)
@@ -229,6 +227,24 @@ def export_production_package(
 
         # Atomic rename/move to final destination
         temp_dir.rename(target_dir)
+
+        # Write durable export receipt
+        receipt_data = {
+            "project_id": safe_pid,
+            "candidate_id": result.candidate.id,
+            "run_id": result.manifest.run_id
+            if result.manifest and hasattr(result.manifest, "run_id")
+            else "run_default",
+            "exported_at": result.completed_at.isoformat()
+            if hasattr(result, "completed_at") and result.completed_at
+            else "",
+            "is_demo": is_demo,
+            "status": "COMPLETED",
+        }
+        (target_dir / "export_receipt.json").write_text(
+            json.dumps(receipt_data, indent=2), encoding="utf-8"
+        )
+
         logger.info("Successfully exported production package for %s to %s", safe_pid, target_dir)
         return target_dir
 

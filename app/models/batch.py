@@ -64,6 +64,8 @@ class BatchCheckpoint(BaseModel):
     pool_size: int
     allow_degraded: bool = False
     is_live: bool = False
+    engine: str = "legacy"
+    routing_mode: str = "fixed"
     frozen_pool: list[FrozenCandidateEntry] = Field(default_factory=list)
     attempted_candidate_ids: list[str] = Field(default_factory=list)
     accepted_project_ids: list[str] = Field(default_factory=list)
@@ -86,6 +88,8 @@ class BatchSummary(BaseModel):
     degraded_accepted_count: int
     attempted_distinct_candidates_count: int
     provider_retry_count: int
+    engine: str = "legacy"
+    routing_mode: str = "fixed"
     accepted_projects: list[dict[str, Any]] = Field(default_factory=list)
     degraded_accepted_projects: list[dict[str, Any]] = Field(default_factory=list)
     rejected_candidates: list[dict[str, Any]] = Field(default_factory=list)

@@ -126,7 +126,7 @@ class YouTubeClient:
             raise YouTubeAuthError("Cannot query YouTube: missing or empty YOUTUBE_API_KEY.")
 
         if self.budget_tracker is not None:
-            self.budget_tracker.consume_youtube_units(100)
+            self.budget_tracker.consume_youtube_units(method="search.list", cost=100)
 
         params: dict[str, Any] = {
             "part": "id",
@@ -159,7 +159,10 @@ class YouTubeClient:
         except (YouTubeAuthError, YouTubeQuotaExhaustedError):
             raise
         except Exception as exc:
+            if type(exc).__name__ == "BatchBudgetExhaustedError":
+                raise
             raise YouTubeError(f"YouTube search request failed: {type(exc).__name__}") from exc
+
         finally:
             if self._external_client is None:
                 client.close()
@@ -177,7 +180,8 @@ class YouTubeClient:
         try:
             for i in range(0, len(video_ids), 50):
                 if self.budget_tracker is not None:
-                    self.budget_tracker.consume_youtube_units(1)
+                    self.budget_tracker.consume_youtube_units(method="videos.list", cost=1)
+
                 chunk = video_ids[i : i + 50]
                 params = {
                     "part": "snippet,contentDetails,statistics",
@@ -237,7 +241,10 @@ class YouTubeClient:
         except (YouTubeAuthError, YouTubeQuotaExhaustedError):
             raise
         except Exception as exc:
+            if type(exc).__name__ == "BatchBudgetExhaustedError":
+                raise
             raise YouTubeError(f"YouTube videos.list request failed: {type(exc).__name__}") from exc
+
         finally:
             if self._external_client is None:
                 client.close()

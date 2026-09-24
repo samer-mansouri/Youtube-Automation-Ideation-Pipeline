@@ -12,6 +12,7 @@ Handles:
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -29,6 +30,7 @@ from tenacity import (
 
 from app.config import Settings, get_settings
 from app.models.base import utc_now
+from app.models.coordinator import CoordinatorAction, CoordinatorActionType
 from app.models.diagnostics import UsageRecord
 from app.models.drafts import (
     ClaimDraft,
@@ -49,6 +51,7 @@ from app.models.drafts import (
     ScriptVariantDraft,
     ScriptVariantEvaluationDraft,
     StoryboardDraft,
+    TargetedRevisionDraft,
     VisualStyleGuideDraft,
 )
 from app.storage.budget import BudgetService
@@ -447,10 +450,12 @@ class FixtureLLMProvider:
         cache_service: CacheService | None = None,
         custom_fixtures: dict[str, Any] | None = None,
         clock: Callable[[], datetime] | None = None,
+        budget_tracker: Any | None = None,
     ) -> None:
         self.settings = settings or get_settings()
         self.budget_service = budget_service
         self.cache_service = cache_service
+        self.budget_tracker = budget_tracker
         self.custom_fixtures = custom_fixtures or {}
         self._clock = clock or utc_now
         self.usage_records: list[UsageRecord] = []
@@ -517,7 +522,11 @@ class FixtureLLMProvider:
                 estimated_output_tokens=250,
             )
 
+        if self.budget_tracker is not None:
+            self.budget_tracker.consume_openai_call()
+
         # 3. Produce synthetic fixture
+
         fixture_data = self._generate_fixture(response_model, user_prompt)
 
         # 4. Record usage metrics and commit budget
@@ -1328,6 +1337,72 @@ class FixtureLLMProvider:
                 recommendations=[
                     "Ensure caption styling highlights power words in the opening 3 seconds.",
                 ],
+            )
+
+        if schema_name == "TargetedRevisionDraft" or issubclass(
+            response_model, TargetedRevisionDraft
+        ):
+            return response_model(
+                target_element_id="beat_1",
+                revised_text="Astronomers detected unexplained brightness dips from stellar starspots, resolving earlier data uncertainties.",
+                explanation="Updated narration beat to accurately state starspot resolution.",
+                preserved_elements_intact=True,
+            )
+
+        if issubclass(response_model, CoordinatorAction):
+            prompt_lower = user_prompt.lower()
+            if (
+                "unsupported claims count: 1" in prompt_lower
+                or "unsupported_claims" in prompt_lower
+            ):
+                return response_model(
+                    action_type=CoordinatorActionType.TARGETED_REVISION,
+                    target_artifact_type="script",
+                    target_artifact_versions={
+                        "research_v": 1,
+                        "hook_v": 1,
+                        "script_v": 1,
+                        "storyboard_v": 1,
+                        "review_v": 1,
+                    },
+                    relevant_finding_ids=["claim_1"],
+                    focused_instruction="Align narration with verified research claim.",
+                    rationale="Fixture revision action to fix unsupported claim.",
+                )
+
+            curr_versions = {}
+            if "Current Artifact Versions:" in user_prompt:
+                try:
+                    v_text = user_prompt.split("Current Artifact Versions:")[1].split(
+                        "Revision Counters:"
+                    )[0]
+                    curr_versions = json.loads(v_text.strip())
+                except Exception:
+                    curr_versions = {}
+
+            # Extract permissible section
+            if "PERMISSIBLE NEXT ACTIONS" in user_prompt:
+                perm_section = user_prompt.split("PERMISSIBLE NEXT ACTIONS")[1]
+                m = re.search(r"\d+\.\s*([A-Z_]+)\s*(?:\(target:\s*([a-z_]+)\))?", perm_section)
+                if m:
+                    action_type_str = m.group(1).strip()
+                    target_str = m.group(2).strip() if m.group(2) else "candidate"
+                    try:
+                        act_enum = CoordinatorActionType(action_type_str)
+                        return response_model(
+                            action_type=act_enum,
+                            target_artifact_type=target_str,
+                            target_artifact_versions=curr_versions,
+                            rationale=f"Fixture coordinator action selecting permissible action {action_type_str}.",
+                        )
+                    except ValueError:
+                        pass
+
+            return response_model(
+                action_type=CoordinatorActionType.RECOMMEND_COMPLETION,
+                target_artifact_type="candidate",
+                target_artifact_versions=curr_versions,
+                rationale="Fixture coordinator action recommendation for completion.",
             )
 
         try:

@@ -412,7 +412,7 @@ class TavilyClient:
             )
 
         if self.budget_tracker is not None:
-            self.budget_tracker.consume_tavily_call()
+            self.budget_tracker.consume_tavily_call(search_depth=self.search_depth)
 
         endpoint_url = f"{self.base_url}/search"
         payload = {

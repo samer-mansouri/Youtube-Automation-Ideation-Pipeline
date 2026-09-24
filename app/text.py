@@ -161,3 +161,25 @@ def reanchor_phrase_trigger(
 
     m = matches[0]
     return (m.matched_text, m.token_start, m.token_end, m.char_start, m.char_end)
+
+
+def reanchor_phrase_trigger_disambiguated(
+    narration: str,
+    trigger: str,
+    min_token_offset: int = 0,
+) -> tuple[str, int, int, int, int]:
+    """Re-anchor a spoken phrase trigger with chronological token offset disambiguation.
+
+    When multiple matches exist for a repeated trigger phrase, selects the first match
+    occurring at or after min_token_offset, preserving chronological scene ordering.
+    """
+    matches = find_phrase_matches(narration, trigger)
+    if not matches:
+        raise ValueError(f"Trigger phrase '{trigger}' not found in script narration.")
+
+    valid_matches = [m for m in matches if m.token_start >= min_token_offset]
+    if not valid_matches:
+        valid_matches = matches
+
+    m = valid_matches[0]
+    return (m.matched_text, m.token_start, m.token_end, m.char_start, m.char_end)

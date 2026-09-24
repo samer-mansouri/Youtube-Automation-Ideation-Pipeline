@@ -162,6 +162,9 @@ class DatabaseManager:
             "ALTER TABLE source_documents ADD COLUMN http_status INTEGER",
             "ALTER TABLE source_documents ADD COLUMN is_primary_candidate_url BOOLEAN DEFAULT 0",
             "ALTER TABLE source_documents ADD COLUMN response_headers_json TEXT DEFAULT '{}'",
+            # Milestone 7: engine & routing_mode on batch_runs
+            "ALTER TABLE batch_runs ADD COLUMN engine VARCHAR(32) DEFAULT 'legacy'",
+            "ALTER TABLE batch_runs ADD COLUMN routing_mode VARCHAR(32) DEFAULT 'fixed'",
         ]
         with self.engine.connect() as conn:
             for stmt in additive_stmts:

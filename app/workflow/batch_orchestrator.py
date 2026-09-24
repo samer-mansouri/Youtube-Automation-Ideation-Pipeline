@@ -89,6 +89,8 @@ class BatchOrchestrator:
         max_openai_calls: int | None = None,
         max_tavily_calls: int | None = None,
         max_youtube_units: int | None = None,
+        engine: str | None = None,
+        routing_mode: str | None = None,
     ) -> tuple[BatchSummary, int]:
         """Execute or resume a batch generation run.
 
@@ -112,6 +114,10 @@ class BatchOrchestrator:
                 conflicts.append(f"is_live={is_live}")
             if allow_degraded is not None:
                 conflicts.append(f"allow_degraded={allow_degraded}")
+            if engine is not None:
+                conflicts.append(f"engine={engine}")
+            if routing_mode is not None:
+                conflicts.append(f"routing_mode={routing_mode}")
             if max_openai_calls is not None:
                 conflicts.append(f"max_openai_calls={max_openai_calls}")
             if max_tavily_calls is not None:
@@ -144,6 +150,8 @@ class BatchOrchestrator:
                 pool_size=db_model.pool_size,
                 allow_degraded=db_model.allow_degraded,
                 is_live=db_model.is_live,
+                engine=getattr(db_model, "engine", "legacy"),
+                routing_mode=getattr(db_model, "routing_mode", "fixed"),
                 frozen_pool=frozen_list,
                 attempted_candidate_ids=json.loads(db_model.attempted_candidate_ids_json),
                 accepted_project_ids=json.loads(db_model.accepted_project_ids_json),
@@ -183,13 +191,22 @@ class BatchOrchestrator:
                     f"pool_size ({calc_pool_size}) cannot be less than target ({target})."
                 )
 
-            if is_live and (
-                not self.settings.OPENAI_API_KEY
-                or not self.settings.OPENAI_API_KEY.get_secret_value().strip()
-            ):
-                raise BatchConfigurationError(
-                    "OPENAI_API_KEY is not configured for live mode execution."
+            if is_live:
+                key_val = (
+                    self.settings.OPENAI_API_KEY.get_secret_value().strip()
+                    if self.settings.OPENAI_API_KEY
+                    else ""
                 )
+                if (
+                    not key_val
+                    or "dummy" in key_val.lower()
+                    or "mock" in key_val.lower()
+                    or "test" in key_val.lower()
+                    or "example" in key_val.lower()
+                ):
+                    raise BatchConfigurationError(
+                        "OPENAI_API_KEY is not configured with a valid live API key for live mode execution."
+                    )
 
             budget_limits = BatchBudgetLimits(
                 max_openai_calls=max_openai_calls,
@@ -205,6 +222,8 @@ class BatchOrchestrator:
                 pool_size=calc_pool_size,
                 allow_degraded=allow_degraded,
                 is_live=is_live,
+                engine=engine if engine is not None else "legacy",
+                routing_mode=routing_mode if routing_mode is not None else "fixed",
                 budget_limits=budget_limits,
             )
             # Discover and freeze candidate pool
@@ -274,6 +293,19 @@ class BatchOrchestrator:
 
             # 3. Main Sequential Execution Loop
             for entry in checkpoint.frozen_pool:
+                # Live-mode rejects non-LIVE candidates before candidate-specific metered dispatch
+                if checkpoint.is_live and entry.origin_mode != "live":
+                    checkpoint.rejected_records.append(
+                        RejectionRecord(
+                            candidate_id=entry.candidate_id,
+                            stage="origin_mode_preflight",
+                            error_code="ERR_FIXTURE_IN_LIVE_MODE",
+                            reason=f"Live-mode batch rejects non-LIVE origin candidate '{entry.candidate_id}' (origin: '{entry.origin_mode}').",
+                        )
+                    )
+                    self._save_checkpoint(checkpoint)
+                    continue
+
                 # Target completion check
                 total_accepted = len(checkpoint.accepted_project_ids) + (
                     len(checkpoint.degraded_project_ids) if checkpoint.allow_degraded else 0
@@ -359,7 +391,15 @@ class BatchOrchestrator:
                     is_fixture_demo=not checkpoint.is_live,
                 )
 
-                orchestrator = WorkflowOrchestrator(context=ctx)
+                if checkpoint.engine == "langgraph":
+                    from app.workflow.graph_orchestrator import LangGraphOrchestrator
+
+                    orchestrator = LangGraphOrchestrator(
+                        context=ctx, routing_mode=checkpoint.routing_mode
+                    )
+                else:
+                    orchestrator = WorkflowOrchestrator(context=ctx)
+
                 try:
                     wf_result = orchestrator.execute(candidate_obj)
                 except BatchBudgetExhaustedError as exc:
@@ -552,6 +592,8 @@ class BatchOrchestrator:
             degraded_accepted_count=len(checkpoint.degraded_project_ids),
             attempted_distinct_candidates_count=len(checkpoint.attempted_candidate_ids),
             provider_retry_count=sum(checkpoint.provider_retries.values()),
+            engine=checkpoint.engine,
+            routing_mode=checkpoint.routing_mode,
             accepted_projects=accepted_proj_info,
             degraded_accepted_projects=degraded_proj_info,
             rejected_candidates=rejected_info,

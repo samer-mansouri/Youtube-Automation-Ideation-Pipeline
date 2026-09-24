@@ -105,6 +105,31 @@ class CandidateRepository:
         stmt = select(CandidateModel).where(CandidateModel.is_quarantined == True)  # noqa: E712
         return list(self.session.scalars(stmt).all())
 
+    def list_recent(self, limit: int = 100) -> list[Candidate]:
+        """Fetch recent candidates ordered by created_at desc as domain models."""
+        stmt = select(CandidateModel).order_by(desc(CandidateModel.created_at)).limit(limit)
+        models = self.session.scalars(stmt).all()
+        res = []
+        for m in models:
+            cand_dict = {
+                "id": m.id,
+                "provider": m.provider,
+                "source": m.source,
+                "canonical_url": m.canonical_url,
+                "title": m.title,
+                "summary": m.summary,
+                "category": m.category,
+                "status": m.status,
+                "published_at": m.published_at,
+                "retrieved_at": m.retrieved_at,
+                "origin_mode": m.origin_mode,
+                "preliminary_score": m.preliminary_score,
+                "enriched_score": m.enriched_score,
+                "rejection_reason": m.rejection_reason,
+            }
+            res.append(Candidate.model_validate(cand_dict))
+        return res
+
     def update_status(
         self,
         candidate_id: str,
@@ -1031,6 +1056,8 @@ class BatchRepository:
             pool_size=checkpoint.pool_size,
             allow_degraded=checkpoint.allow_degraded,
             is_live=checkpoint.is_live,
+            engine=getattr(checkpoint, "engine", "legacy"),
+            routing_mode=getattr(checkpoint, "routing_mode", "fixed"),
             frozen_pool_json=json.dumps(
                 [
                     f.model_dump(mode="json") if hasattr(f, "model_dump") else f

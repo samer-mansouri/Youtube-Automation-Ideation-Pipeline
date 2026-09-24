@@ -273,7 +273,7 @@ def test_live_mode_rejects_fixture_candidates(tmp_path: Path) -> None:
     orch_with_key = BatchOrchestrator(
         db_manager=db_mgr,
         output_dir=tmp_path,
-        settings=Settings(OPENAI_API_KEY=SecretStr("mock-key-for-test")),
+        settings=Settings(OPENAI_API_KEY=SecretStr("sk-validlooking12345678")),
     )
     cand = Candidate(
         id="cand_fixture_in_live",

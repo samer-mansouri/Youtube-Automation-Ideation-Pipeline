@@ -212,6 +212,14 @@ class RunManifest(DomainBaseModel):
         default_factory=list,
         description="Chronological record of script repair and rewrite iterations",
     )
+    routing_mode: str = Field(
+        default="fixed",
+        description="Graph routing mode: fixed or agent",
+    )
+    coordinator_traces: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Decision traces recorded by the bounded coordinating agent",
+    )
 
     @field_validator("created_at", "completed_at")
     @classmethod

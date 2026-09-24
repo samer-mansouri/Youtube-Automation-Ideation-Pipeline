@@ -1,0 +1,8 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "candidate_pipeline_fixed": "./app/workflow/studio_graph.py:candidate_graph_fixed",
+    "candidate_pipeline_agent": "./app/workflow/studio_graph.py:candidate_graph_agent"
+  },
+  "env": ".env"
+}

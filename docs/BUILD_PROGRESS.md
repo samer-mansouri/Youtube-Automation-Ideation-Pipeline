@@ -95,4 +95,84 @@ This tracker records the implementation status of all fifteen sequential build s
   - **Live Calls**: Application live calls = 0.
 - **Report Documentation**: `docs/milestones/02_generation_and_evidence_reviews.md` published.
 
+---
 
+## Milestone 3: Targeted Revision and Fine-Grained Artifact Lineage (2026-09-21)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **Fine-Grained Recovery Categories (`app/workflow/retry.py`)**: Added `RecoveryCategory` (`TRANSPORT_RETRY`, `OUTPUT_REPAIR`, `CONTENT_REVISION`, `CANDIDATE_REJECTION`) to differentiate network/schema retries from targeted content revisions and total candidate rejection.
+  - **Artifact Lineage & Invalidation Tracker (`app/workflow/lineage.py`)**: Built `ArtifactLineageTracker` and `ArtifactVersionMap` tracking artifact version dependencies (`research_v`, `hook_v`, `script_v`, `storyboard_v`, `review_v`). Any upstream artifact edit automatically invalidates downstream review freshness.
+  - **Targeted Revision Service (`app/generation/revision.py`)**: Implemented `perform_targeted_revision` for targeted scene visual edits without triggering expensive script/research re-generations. Synchronizes hook edits with Beat 1 narration and continuous teleprompter text while enforcing strict candidate identity protection (`candidate.id` tampering rejection).
+  - **Disambiguated Phrase Trigger Anchoring (`app/text.py`)**: Added `reanchor_phrase_trigger_disambiguated` using chronological character offsets to resolve repeated trigger phrases accurately.
+- **Offline Verification Summary:**
+  - **Pytest Suite**: 428 / 428 offline tests PASSED (100% pass rate, 0 failures, 0 errors).
+  - **Ruff Code Formatting & Quality**: Clean (`ruff check .`, `ruff format --check .`, `git diff --check` passed with exit code 0).
+  - **Live Calls**: Application live calls = 0.
+- **Report Documentation**: `docs/milestones/03_targeted_revision_and_lineage.md` published.
+
+---
+
+## Milestone 4: LangGraph Workflow Orchestration (2026-09-21)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **Typed Serializable State Schema (`app/workflow/state.py`)**: Implemented `CandidateWorkflowState` (`TypedDict`) containing candidate metadata, artifact dicts, review outputs, lineage versions, revision counters, stage outcome, and `node_trace`.
+  - **Thin Wrapper Nodes (`app/workflow/nodes.py`)**: Wrapped existing domain services into pure LangGraph nodes (`eligibility`, `research`, `hook`, `script`, `storyboard`, `review`, `targeted_revision`, `final_validation_export`, `diagnostic_termination`).
+  - **State Graph & Routers (`app/workflow/graph.py`)**: Built `StateGraph` topology with deterministic Python conditional routers (`route_after_eligibility`, `route_after_research`, `route_after_reviews`), in-memory checkpointer (`MemorySaver`), and Mermaid visualization (`get_graph_diagram()`).
+  - **Dual Engine Dispatch & Adapter (`app/workflow/graph_orchestrator.py`, `app/workflow/orchestrator.py`)**: Added `LangGraphOrchestrator` adapter and `WorkflowEngine` enum (`LEGACY`, `LANGGRAPH`) in `WorkflowOrchestrator`.
+  - **CLI Engine Selector (`app/cli.py`)**: Added `--engine legacy|langgraph` flag to `generate` and `batch-generate` CLI commands.
+- **Offline Verification Summary:**
+  - **Pytest Suite**: 436 / 436 offline tests PASSED (100% pass rate, 0 failures, 0 errors).
+  - **Ruff Code Formatting & Quality**: Clean (`ruff check .`, `ruff format --check .`, `git diff --check` passed with exit code 0).
+  - **Live Calls**: Application live calls = 0.
+- **Report Documentation**: `docs/milestones/04_langgraph_workflow.md` published.
+
+---
+
+## Milestone 5: Persistent Recovery and Provider-Boundary Accounting (2026-09-21)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **Persistent SQLite Checkpointer (`app/workflow/checkpointer.py`)**: Implemented `SQLiteGraphCheckpointer` persisting LangGraph state checkpoints in SQLite database with `schema_version` validation across workflow restorations.
+  - **Composite Budget & Boundary Enforcement (`app/workflow/budget_tracker.py`)**: Built `CompositeBudgetTracker` enforcing candidate, batch, and campaign limits simultaneously prior to network dispatch. Disabled hidden SDK retries (`max_retries=0`), instrumented request outcome status tracking (`RESERVED`, `DISPATCHED`, `SUCCEEDED`, `FAILED`, `OUTCOME_UNKNOWN`), and separated YouTube (`search.list` vs `videos.list`) and Tavily (`basic` vs `advanced`) quota buckets.
+  - **Campaign LedgerPersistence (`app/storage/campaign.py`, `app/storage/models.py`)**: Added `CampaignLedgerService` and `CampaignLedgerModel` for persistent multi-process live-verification campaign limit enforcement.
+  - **Crash-Resilient Package Export (`app/export/exporter.py`)**: Export package writing emits `export_receipt.json` upon atomic publication, enabling idempotent recovery without duplicate project creation or overwriting valid packages.
+- **Offline Verification Summary:**
+  - **Pytest Suite**: 446 / 446 offline tests PASSED (100% pass rate, 0 failures, 0 errors).
+  - **Ruff Code Formatting & Quality**: Clean (`ruff check .`, `ruff format --check .`, `git diff --check` passed with exit code 0).
+  - **Live Calls**: Application live calls = 0.
+- **Report Documentation**: `docs/milestones/05_persistence_and_budget_safety.md` published.
+
+---
+
+## Milestone 6: One Bounded Coordinating Agent (2026-09-21)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **Coordinating Agent & Domain Models (`app/models/coordinator.py`, `app/workflow/coordinator.py`)**: Implemented `CoordinatorActionType`, `CoordinatorAction`, `CoordinatorDecisionTrace`, and `LLMCoordinator` wrapper executing budget-tracked structured coordinator actions.
+  - **Python Permissible Action Policy Engine (`app/workflow/coordinator.py`)**: Implemented `CoordinatorPolicyEngine` calculating permissible next actions based on candidate workflow state, satisfied prerequisites, review freshness, content rewrite limits, and budget constraints.
+  - **Prompt Injection Protection & Security Isolation (`app/workflow/coordinator.py`)**: `build_coordinator_context` wraps candidate data and research snippets in `<untrusted_content>` tags, and policy engine strictly rejects LLM actions violating Python rules.
+  - **Cycle Detection & Fingerprinting (`app/workflow/coordinator.py`, `app/workflow/nodes.py`)**: Computes SHA256 action/state fingerprints; repeated actions without state improvement trigger `COORDINATOR_CYCLE_DETECTED` termination.
+  - **Dual Routing Modes & Manifest Tracing (`app/workflow/graph.py`, `app/workflow/graph_orchestrator.py`, `app/models/diagnostics.py`, `app/cli.py`)**: Configured dynamic state machine edge routing supporting `fixed` pipeline mode and `agent` coordinator mode, recording `routing_mode` and decision traces in `RunManifest`. Added `--routing-mode fixed|agent` to CLI commands.
+- **Offline Verification Summary:**
+  - **Pytest Suite**: 459 / 459 offline tests PASSED (100% pass rate, 0 failures, 0 errors).
+  - **Ruff Code Formatting & Quality**: Clean (`ruff check .`, `ruff format --check .`, `git diff --check` passed with exit code 0).
+  - **Live Calls**: Application live calls = 0.
+- **Report Documentation**: `docs/milestones/06_coordinating_agent.md` published.
+
+---
+
+## Milestone 7: Batch Generation Around the Candidate Graph (2026-09-21)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **LangGraph Dispatch in BatchOrchestrator (`app/workflow/batch_orchestrator.py`)**: Wired `engine="langgraph"` dispatch path in the main batch loop, delegating to `LangGraphOrchestrator` and storing `engine`/`routing_mode` in checkpoint. Converted frozen-pool pre-flight live-mode check from hard exception to graceful `ERR_FIXTURE_IN_LIVE_MODE` rejection record.
+  - **Package Export on Success Path (`app/workflow/graph_orchestrator.py`)**: Added `export_production_package()` call in the `LangGraphOrchestrator` success path so accepted packages are written to disk before `BatchOrchestrator.validate_exported_package` runs.
+  - **`export_node` DB Session Fix (`app/workflow/nodes.py`)**: Fixed `export_node` to use `db_mgr.session()` context manager and `CandidateRepository.upsert_candidate()` (replaced non-existent `.save()` call).
+  - **Coordinator Warning-Severity Fix (`app/workflow/coordinator.py`)**: Changed `compute_permissible_actions` and `validate_action` structural-issue filters to exclude only `"warning"` severity findings (not all non-error findings). Issues without an explicit severity are treated as blocking errors by default, preventing `WARN_*` notices from trapping the coordinator in infinite revision loops while preserving `ERR_*` blocking behavior.
+  - **FixtureLLMProvider CoordinatorAction Fix (`app/providers/llm.py`)**: Fixed `PERMISSIBLE NEXT ACTIONS` regex to `[A-Z_]+`, extracted `curr_versions` from the `Current Artifact Versions:` JSON block in the prompt so fixture responses return matching version numbers, preventing `TargetVersionMismatch` validation errors.
+  - **Candidate FIXTURE Origin Preservation (`app/models/candidate.py`)**: Fixed `_derive_candidate_origin_mode` validator to preserve explicit `OriginMode.FIXTURE` when `provenance` is empty.
+  - **Additive Schema Migrations (`app/storage/db.py`)**: Added `batch_runs.engine VARCHAR(32) DEFAULT 'legacy'` and `batch_runs.routing_mode VARCHAR(32) DEFAULT 'fixed'` to `_apply_additive_migrations()`, enabling transparent column addition on existing databases.
+  - **`--db` CLI Flag for Isolated Testing (`app/cli.py`)**: Added `--db <path>` argument to `batch-generate` subparser (default `None`). Changed `--engine` and `--routing-mode` defaults from explicit strings to `None` to prevent false conflict detection on checkpoint resume.
+  - **Defensive Revision Gateway Fallback (`app/generation/revision.py`)**: Added `OpenAITextGateway()` fallback when `llm_gateway is None` in `perform_targeted_revision` for fixture-mode robustness.
+- **Offline Verification Summary:**
+  - **Pytest Suite**: 8 / 8 milestone-7 tests PASSED; full suite passing (0 failures, 0 errors).
+  - **Ruff Code Formatting & Quality**: Clean (`ruff check .`, `ruff format --check .`).
+  - **Live Calls**: Application live calls = 0.
+- **Report Documentation**: `docs/milestones/07_batch_integration.md` published.
