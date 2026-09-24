@@ -9,12 +9,131 @@ The engine produces thoroughly researched, claim-grounded, human-reviewable prod
 
 ## Key Principles & Scope Boundaries
 
-1. **Local Python Native**: Runs locally on Python 3.12 without external agent frameworks (LangChain, LangGraph, CrewAI), brokers, Celery, or web dashboards.
+1. **Local Python Native with LangGraph Orchestration**: Runs locally on Python 3.12 with dual engine support: a lightweight Python orchestrator (`--engine legacy`) and a persistent state machine orchestrator (`--engine langgraph`) with deterministic policies and optional LLM-coordinated routing (`--routing-mode agent`).
 2. **Docker Strictly for SearXNG**: Docker is used **exclusively** for a local SearXNG search engine instance bound to `127.0.0.1:8080`. The Python application and SQLite database are never containerized.
 3. **Pre-Production Packages (Zero Media Generation)**: Produces structured text, JSON payloads, teleprompter scripts, and image prompts. Never calls TTS engines, image generation endpoints, video renderers, or automatic uploaders.
 4. **Dual Model Role Routing**: Routes extraction and research tasks to `EXTRACTION_MODEL` (`gpt-4o-mini`) and creative writing/critique tasks to `CREATIVE_MODEL` (`gpt-4o`). Both share unified run budgets and persistent caches.
-5. **Hermetic & Offline Testing**: Automated tests run 100% offline with zero network access and zero API keys. Network sockets are blocked in test suites by default.
+5. **Hermetic & Offline Testing**: Automated tests run 100% offline with zero network access and zero API keys. Network sockets are blocked in test suites by default (545 tests passing).
 6. **Mandatory Human Editorial Review**: All generated packages require human editorial review (`requires_human_review=True`). Quality scores reflect rubric compliance, not viral guarantees.
+
+---
+
+## System Architecture & Visual Diagrams
+
+### 1. High-Level Pipeline Architecture & Data Flow
+
+```mermaid
+flowchart TD
+    subgraph Discovery ["1. Topic Discovery & Triage"]
+        RSS["RSS Feeds\n(Seed Feeds)"] --> Normalizer
+        NASA["NASA APOD API\n(Space Discoveries)"] --> Normalizer
+        Normalizer["Candidate Normalizer\n(3-Pillar Academic Triage)"] --> Ranker["Heuristic & YouTube\nScore Enricher"]
+        Ranker --> DB[("SQLite WAL Database\n(Candidates & Snapshots)")]
+    end
+
+    subgraph Orchestration ["2. Execution Engine (Legacy or LangGraph)"]
+        DB --> Pool["Frozen Candidate Pool"]
+        Pool --> Engine{"Engine Selection"}
+        Engine -->|"legacy"| LegacyPipeline["WorkflowOrchestrator\n(Sequential Python Pipeline)"]
+        Engine -->|"langgraph"| GraphEngine["LangGraphOrchestrator\n(StateGraph + SQLite Checkpoint)"]
+    end
+
+    subgraph Generation ["3. Grounded Generation & Evidence Review"]
+        GraphEngine --> Research["Research Service\n(SearXNG / Tavily + SSRF Defense)"]
+        Research --> Hooks["Hook Generation\n(5 Archetypes + Winner Selection)"]
+        Hooks --> Scripts["Script Generation\n(2 Variants + Creative Brief)"]
+        Scripts --> Storyboard["Storyboard Generator\n(6-14 Vertical 9:16 Prompts)"]
+        Storyboard --> Review["Evidence & Quality Audit\n(Claim Verification + 9-Rubric Assessment)"]
+    end
+
+    subgraph Output ["4. Package Export & Validation"]
+        Review --> Exporter["Atomic Exporter\n(10-Layer Contract Validation)"]
+        Exporter --> Package["Production Package Folder\n(output/proj_id/ containing 10 Artifacts)"]
+    end
+```
+
+---
+
+### 2. LangGraph Execution Graph (`--engine langgraph`)
+
+```mermaid
+graph TD;
+    __start__(["__start__"]):::first
+    eligibility(eligibility)
+    research(research)
+    hook(hook)
+    script(script)
+    storyboard(storyboard)
+    review(review)
+    targeted_revision(targeted_revision)
+    coordinator(coordinator)
+    export(export)
+    diagnostic_termination(diagnostic_termination)
+    __end__(["__end__"]):::last
+
+    __start__ --> eligibility;
+    eligibility -.-> coordinator;
+    eligibility -.-> diagnostic_termination;
+    eligibility -.-> research;
+    research -.-> coordinator;
+    research -.-> diagnostic_termination;
+    research -.-> hook;
+    hook -.-> coordinator;
+    hook -.-> script;
+    script -.-> coordinator;
+    script -.-> storyboard;
+    storyboard -.-> coordinator;
+    storyboard -.-> review;
+    review -.-> coordinator;
+    review -.-> diagnostic_termination;
+    review -.-> export;
+    review -.-> targeted_revision;
+    targeted_revision -.-> coordinator;
+    targeted_revision -.-> review;
+    coordinator -.-> diagnostic_termination;
+    coordinator -.-> export;
+    coordinator -.-> hook;
+    coordinator -.-> research;
+    coordinator -.-> review;
+    coordinator -.-> script;
+    coordinator -.-> storyboard;
+    coordinator -.-> targeted_revision;
+    diagnostic_termination --> __end__;
+    export --> __end__;
+
+    classDef default fill:#f2f0ff,line-height:1.2
+    classDef first fill-opacity:0
+    classDef last fill:#bfb6fc
+```
+
+> **Routing Modes**:
+> - **Fixed Mode (`--routing-mode fixed`)**: Executes straight-through `eligibility → research → hook → script → storyboard → review → export`.
+> - **Agent Mode (`--routing-mode agent`)**: Interposes the `coordinator` LLM node after each step. Deterministic Python policies validate proposed actions, enabling dynamic retries, targeted revisions, or early termination.
+
+---
+
+### 3. Batch Orchestration Architecture (`batch-generate`)
+
+```mermaid
+flowchart LR
+    CLI["CLI Command\n(python -m app batch-generate)"] --> Tracker["BatchBudgetTracker\n(OpenAI / Tavily / YouTube Ceilings)"]
+    Tracker --> Freeze["Candidate Pool Freeze\n(pool_size >= max(target*2, max_attempts))"]
+    Freeze --> Checkpoint["Atomic Checkpointer\n(SQLite batch_runs Table)"]
+    Checkpoint --> Loop["Candidate Execution Loop"]
+    
+    subgraph CandidateLoop ["Sequential Processing Loop"]
+        Loop --> CheckLive["Live Mode Gate\n(Origin & Secret Audit)"]
+        CheckLive --> Dispatch["LangGraph / Legacy Engine"]
+        Dispatch --> AuditPass{"10-Layer Contract Passed?"}
+        AuditPass -->|"Yes"| Accepted["Accepted Project\n(output/batch_id/proj_id)"]
+        AuditPass -->|"No"| Rejection["Rejection Record\n(batch_summary.json)"]
+    end
+    
+    Accepted --> CheckTarget{"Target Reached?"}
+    Rejection --> CheckAttempts{"Max Attempts?"}
+    CheckTarget -->|"Yes"| FinalSummary["Export batch_summary.json & batch_summary.md"]
+    CheckAttempts -->|"Yes"| FinalSummary
+```
 
 ---
 
@@ -185,6 +304,9 @@ python -m app shortlist --snapshot-id snap_20260918_120000
 # Generate for the #1 ranked candidate from the active shortlist (offline fixture mode)
 python -m app generate --rank 1
 
+# Generate with LangGraph state machine engine and agent-coordinator routing
+python -m app generate --rank 1 --engine langgraph --routing-mode agent
+
 # Generate for a specific candidate ID with live LLM routing
 python -m app generate --candidate-id cand_webb_exoplanet_01 --live
 
@@ -192,7 +314,22 @@ python -m app generate --candidate-id cand_webb_exoplanet_01 --live
 python -m app generate --rank 1 --output-dir my_production_packages/
 ```
 
-### 6. Package Contract Validation
+### 6. Automated Batch Generation
+```bash
+# Unattended batch run targeting 14 machine-valid packages from a frozen pool of 35
+python -m app batch-generate --target 14 --max-attempts 30 --pool-size 35 --live
+
+# Batch generation with LangGraph engine & coordinator routing
+python -m app batch-generate --target 14 --engine langgraph --routing-mode agent --live
+
+# Enforce strict API budget ceilings
+python -m app batch-generate --target 14 --live --max-openai-calls 200 --max-youtube-units 500
+
+# Resume an interrupted batch atomically from SQLite checkpoint
+python -m app batch-generate --resume batch_20260920_192725_371842
+```
+
+### 7. Package Contract Validation
 ```bash
 # Validate that an exported directory conforms to the 10-file specification
 python -m app validate output/proj_20260918_123456/
@@ -200,6 +337,18 @@ python -m app validate output/proj_20260918_123456/
 # Output validation report in JSON format
 python -m app validate output/proj_20260918_123456/ --json
 ```
+
+### 8. LangGraph Studio Interactive Debugging
+Visualize and step through the state graph interactively using **LangGraph Studio**:
+
+```bash
+# 1. Start the LangGraph Studio dev server (reads langgraph.json automatically)
+langgraph dev
+```
+
+Studio opens at `https://smith.langchain.com/studio`. Select either:
+- **`candidate_pipeline_fixed`**: Fixed sequential state machine.
+- **`candidate_pipeline_agent`**: Agent-coordinated state machine with LLM routing.
 
 ---
 
@@ -264,7 +413,7 @@ If a topic fails validation, has unsupported claims, or encounters duplicate ove
 Run the full offline test suite and code quality checks:
 
 ```bash
-# Run 300+ offline tests (network sockets blocked by default)
+# Run 545 offline tests (network sockets blocked by default, 100% pass rate)
 pytest -q
 
 # Run Ruff linter
