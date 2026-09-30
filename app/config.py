@@ -129,7 +129,12 @@ class Settings(BaseSettings):
     MAX_IMAGE_PROMPTS: int = Field(default=14, gt=0)
     HOOK_CANDIDATES: int = Field(default=5, gt=0)
     SCRIPT_VARIANTS: int = Field(default=2, gt=0)
-    MAX_REWRITE_ATTEMPTS: int = Field(default=2, ge=0)
+    MAX_REWRITE_ATTEMPTS: int = Field(default=3, ge=0)
+    CONTENT_REVISION_MAX: int = Field(default=3, ge=0)
+    STRUCTURED_REPAIR_MAX: int = Field(default=1, ge=0)
+    FOCUSED_RESEARCH_MAX: int = Field(default=2, ge=0)
+    NO_PROGRESS_LIMIT: int = Field(default=2, ge=0)
+    TRANSPORT_MAX_ATTEMPTS: int = Field(default=3, ge=0)
 
     # -------------------------------------------------------------------------
     # Duplicate Detection & History Scoping

@@ -41,7 +41,7 @@ TRACKING_PARAMS = {
     "_hsmi",
 }
 
-HTML_TAG_REGEX = re.compile(r"<[^>]+>")
+HTML_TAG_REGEX = re.compile(r"<!--.*?-->|</?[a-zA-Z][a-zA-Z0-9]*(?:\s+[^>]*?)?>", re.DOTALL)
 WHITESPACE_REGEX = re.compile(r"\s+")
 
 
@@ -50,14 +50,15 @@ def normalize_text(text: str | None) -> str:
     if not text:
         return ""
 
-    # Unescape HTML entities first (e.g. &amp;, &quot;, &#39;)
-    unescaped = html.unescape(text)
+    # Remove HTML markup tags first, before unescaping entities,
+    # so entity-encoded or raw math inequalities (< 1, > 6) are preserved.
+    stripped_tags = HTML_TAG_REGEX.sub(" ", text)
 
-    # Remove HTML markup tags
-    stripped_tags = HTML_TAG_REGEX.sub(" ", unescaped)
+    # Unescape HTML entities after tags are removed
+    unescaped = html.unescape(stripped_tags)
 
     # Normalize Unicode characters into standard NFC canonical composition
-    nfc_normalized = unicodedata.normalize("NFC", stripped_tags)
+    nfc_normalized = unicodedata.normalize("NFC", unescaped)
 
     # Collapse multiple whitespace characters and strip
     collapsed = WHITESPACE_REGEX.sub(" ", nfc_normalized).strip()
@@ -140,6 +141,7 @@ def normalize_candidate_sighting(
     metadata: dict[str, Any] = dict(raw_metadata or {})
     metadata["raw_title"] = title
     metadata["raw_url"] = url
+    metadata["raw_summary"] = summary
     metadata["canonicalization_version"] = CANONICALIZATION_VERSION
     if academic_triage:
         metadata["academic_triage"] = academic_triage

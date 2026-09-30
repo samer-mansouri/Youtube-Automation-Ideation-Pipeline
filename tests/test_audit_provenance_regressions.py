@@ -1646,3 +1646,51 @@ def test_regression_25_unsupported_causal_claim_entailment():
     assert any(
         "circular" in i.message.lower() or "unsupported" in i.message.lower() for i in issues
     )
+
+
+def test_draft_models_openai_structured_outputs_compliance():
+    """Verify that all structured output draft models comply strictly with OpenAI Structured Output schema rules."""
+    from openai.lib._parsing._completions import type_to_response_format_param
+
+    from app.models.coordinator import CoordinatorProposal
+    from app.models.drafts import (
+        HookBatchCritiqueDraft,
+        HookGenerationDraft,
+        QualityAuditDraft,
+        ResearchSynthesisDraft,
+        ScriptClaimAuditDraft,
+        ScriptGenerationDraft,
+        ScriptSelectionDraft,
+        StoryboardDraft,
+        StructuredReviewReportDraft,
+        TargetedRevisionDraft,
+    )
+
+    models = [
+        HookGenerationDraft,
+        HookBatchCritiqueDraft,
+        TargetedRevisionDraft,
+        ScriptGenerationDraft,
+        ScriptSelectionDraft,
+        StoryboardDraft,
+        ResearchSynthesisDraft,
+        ScriptClaimAuditDraft,
+        StructuredReviewReportDraft,
+        QualityAuditDraft,
+        CoordinatorProposal,
+    ]
+
+    for m in models:
+        param = type_to_response_format_param(m)
+        assert param.get("type") == "json_schema"
+        json_schema = param.get("json_schema", {})
+        assert json_schema.get("strict") is True
+        schema = json_schema.get("schema", {})
+        props = set(schema.get("properties", {}).keys())
+        reqs = set(schema.get("required", []))
+        assert props == reqs, f"{m.__name__}: required keys must exactly match properties"
+        for p_name, p_schema in schema.get("properties", {}).items():
+            if p_schema.get("type") == "object":
+                assert p_schema.get("additionalProperties") is False, (
+                    f"{m.__name__}.{p_name} has non-false additionalProperties, which causes OpenAI HTTP 400"
+                )

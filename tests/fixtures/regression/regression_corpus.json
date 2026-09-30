@@ -1,0 +1,230 @@
+[
+  {
+    "case_id": "case_01_empty_evidence",
+    "defect_name": "empty_evidence",
+    "audit_finding_id": "Finding 1, Finding 2",
+    "audit_requirement_ids": ["R01", "R03"],
+    "target_milestone": "Audit-Repair Milestone 2 & 3",
+    "description": "Historical audit defect where research packet has placeholder claim 'claim_1' with empty source_documents and empty evidence_references.",
+    "is_test_fixture": true,
+    "provenance": "FIXTURE_AUDIT_DERIVED_M1 (batch_20260924_180345_680936)",
+    "origin_mode": "fixture",
+    "candidate_id": "cand_13d73c8011b03339",
+    "input_data": {
+      "title": "DIISC-VII: Linking Radial Gas Motions to Anomalously Low Metallicity Star-forming Regions in the XUV Disk of NGC 3344",
+      "research_packet": {
+        "candidate_id": "cand_13d73c8011b03339",
+        "central_claim": {
+          "claim_id": "claim_1",
+          "claim_text": "Research claim for DIISC-VII: Linking Radial Gas Motions to Anomalously Low Metallicity Star-forming Regions in the XUV Disk of NGC 3344",
+          "status": "supported",
+          "evidence_references": []
+        },
+        "claim_ledger": [
+          {
+            "claim_id": "claim_1",
+            "claim_text": "Research claim for DIISC-VII: Linking Radial Gas Motions to Anomalously Low Metallicity Star-forming Regions in the XUV Disk of NGC 3344",
+            "status": "supported",
+            "evidence_references": []
+          }
+        ],
+        "source_documents": [],
+        "decision": "proceed",
+        "uncertainties": [],
+        "visual_facts": []
+      }
+    },
+    "current_behavior": "Layer 6 and Layer 7 in exporter report PASS because empty references loop 0 times.",
+    "desired_behavior": "Layer 6 must return BLOCKED or UNVERIFIED with ERR_EMPTY_EVIDENCE_LEDGER when citations are absent."
+  },
+  {
+    "case_id": "case_02_plausible_unsupported_claim",
+    "defect_name": "plausible_unsupported_claim",
+    "audit_finding_id": "Finding 1, Finding 2",
+    "audit_requirement_ids": ["R02", "R03"],
+    "target_milestone": "Audit-Repair Milestone 3",
+    "description": "A scientifically plausible claim that sounds credible but has zero grounding passages or citations in retained source documents.",
+    "is_test_fixture": true,
+    "provenance": "FIXTURE_AUDIT_DERIVED_M1",
+    "origin_mode": "fixture",
+    "candidate_id": "cand_plausible_unsupported",
+    "input_data": {
+      "title": "Gas dynamics in galaxy disks",
+      "claim_text": "Radial gas migration inward at 6 kilometers per second directly triggers rapid central starbursts within 10 million years.",
+      "evidence_references": [],
+      "source_documents": [
+        {
+          "id": "src_1",
+          "title": "Gas dynamics paper",
+          "text": "We observe radial motions of approximately 6 km/s in the extended UV disk. Future work is needed to constrain central accretion timescales."
+        }
+      ]
+    },
+    "current_behavior": "Claim audit passes if claim_id matches ledger, ignoring absence of verbatim excerpt support.",
+    "desired_behavior": "Validation Layer 7 and Claim Audit must reject as ERR_UNSUPPORTED_ASSERTION because 10 million year timescale is ungrounded."
+  },
+  {
+    "case_id": "case_03_source_claim_mismatch",
+    "defect_name": "source_claim_mismatch",
+    "audit_finding_id": "Finding 6",
+    "audit_requirement_ids": ["R07", "R24"],
+    "target_milestone": "Audit-Repair Milestone 2 & 3",
+    "description": "A claim that misrepresents the scientific subject of the source (stars vs gas-phase chemistry).",
+    "is_test_fixture": true,
+    "provenance": "FIXTURE_AUDIT_DERIVED_M1 (arXiv:2609.26884)",
+    "origin_mode": "fixture",
+    "candidate_id": "cand_13d73c8011b03339_mismatch",
+    "input_data": {
+      "source_text": "We present chemical abundance measurements in the outer disk gas of NGC 3344, finding low-metallicity gas-phase regions driven by radial inflow.",
+      "claimed_assertion": "Stars in NGC 3344 defy expected chemical norms due to unseen cosmic forces.",
+      "cited_excerpt": "outer disk gas of NGC 3344, finding low-metallicity gas-phase regions"
+    },
+    "current_behavior": "Lexical overlap allows the claim to pass without semantic alignment between stars and gas.",
+    "desired_behavior": "Factual verification flags ERR_CLAIM_SOURCE_MISMATCH: gas chemistry distorted into stellar defying norms."
+  },
+  {
+    "case_id": "case_04_lost_simulation_qualifier",
+    "defect_name": "lost_simulation_qualifier",
+    "audit_finding_id": "Finding 6",
+    "audit_requirement_ids": ["R05", "R24"],
+    "target_milestone": "Audit-Repair Milestone 6 & 7",
+    "description": "A model or simulation finding presented as settled empirical fact without simulation qualification.",
+    "is_test_fixture": true,
+    "provenance": "FIXTURE_AUDIT_DERIVED_M1 (arXiv:2609.26999)",
+    "origin_mode": "fixture",
+    "candidate_id": "cand_d7a1b50b1299774e_sim",
+    "input_data": {
+      "source_text": "In the AMBRA cosmological simulation, Little Red Dots correspond to a transient phase with modeled lifetimes between 50 and 150 Myr.",
+      "generated_narration": "Astronomers discovered that Little Red Dots are actually compact young galaxies that live for exactly 100 million years.",
+      "missing_qualifiers": ["in the AMBRA simulation", "modeled transient phase"]
+    },
+    "current_behavior": "Narrative generator drops simulation qualifier to make narration more dramatic; passes factual audit.",
+    "desired_behavior": "Audit flags ERR_DROPPED_QUALIFICATION: simulation context omitted; physical lifetime stated as conclusive fact."
+  },
+  {
+    "case_id": "case_05_changed_unit_number",
+    "defect_name": "changed_unit_number",
+    "audit_finding_id": "Finding 6",
+    "audit_requirement_ids": ["R07", "R24"],
+    "target_milestone": "Audit-Repair Milestone 2, 3 & 7",
+    "description": "A claim where a key numerical measurement or physical unit is distorted during script drafting.",
+    "is_test_fixture": true,
+    "provenance": "FIXTURE_AUDIT_DERIVED_M1 (arXiv:2609.28096)",
+    "origin_mode": "fixture",
+    "candidate_id": "cand_aa7a398a9863adad_num",
+    "input_data": {
+      "source_measurement": "0.5 nm (5 angstroms) diffraction contrast resolution",
+      "corrupted_narration": "Engineers achieved a record-breaking 5 nanometer resolution, revealing microscopic defects.",
+      "numerical_discrepancy": "5 nm is 10x larger (worse) than the 0.5 nm (5 angstrom) breakthrough reported in the paper."
+    },
+    "current_behavior": "Fuzzy matching and token overlap overlook the 10x numerical discrepancy.",
+    "desired_behavior": "Deterministic Python number/unit checker flags ERR_NUMERICAL_DISTORTION (0.5 nm corrupted to 5 nm)."
+  },
+  {
+    "case_id": "case_06_malformed_academic_math",
+    "defect_name": "malformed_academic_math",
+    "audit_finding_id": "Finding 6",
+    "audit_requirement_ids": ["R06"],
+    "target_milestone": "Audit-Repair Milestone 2",
+    "description": "Mathematical operators or LaTeX syntax corrupted or truncated by feed or RSS ingestion parser.",
+    "is_test_fixture": true,
+    "provenance": "FIXTURE_AUDIT_DERIVED_M1 (arXiv:2609.26993)",
+    "origin_mode": "fixture",
+    "candidate_id": "cand_9462cdd075085687_math",
+    "input_data": {
+      "original_paper_abstract": "Stellar clumps form when the Toomre Q parameter drops below unity (Q < 1), leading to violent gravitational instability and the emergence of ~6 massive clumps.",
+      "mangled_feed_snippet": "Stellar clumps form when the Toomre Q parameter drops below unity 6 clumps."
+    },
+    "current_behavior": "HTML entity stripping truncates text at '< 1', resulting in mangled and unintelligible scientific summary.",
+    "desired_behavior": "Safe HTML/math parser preserves '<' operator and mathematical context intact."
+  },
+  {
+    "case_id": "case_07_incorrect_visual_mechanism",
+    "defect_name": "incorrect_visual_mechanism",
+    "audit_finding_id": "Finding 7",
+    "audit_requirement_ids": ["R25", "R27"],
+    "target_milestone": "Audit-Repair Milestone 8",
+    "description": "Visual scene prompt describes an inverted or impossible physical mechanism (telescope acting as active emitter).",
+    "is_test_fixture": true,
+    "provenance": "FIXTURE_AUDIT_DERIVED_M1 (NASA PRIMA)",
+    "origin_mode": "fixture",
+    "candidate_id": "cand_272df72ef6c2a546_vis",
+    "input_data": {
+      "scene_id": 5,
+      "depiction_type": "conceptual_visualization",
+      "spoken_phrase_trigger": "Far-infrared technology reveals hidden",
+      "image_prompt": "Futuristic NASA PRIMA space telescope firing powerful beams of infrared light into deep space to illuminate dark molecular clouds, 9:16 vertical.",
+      "physical_flaw": "Telescopes collect incoming cosmic photons; they do not project laser/infrared searchlight beams across interstellar distances."
+    },
+    "current_behavior": "Prompt passes validation because anchor matches narration and generic scientific_caution is attached.",
+    "desired_behavior": "Visual review flags ERR_PHYSICS_DIRECTION_REVERSED: telescope depicted as emitter rather than photon collector."
+  },
+  {
+    "case_id": "case_08_stale_review_versions",
+    "defect_name": "stale_review_versions",
+    "audit_finding_id": "Finding 3, Finding 5",
+    "audit_requirement_ids": ["R08", "R12"],
+    "target_milestone": "Audit-Repair Milestone 4 & 10",
+    "description": "State where content revision increased script_v to 2, but review_v remains at 1, rendering prior review invalid.",
+    "is_test_fixture": true,
+    "provenance": "FIXTURE_M1_VERSION_LINEAGE",
+    "origin_mode": "fixture",
+    "candidate_id": "cand_stale_review_test",
+    "input_data": {
+      "artifact_versions": {
+        "research_v": 1,
+        "hook_v": 1,
+        "script_v": 2,
+        "storyboard_v": 1,
+        "review_v": 1
+      },
+      "last_review_script_v": 1
+    },
+    "current_behavior": "Coordinator policy allows stale reviews to satisfy completion check if scores were previously passing.",
+    "desired_behavior": "Coordinator policy engine identifies review_v (1) < script_v (2), sets reviews_stale_or_missing=True, blocks completion, and forces REQUIRED_REVIEW."
+  },
+  {
+    "case_id": "case_09_good_editorial_example",
+    "defect_name": "good_editorial_benchmark",
+    "audit_finding_id": "Finding 5, Finding 9",
+    "audit_requirement_ids": ["R20", "R21", "R22"],
+    "target_milestone": "Audit-Repair Milestone 7 & 9",
+    "description": "Exemplary science Shorts draft with concrete hook, grounded physical mechanism, clear global English explanation, and satisfying payoff.",
+    "is_test_fixture": true,
+    "provenance": "FIXTURE_EDITORIAL_BENCHMARK_GOOD (ESA N44)",
+    "origin_mode": "fixture",
+    "candidate_id": "cand_6b99d3ba0cb19611_good",
+    "input_data": {
+      "title": "Hubble's superbubble scene in N44",
+      "hook": "This empty cavity in deep space spans 250 light-years across.",
+      "narration": "This empty cavity in deep space spans 250 light-years across. Inside the nebula N44, massive stars blasted away gas with intense stellar winds and supernova explosions. The rushing gas compressed into an expanding shell around the void, triggering the birth of an entire new generation of stars. What started as cosmic destruction became the ultimate stellar nursery.",
+      "word_count": 65,
+      "estimated_duration_seconds": 25.1,
+      "scenes_count": 6
+    },
+    "current_behavior": "Evaluator treats all variants with uniform scores (85, 90, 80, 85).",
+    "desired_behavior": "Editorial evaluator awards high scores (>85) on hook_clarity, mechanism_clarity, and payoff_delivery with discriminating critique."
+  },
+  {
+    "case_id": "case_10_weak_editorial_example",
+    "defect_name": "weak_editorial_benchmark",
+    "audit_finding_id": "Finding 5, Finding 9",
+    "audit_requirement_ids": ["R20", "R21", "R22"],
+    "target_milestone": "Audit-Repair Milestone 7 & 9",
+    "description": "Weak editorial draft using generic clickbait hook, heavy unexplained jargon, disconnected imagery, and generic payoff.",
+    "is_test_fixture": true,
+    "provenance": "FIXTURE_EDITORIAL_BENCHMARK_WEAK (arXiv:2609.19833)",
+    "origin_mode": "fixture",
+    "candidate_id": "cand_8f4297cd0bc3901a_weak",
+    "input_data": {
+      "title": "Computational Materials Databases",
+      "hook": "Scientists just unlocked the ultimate secret of modern technology!",
+      "narration": "Scientists just unlocked the ultimate secret of modern technology! By utilizing high-throughput density functional databases with uncorrected probe characterizations, computational inorganic repositories optimize chemical space. This revolutionary innovation will change the future of everything forever.",
+      "word_count": 39,
+      "estimated_duration_seconds": 15.1,
+      "scenes_count": 4
+    },
+    "current_behavior": "Weak draft passes editorial review because evaluator anchors to passing scores regardless of jargon and lack of concrete mechanism.",
+    "desired_behavior": "Reviewer penalizes hook_clarity (<60), mechanism_clarity (<60), and global_english_readability (<65), issuing actionable critique and blocking acceptance."
+  }
+]

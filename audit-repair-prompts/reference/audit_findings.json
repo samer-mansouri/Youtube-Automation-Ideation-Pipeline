@@ -1,0 +1,4527 @@
+{
+  "method": "Independent export checks; no repository source or application validator available; durations estimated, not measured audio.",
+  "aggregate": {
+    "package_count": 13,
+    "file_count": 143,
+    "unique_candidate_ids": 13,
+    "unique_project_ids": 13,
+    "unique_narrations": 13,
+    "sources": {
+      "arxiv_astrophysics": 8,
+      "nasa": 1,
+      "arxiv_materials": 3,
+      "esa_space_science": 1
+    },
+    "categories": {
+      "space": 10,
+      "future_science": 3
+    },
+    "scene_count": 110,
+    "reused_scenes": 0,
+    "duration_total": 384.37,
+    "quality_score_range": [
+      76.7,
+      82.8
+    ],
+    "coordinator_steps": 78,
+    "coordinator_rejected": 51,
+    "reported_budget_units": 78,
+    "all_scene_triggers_normalized_aligned": true,
+    "bad_scene_triggers": [],
+    "evidence_documents_total": 0,
+    "evidence_references_total": 0,
+    "placeholder_claim_packages": 13,
+    "all_reported_live": true,
+    "archive_sha256": "b9c42f5fd1f6ba56c1d4ed0a4a2d683c9ae4344fb1a6653bce204258f9b0b7c1"
+  },
+  "packages": [
+    {
+      "path": ".",
+      "candidate_id": "cand_13d73c8011b03339",
+      "project_id": "proj_cand_13d73c8011b03339_20260924_180553",
+      "title": "DIISC-VII: Linking Radial Gas Motions to Anomalously Low Metallicity Star-forming Regions in the XUV Disk of NGC 3344",
+      "source": "arxiv_astrophysics",
+      "url": "https://arxiv.org/abs/2609.26884",
+      "category": "space",
+      "origin_mode": "live",
+      "candidate_status": "discovered",
+      "source_metadata": [
+        {
+          "academic_filter": {
+            "config_version": "1.0",
+            "decision": "low_information",
+            "matched_negative": [],
+            "matched_positive": [],
+            "mode": "soft",
+            "passed": true,
+            "reason": "Low information: no positive visual signals found in title or abstract; flagged for review.",
+            "score_modifier": 0.0
+          },
+          "feed_name": "arxiv_astrophysics",
+          "source_priority": 3,
+          "source_type": "preprint"
+        }
+      ],
+      "required_files_present": true,
+      "json_files": 8,
+      "all_top_level_candidate_ids_match": true,
+      "all_top_level_project_ids_match": true,
+      "brief_candidate_id_matches": true,
+      "hook_export_matches": true,
+      "hook_opens_narration": true,
+      "chosen_variant_text_matches": true,
+      "joined_beats_match": true,
+      "teleprompter_matches": true,
+      "scene_markdown_count_matches": true,
+      "hook_count": 5,
+      "script_variant_count": 2,
+      "chosen_variant_id": "variant_1",
+      "variant_evaluations": [
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_1",
+          "narrative_flow_score": 85.0,
+          "factual_integration_score": 90.0,
+          "pacing_score": 80.0,
+          "payoff_delivery_score": 85.0,
+          "composite_score": 85.0,
+          "critique": "Variant 1 effectively builds a sense of awe by describing the cosmic scale and the unexpected behavior of stars in NGC 3344. The narrative smoothly transitions from the anomaly to the discovery of gas flows, providing a clear explanation of how these flows affect metallicity. The pacing is slightly fast but remains within an acceptable range, and the payoff is delivered by linking gas dynamics to galaxy expansion."
+        },
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_2",
+          "narrative_flow_score": 75.0,
+          "factual_integration_score": 85.0,
+          "pacing_score": 90.0,
+          "payoff_delivery_score": 75.0,
+          "composite_score": 78.75,
+          "critique": "Variant 2 focuses on the scientific investigation and mechanisms behind the phenomenon. It is concise and well-paced, fitting comfortably within the target duration. However, the narrative flow is less engaging, and the payoff is less impactful, as it lacks the dramatic revelation of cosmic scale and transformation present in Variant 1."
+        }
+      ],
+      "word_count": 80,
+      "whitespace_word_count": 78,
+      "punctuation_split_token_count": 80,
+      "preferred_word_bounds": [
+        65,
+        90
+      ],
+      "duration": 30.97,
+      "target_duration": 35,
+      "duration_matches_word_math": true,
+      "scenes": 10,
+      "reused_scenes": 0,
+      "scene_checks": [
+        {
+          "scene_id": 1,
+          "trigger": "In the galaxy NGC",
+          "char_span": [
+            0,
+            24
+          ],
+          "span_text": "In the galaxy NGC 3344, ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            0,
+            4
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.94
+        },
+        {
+          "scene_id": 2,
+          "trigger": "stars defy expected",
+          "char_span": [
+            24,
+            60
+          ],
+          "span_text": "stars defy expected chemical norms. ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            5,
+            9
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.94
+        },
+        {
+          "scene_id": 3,
+          "trigger": "This cosmic anomaly lies",
+          "char_span": [
+            60,
+            175
+          ],
+          "span_text": "This cosmic anomaly lies within an extended ultraviolet disk, where star formation is influenced by unseen forces. ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            10,
+            26
+          ],
+          "estimated_span_seconds_at_155_wpm": 6.58
+        },
+        {
+          "scene_id": 4,
+          "trigger": "High-resolution imaging reveals",
+          "char_span": [
+            175,
+            207
+          ],
+          "span_text": "High-resolution imaging reveals ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            27,
+            30
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.55
+        },
+        {
+          "scene_id": 5,
+          "trigger": "streams of gas migrating",
+          "char_span": [
+            207,
+            267
+          ],
+          "span_text": "streams of gas migrating inward at 6 kilometers per second, ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            31,
+            40
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.87
+        },
+        {
+          "scene_id": 6,
+          "trigger": "reshaping the disk",
+          "char_span": [
+            267,
+            303
+          ],
+          "span_text": "reshaping the disk. These gas flows ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            41,
+            46
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.32
+        },
+        {
+          "scene_id": 7,
+          "trigger": "fuel star birth",
+          "char_span": [
+            303,
+            328
+          ],
+          "span_text": "fuel star birth but also ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            47,
+            51
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.94
+        },
+        {
+          "scene_id": 8,
+          "trigger": "dilute the chemical richness",
+          "char_span": [
+            328,
+            369
+          ],
+          "span_text": "dilute the chemical richness, leading to ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            52,
+            57
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.32
+        },
+        {
+          "scene_id": 9,
+          "trigger": "unusually low-metallicity stars",
+          "char_span": [
+            369,
+            473
+          ],
+          "span_text": "unusually low-metallicity stars. This discovery marks the first direct evidence of how gas dynamics can ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            58,
+            73
+          ],
+          "estimated_span_seconds_at_155_wpm": 6.19
+        },
+        {
+          "scene_id": 10,
+          "trigger": "expand galaxies from",
+          "char_span": [
+            473,
+            509
+          ],
+          "span_text": "expand galaxies from the inside out.",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            74,
+            79
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.32
+        }
+      ],
+      "scene_char_spans_contiguous": true,
+      "scene_char_spans_cover_narration": true,
+      "scene_token_spans_contiguous": true,
+      "depiction_types": {
+        "conceptual_visualization": 7,
+        "technical_diagram": 1,
+        "speculative_future": 2
+      },
+      "scene_cautions": {
+        "Illustrative narrative framing, not observational data.": 10
+      },
+      "focus_points": {
+        "center": 10
+      },
+      "all_json_negative_prompts_null": true,
+      "claim_count": 1,
+      "source_document_count": 0,
+      "evidence_reference_count": 0,
+      "placeholder_claim": true,
+      "research_decision": "proceed",
+      "primary_source_status": "verified",
+      "uncertainty_count": 0,
+      "visual_fact_count": 0,
+      "claims_cited": {
+        "claim_1": 37
+      },
+      "unknown_claim_ids": [],
+      "quality_score": 77.2,
+      "quality_mean_matches": true,
+      "rubric_dimensions": [
+        "hook_clarity",
+        "curiosity",
+        "mechanism_clarity",
+        "narrative_progression",
+        "payoff",
+        "global_english_readability",
+        "visual_feasibility",
+        "originality",
+        "scientific_fidelity"
+      ],
+      "quality_status": "COMPLETED",
+      "reviewer_model": "gpt-4o",
+      "quality_recommendations": [
+        "Enhance the explanation of how radial gas motions specifically lead to low metallicity.",
+        "Improve transitions between scenes for smoother narrative flow.",
+        "Include more explicit connections between the initial hook and the final payoff.",
+        "Consider adding caveats about the limitations of current scientific understanding."
+      ],
+      "rubric": {
+        "hook_clarity": 85.0,
+        "curiosity": 80.0,
+        "mechanism_clarity": 70.0,
+        "narrative_progression": 75.0,
+        "payoff": 70.0,
+        "global_english_readability": 85.0,
+        "visual_feasibility": 75.0,
+        "originality": 80.0,
+        "scientific_fidelity": 75.0
+      },
+      "validation_status": "VALID",
+      "machine_valid": true,
+      "factual_audit_status": "PASS",
+      "evidence_layer": {
+        "name": "Evidence Excerpts",
+        "status": "PASS",
+        "passed": true,
+        "summary": "All citations verified as EXACT or NORMALIZED_EXACT",
+        "issues": []
+      },
+      "production_valid": false,
+      "requires_human_review": true,
+      "usage": {
+        "total_input_tokens": 0,
+        "total_cached_tokens": 0,
+        "total_output_tokens": 0,
+        "total_calls": 0,
+        "estimated_cost_usd": 0.0,
+        "cost_basis": "Aggregated from OpenAI usage records; dated token pricing.",
+        "is_fixture_simulation": false,
+        "calls": []
+      },
+      "provider_results_count": 0,
+      "usage_summary_count": 0,
+      "created_equals_completed": true,
+      "created_at": "2026-09-24T18:06:54.946091Z",
+      "routing_mode": "agent",
+      "trace_count": 6,
+      "trace_rejected": 3,
+      "trace_rejections": [
+        "LLM proposed invalid action (Target version mismatch for research_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for script_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for storyboard_v: expected 0, got 1); fell back to policy default."
+      ],
+      "trace_versions_unchanged": true,
+      "trace_budget_units": 6,
+      "trace_actions": [
+        "FOCUSED_RESEARCH",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "REQUIRED_REVIEW",
+        "RECOMMEND_COMPLETION"
+      ],
+      "rewrite_history_count": 0,
+      "script_versions": {
+        "payload": "variant_1",
+        "chosen_variant": "variant_1",
+        "scenes": [
+          "v1"
+        ]
+      },
+      "export_receipt": {
+        "project_id": "proj_cand_13d73c8011b03339_20260924_180553",
+        "candidate_id": "cand_13d73c8011b03339",
+        "run_id": "run_default",
+        "exported_at": "",
+        "is_demo": false,
+        "status": "COMPLETED"
+      },
+      "selected_hook": "In the galaxy NGC 3344, stars defy expected chemical norms.",
+      "narration": "In the galaxy NGC 3344, stars defy expected chemical norms. This cosmic anomaly lies within an extended ultraviolet disk, where star formation is influenced by unseen forces. High-resolution imaging reveals streams of gas migrating inward at 6 kilometers per second, reshaping the disk. These gas flows fuel star birth but also dilute the chemical richness, leading to unusually low-metallicity stars. This discovery marks the first direct evidence of how gas dynamics can expand galaxies from the inside out."
+    },
+    {
+      "path": "proj_cand_272df72ef6c2a546_20260924_180711",
+      "candidate_id": "cand_272df72ef6c2a546",
+      "project_id": "proj_cand_272df72ef6c2a546_20260924_180711",
+      "title": "NASA Selects Far-Infrared Telescope as First in New Mission Class",
+      "source": "nasa",
+      "url": "https://www.nasa.gov/news-release/nasa-selects-far-infrared-telescope-as-first-in-new-mission-class/",
+      "category": "space",
+      "origin_mode": "live",
+      "candidate_status": "discovered",
+      "source_metadata": [
+        {
+          "academic_filter": {
+            "config_version": "1.0",
+            "decision": "not_applicable",
+            "matched_negative": [],
+            "matched_positive": [],
+            "mode": "soft",
+            "passed": true,
+            "reason": "Non-academic feed; academic triage not applied.",
+            "score_modifier": 0.0
+          },
+          "feed_name": "nasa",
+          "source_priority": 1,
+          "source_type": "institutional_release"
+        }
+      ],
+      "required_files_present": true,
+      "json_files": 8,
+      "all_top_level_candidate_ids_match": true,
+      "all_top_level_project_ids_match": true,
+      "brief_candidate_id_matches": true,
+      "hook_export_matches": true,
+      "hook_opens_narration": true,
+      "chosen_variant_text_matches": true,
+      "joined_beats_match": true,
+      "teleprompter_matches": true,
+      "scene_markdown_count_matches": true,
+      "hook_count": 5,
+      "script_variant_count": 2,
+      "chosen_variant_id": "variant_1",
+      "variant_evaluations": [
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_1",
+          "narrative_flow_score": 85.0,
+          "factual_integration_score": 90.0,
+          "pacing_score": 95.0,
+          "payoff_delivery_score": 85.0,
+          "composite_score": 88.75,
+          "critique": "Variant 1 effectively introduces PRIMA and its capabilities, smoothly transitioning from the hook to the payoff. The script succinctly explains the telescope's role in revealing cosmic phenomena, maintaining a clear focus on the awe of cosmic scale. The pacing is well-suited for the target duration, and the factual integration is strong, though it could slightly expand on how the technology works."
+        },
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_2",
+          "narrative_flow_score": 80.0,
+          "factual_integration_score": 85.0,
+          "pacing_score": 95.0,
+          "payoff_delivery_score": 80.0,
+          "composite_score": 85.0,
+          "critique": "Variant 2 emphasizes the engineering and innovation behind PRIMA, which is compelling but slightly diverges from the promised payoff of explaining the technology's cosmic revelations. The narrative flow is coherent, but the focus on engineering over cosmic phenomena slightly weakens the payoff. The pacing is excellent, but the factual integration could better highlight the specific hidden phenomena revealed by the telescope."
+        }
+      ],
+      "word_count": 56,
+      "whitespace_word_count": 54,
+      "punctuation_split_token_count": 59,
+      "preferred_word_bounds": [
+        65,
+        90
+      ],
+      "duration": 21.68,
+      "target_duration": 35,
+      "duration_matches_word_math": true,
+      "scenes": 6,
+      "reused_scenes": 0,
+      "scene_checks": [
+        {
+          "scene_id": 1,
+          "trigger": "NASA's new telescope sees",
+          "char_span": [
+            0,
+            49
+          ],
+          "span_text": "NASA's new telescope sees where human eyes fail. ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            0,
+            7
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.1
+        },
+        {
+          "scene_id": 2,
+          "trigger": "Meet PRIMA, a far-infrared",
+          "char_span": [
+            49,
+            86
+          ],
+          "span_text": "Meet PRIMA, a far-infrared telescope ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            8,
+            13
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.32
+        },
+        {
+          "scene_id": 3,
+          "trigger": "unlocking secrets of the cosmos",
+          "char_span": [
+            86,
+            124
+          ],
+          "span_text": "unlocking secrets of the cosmos. This ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            14,
+            19
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.32
+        },
+        {
+          "scene_id": 4,
+          "trigger": "new class of space missions",
+          "char_span": [
+            124,
+            214
+          ],
+          "span_text": "new class of space missions dives into mysteries of the universe's history and evolution. ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            20,
+            33
+          ],
+          "estimated_span_seconds_at_155_wpm": 5.42
+        },
+        {
+          "scene_id": 5,
+          "trigger": "Far-infrared technology reveals hidden",
+          "char_span": [
+            214,
+            303
+          ],
+          "span_text": "Far-infrared technology reveals hidden phenomena, from star formation to galactic cores. ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            34,
+            45
+          ],
+          "estimated_span_seconds_at_155_wpm": 4.65
+        },
+        {
+          "scene_id": 6,
+          "trigger": "PRIMA represents NASA's next leap",
+          "char_span": [
+            303,
+            377
+          ],
+          "span_text": "PRIMA represents NASA's next leap forward in understanding cosmic wonders.",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            46,
+            55
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.87
+        }
+      ],
+      "scene_char_spans_contiguous": true,
+      "scene_char_spans_cover_narration": true,
+      "scene_token_spans_contiguous": true,
+      "depiction_types": {
+        "conceptual_visualization": 3,
+        "speculative_future": 2,
+        "technical_diagram": 1
+      },
+      "scene_cautions": {
+        "Illustrative narrative framing, not observational data.": 4,
+        "Speculative visualization, not observational data.": 2
+      },
+      "focus_points": {
+        "center": 4,
+        "top": 1,
+        "bottom": 1
+      },
+      "all_json_negative_prompts_null": true,
+      "claim_count": 1,
+      "source_document_count": 0,
+      "evidence_reference_count": 0,
+      "placeholder_claim": true,
+      "research_decision": "proceed",
+      "primary_source_status": "verified",
+      "uncertainty_count": 0,
+      "visual_fact_count": 0,
+      "claims_cited": {
+        "claim_1": 33
+      },
+      "unknown_claim_ids": [],
+      "quality_score": 81.7,
+      "quality_mean_matches": true,
+      "rubric_dimensions": [
+        "hook_clarity",
+        "curiosity",
+        "mechanism_clarity",
+        "narrative_progression",
+        "payoff",
+        "global_english_readability",
+        "visual_feasibility",
+        "originality",
+        "scientific_fidelity"
+      ],
+      "quality_status": "COMPLETED",
+      "reviewer_model": "gpt-4o",
+      "quality_recommendations": [
+        "Provide a brief explanation of how far-infrared technology works to enhance mechanism clarity.",
+        "Include specific examples of cosmic phenomena PRIMA will explore to strengthen the payoff.",
+        "Ensure visual scenes are achievable with current CGI technology to maintain feasibility."
+      ],
+      "rubric": {
+        "hook_clarity": 85.0,
+        "curiosity": 90.0,
+        "mechanism_clarity": 75.0,
+        "narrative_progression": 80.0,
+        "payoff": 80.0,
+        "global_english_readability": 85.0,
+        "visual_feasibility": 80.0,
+        "originality": 75.0,
+        "scientific_fidelity": 85.0
+      },
+      "validation_status": "VALID",
+      "machine_valid": true,
+      "factual_audit_status": "PASS",
+      "evidence_layer": {
+        "name": "Evidence Excerpts",
+        "status": "PASS",
+        "passed": true,
+        "summary": "All citations verified as EXACT or NORMALIZED_EXACT",
+        "issues": []
+      },
+      "production_valid": false,
+      "requires_human_review": true,
+      "usage": {
+        "total_input_tokens": 0,
+        "total_cached_tokens": 0,
+        "total_output_tokens": 0,
+        "total_calls": 0,
+        "estimated_cost_usd": 0.0,
+        "cost_basis": "Aggregated from OpenAI usage records; dated token pricing.",
+        "is_fixture_simulation": false,
+        "calls": []
+      },
+      "provider_results_count": 0,
+      "usage_summary_count": 0,
+      "created_equals_completed": true,
+      "created_at": "2026-09-24T18:07:59.884478Z",
+      "routing_mode": "agent",
+      "trace_count": 6,
+      "trace_rejected": 4,
+      "trace_rejections": [
+        "LLM proposed invalid action (Target version mismatch for research_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for hook_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for script_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for storyboard_v: expected 0, got 1); fell back to policy default."
+      ],
+      "trace_versions_unchanged": true,
+      "trace_budget_units": 6,
+      "trace_actions": [
+        "FOCUSED_RESEARCH",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "REQUIRED_REVIEW",
+        "RECOMMEND_COMPLETION"
+      ],
+      "rewrite_history_count": 0,
+      "script_versions": {
+        "payload": "variant_1",
+        "chosen_variant": "variant_1",
+        "scenes": [
+          "v1"
+        ]
+      },
+      "export_receipt": {
+        "project_id": "proj_cand_272df72ef6c2a546_20260924_180711",
+        "candidate_id": "cand_272df72ef6c2a546",
+        "run_id": "run_default",
+        "exported_at": "",
+        "is_demo": false,
+        "status": "COMPLETED"
+      },
+      "selected_hook": "NASA's new telescope sees where human eyes fail.",
+      "narration": "NASA's new telescope sees where human eyes fail. Meet PRIMA, a far-infrared telescope unlocking secrets of the cosmos. This new class of space missions dives into mysteries of the universe's history and evolution. Far-infrared technology reveals hidden phenomena, from star formation to galactic cores. PRIMA represents NASA's next leap forward in understanding cosmic wonders."
+    },
+    {
+      "path": "proj_cand_51f9967852244214_20260924_203009",
+      "candidate_id": "cand_51f9967852244214",
+      "project_id": "proj_cand_51f9967852244214_20260924_203009",
+      "title": "Euclid Quick Data Release (Q1): Disc breaks highlight the structural evolution of galaxies through time",
+      "source": "arxiv_astrophysics",
+      "url": "https://arxiv.org/abs/2609.26877",
+      "category": "space",
+      "origin_mode": "live",
+      "candidate_status": "discovered",
+      "source_metadata": [
+        {
+          "academic_filter": {
+            "config_version": "1.0",
+            "decision": "needs_review",
+            "matched_negative": [
+              "parameter"
+            ],
+            "matched_positive": [],
+            "mode": "soft",
+            "passed": true,
+            "reason": "Needs review: abstract/theoretical signals (parameter) without matching visual keywords.",
+            "score_modifier": -15.0
+          },
+          "feed_name": "arxiv_astrophysics",
+          "source_priority": 3,
+          "source_type": "preprint"
+        }
+      ],
+      "required_files_present": true,
+      "json_files": 8,
+      "all_top_level_candidate_ids_match": true,
+      "all_top_level_project_ids_match": true,
+      "brief_candidate_id_matches": true,
+      "hook_export_matches": true,
+      "hook_opens_narration": true,
+      "chosen_variant_text_matches": true,
+      "joined_beats_match": true,
+      "teleprompter_matches": true,
+      "scene_markdown_count_matches": true,
+      "hook_count": 5,
+      "script_variant_count": 2,
+      "chosen_variant_id": "variant_1",
+      "variant_evaluations": [
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_1",
+          "narrative_flow_score": 85.0,
+          "factual_integration_score": 90.0,
+          "pacing_score": 80.0,
+          "payoff_delivery_score": 85.0,
+          "composite_score": 85.0,
+          "critique": "Variant 1 effectively builds a narrative around the awe of cosmic evolution, smoothly transitioning from the concept of disc breaks to the impact of Euclid's data. The factual integration is strong, with clear explanations of the types of disc breaks and their significance. The pacing is slightly dense but manageable within the target duration. The payoff is well-delivered, linking the evolution of galaxies to the observed disc break patterns."
+        },
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_2",
+          "narrative_flow_score": 80.0,
+          "factual_integration_score": 85.0,
+          "pacing_score": 85.0,
+          "payoff_delivery_score": 80.0,
+          "composite_score": 82.5,
+          "critique": "Variant 2 focuses on the mechanics of disc break analysis, providing a clear and concise explanation of the process. The narrative flow is logical, but slightly less engaging than Variant 1. Factual integration is accurate, though the explanation of disc break types is less detailed. The pacing is well-suited for the duration, but the payoff is less impactful, as it doesn't fully explore the implications of the findings."
+        }
+      ],
+      "word_count": 82,
+      "whitespace_word_count": 81,
+      "punctuation_split_token_count": 83,
+      "preferred_word_bounds": [
+        65,
+        90
+      ],
+      "duration": 31.74,
+      "target_duration": 35,
+      "duration_matches_word_math": true,
+      "scenes": 9,
+      "reused_scenes": 0,
+      "scene_checks": [
+        {
+          "scene_id": 1,
+          "trigger": "How do ancient galaxies",
+          "char_span": [
+            0,
+            24
+          ],
+          "span_text": "How do ancient galaxies ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            0,
+            3
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.55
+        },
+        {
+          "scene_id": 2,
+          "trigger": "reveal their hidden past",
+          "char_span": [
+            24,
+            70
+          ],
+          "span_text": "reveal their hidden past through disc breaks? ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            4,
+            10
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.71
+        },
+        {
+          "scene_id": 3,
+          "trigger": "Disc breaks are changes",
+          "char_span": [
+            70,
+            141
+          ],
+          "span_text": "Disc breaks are changes in the light profile of galaxy discs, encoding ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            11,
+            22
+          ],
+          "estimated_span_seconds_at_155_wpm": 4.65
+        },
+        {
+          "scene_id": 4,
+          "trigger": "secrets of their formation",
+          "char_span": [
+            141,
+            196
+          ],
+          "span_text": "secrets of their formation and growth. Until recently, ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            23,
+            30
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.1
+        },
+        {
+          "scene_id": 5,
+          "trigger": "studying these breaks across",
+          "char_span": [
+            196,
+            250
+          ],
+          "span_text": "studying these breaks across cosmic time was limited. ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            31,
+            38
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.1
+        },
+        {
+          "scene_id": 6,
+          "trigger": "Euclid's deep space data",
+          "char_span": [
+            250,
+            309
+          ],
+          "span_text": "Euclid's deep space data changes that. Euclid reveals that ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            39,
+            47
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.48
+        },
+        {
+          "scene_id": 7,
+          "trigger": "Type II disc breaks",
+          "char_span": [
+            309,
+            352
+          ],
+          "span_text": "Type II disc breaks dominate nearby, while ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            48,
+            54
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.71
+        },
+        {
+          "scene_id": 8,
+          "trigger": "Types III and II+III",
+          "char_span": [
+            352,
+            439
+          ],
+          "span_text": "Types III and II+III grow more common in the distant past. This pattern shows galaxies ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            55,
+            70
+          ],
+          "estimated_span_seconds_at_155_wpm": 6.19
+        },
+        {
+          "scene_id": 9,
+          "trigger": "evolving from environmental influences",
+          "char_span": [
+            439,
+            523
+          ],
+          "span_text": "evolving from environmental influences to internal processes over billions of years.",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            71,
+            81
+          ],
+          "estimated_span_seconds_at_155_wpm": 4.26
+        }
+      ],
+      "scene_char_spans_contiguous": true,
+      "scene_char_spans_cover_narration": true,
+      "scene_token_spans_contiguous": true,
+      "depiction_types": {
+        "conceptual_visualization": 5,
+        "technical_diagram": 1,
+        "operational_hardware": 1,
+        "speculative_future": 2
+      },
+      "scene_cautions": {
+        "Illustrative narrative framing, not observational data.": 9
+      },
+      "focus_points": {
+        "center": 9
+      },
+      "all_json_negative_prompts_null": true,
+      "claim_count": 1,
+      "source_document_count": 0,
+      "evidence_reference_count": 0,
+      "placeholder_claim": true,
+      "research_decision": "proceed",
+      "primary_source_status": "verified",
+      "uncertainty_count": 0,
+      "visual_fact_count": 0,
+      "claims_cited": {
+        "claim_1": 36
+      },
+      "unknown_claim_ids": [],
+      "quality_score": 81.7,
+      "quality_mean_matches": true,
+      "rubric_dimensions": [
+        "hook_clarity",
+        "curiosity",
+        "mechanism_clarity",
+        "narrative_progression",
+        "payoff",
+        "global_english_readability",
+        "visual_feasibility",
+        "originality",
+        "scientific_fidelity"
+      ],
+      "quality_status": "COMPLETED",
+      "reviewer_model": "gpt-4o",
+      "quality_recommendations": [
+        "Simplify the explanation of disc breaks to enhance understanding for a general audience.",
+        "Ensure all scientific terms are clearly defined or simplified to improve global readability."
+      ],
+      "rubric": {
+        "hook_clarity": 85.0,
+        "curiosity": 90.0,
+        "mechanism_clarity": 75.0,
+        "narrative_progression": 80.0,
+        "payoff": 85.0,
+        "global_english_readability": 80.0,
+        "visual_feasibility": 80.0,
+        "originality": 75.0,
+        "scientific_fidelity": 85.0
+      },
+      "validation_status": "VALID",
+      "machine_valid": true,
+      "factual_audit_status": "PASS",
+      "evidence_layer": {
+        "name": "Evidence Excerpts",
+        "status": "PASS",
+        "passed": true,
+        "summary": "All citations verified as EXACT or NORMALIZED_EXACT",
+        "issues": []
+      },
+      "production_valid": false,
+      "requires_human_review": true,
+      "usage": {
+        "total_input_tokens": 0,
+        "total_cached_tokens": 0,
+        "total_output_tokens": 0,
+        "total_calls": 0,
+        "estimated_cost_usd": 0.0,
+        "cost_basis": "Aggregated from OpenAI usage records; dated token pricing.",
+        "is_fixture_simulation": false,
+        "calls": []
+      },
+      "provider_results_count": 0,
+      "usage_summary_count": 0,
+      "created_equals_completed": true,
+      "created_at": "2026-09-24T20:30:50.094404Z",
+      "routing_mode": "agent",
+      "trace_count": 6,
+      "trace_rejected": 4,
+      "trace_rejections": [
+        "LLM proposed invalid action (Target version mismatch for research_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for hook_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for script_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for storyboard_v: expected 0, got 1); fell back to policy default."
+      ],
+      "trace_versions_unchanged": true,
+      "trace_budget_units": 6,
+      "trace_actions": [
+        "FOCUSED_RESEARCH",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "REQUIRED_REVIEW",
+        "RECOMMEND_COMPLETION"
+      ],
+      "rewrite_history_count": 0,
+      "script_versions": {
+        "payload": "variant_1",
+        "chosen_variant": "variant_1",
+        "scenes": [
+          "v1"
+        ]
+      },
+      "export_receipt": {
+        "project_id": "proj_cand_51f9967852244214_20260924_203009",
+        "candidate_id": "cand_51f9967852244214",
+        "run_id": "run_default",
+        "exported_at": "",
+        "is_demo": false,
+        "status": "COMPLETED"
+      },
+      "selected_hook": "How do ancient galaxies reveal their hidden past through disc breaks?",
+      "narration": "How do ancient galaxies reveal their hidden past through disc breaks? Disc breaks are changes in the light profile of galaxy discs, encoding secrets of their formation and growth. Until recently, studying these breaks across cosmic time was limited. Euclid's deep space data changes that. Euclid reveals that Type II disc breaks dominate nearby, while Types III and II+III grow more common in the distant past. This pattern shows galaxies evolving from environmental influences to internal processes over billions of years."
+    },
+    {
+      "path": "proj_cand_5b9aa6d513fb0655_20260924_202700",
+      "candidate_id": "cand_5b9aa6d513fb0655",
+      "project_id": "proj_cand_5b9aa6d513fb0655_20260924_202700",
+      "title": "SoLiD26: A First Principles Solid-Liquid Interface Dataset for Machine-learned Interatomic Potentials",
+      "source": "arxiv_materials",
+      "url": "https://arxiv.org/abs/2609.28013",
+      "category": "future_science",
+      "origin_mode": "live",
+      "candidate_status": "discovered",
+      "source_metadata": [
+        {
+          "academic_filter": {
+            "config_version": "1.0",
+            "decision": "low_information",
+            "matched_negative": [],
+            "matched_positive": [],
+            "mode": "soft",
+            "passed": true,
+            "reason": "Low information: no positive visual signals found in title or abstract; flagged for review.",
+            "score_modifier": 0.0
+          },
+          "feed_name": "arxiv_materials",
+          "source_priority": 3,
+          "source_type": "preprint"
+        }
+      ],
+      "required_files_present": true,
+      "json_files": 8,
+      "all_top_level_candidate_ids_match": true,
+      "all_top_level_project_ids_match": true,
+      "brief_candidate_id_matches": true,
+      "hook_export_matches": true,
+      "hook_opens_narration": true,
+      "chosen_variant_text_matches": true,
+      "joined_beats_match": true,
+      "teleprompter_matches": true,
+      "scene_markdown_count_matches": true,
+      "hook_count": 5,
+      "script_variant_count": 2,
+      "chosen_variant_id": "variant_1",
+      "variant_evaluations": [
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_1",
+          "narrative_flow_score": 85.0,
+          "factual_integration_score": 90.0,
+          "pacing_score": 80.0,
+          "payoff_delivery_score": 85.0,
+          "composite_score": 85.0,
+          "critique": "Variant 1 effectively introduces SoLiD26 with a focus on its scale and potential impact. The narrative flows smoothly from the hook to the payoff, emphasizing the dataset's size and its implications for machine-learning models. The factual integration is strong, with accurate details about the dataset's composition and potential applications. The pacing is slightly fast but still manages to convey the essential information within the time limit. The payoff is well-delivered, aligning with the promised impact on interatomic potential research."
+        },
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_2",
+          "narrative_flow_score": 80.0,
+          "factual_integration_score": 85.0,
+          "pacing_score": 85.0,
+          "payoff_delivery_score": 80.0,
+          "composite_score": 82.5,
+          "critique": "Variant 2 presents SoLiD26 with a focus on the engineering and methodological aspects. The narrative is coherent, but the transition from the dataset's creation to its potential impact is less fluid than in Variant 1. The factual integration is good, highlighting the first-principles methods, but it lacks the specific details about the dataset's scale. The pacing is appropriate, and the payoff is delivered, though it feels slightly less impactful due to the broader focus on material science rather than specific breakthroughs."
+        }
+      ],
+      "word_count": 57,
+      "whitespace_word_count": 54,
+      "punctuation_split_token_count": 58,
+      "preferred_word_bounds": [
+        65,
+        90
+      ],
+      "duration": 22.06,
+      "target_duration": 35,
+      "duration_matches_word_math": true,
+      "scenes": 6,
+      "reused_scenes": 0,
+      "scene_checks": [
+        {
+          "scene_id": 1,
+          "trigger": "Could a new dataset",
+          "char_span": [
+            0,
+            91
+          ],
+          "span_text": "Could a new dataset revolutionize solid-liquid interaction studies? Introducing SoLiD26, a ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            0,
+            11
+          ],
+          "estimated_span_seconds_at_155_wpm": 4.65
+        },
+        {
+          "scene_id": 2,
+          "trigger": "monumental dataset containing",
+          "char_span": [
+            91,
+            184
+          ],
+          "span_text": "monumental dataset containing 15.4 million atomic structures. These structures, derived from ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            12,
+            22
+          ],
+          "estimated_span_seconds_at_155_wpm": 4.26
+        },
+        {
+          "scene_id": 3,
+          "trigger": "advanced simulations, cover interactions",
+          "char_span": [
+            184,
+            272
+          ],
+          "span_text": "advanced simulations, cover interactions across 15 chemical elements. SoLiD26 is set to ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            23,
+            34
+          ],
+          "estimated_span_seconds_at_155_wpm": 4.65
+        },
+        {
+          "scene_id": 4,
+          "trigger": "transform how we train",
+          "char_span": [
+            272,
+            323
+          ],
+          "span_text": "transform how we train machine-learning models for ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            35,
+            42
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.1
+        },
+        {
+          "scene_id": 5,
+          "trigger": "solid-liquid interfaces. This could",
+          "char_span": [
+            323,
+            367
+          ],
+          "span_text": "solid-liquid interfaces. This could lead to ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            43,
+            49
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.71
+        },
+        {
+          "scene_id": 6,
+          "trigger": "breakthroughs in fields like",
+          "char_span": [
+            367,
+            427
+          ],
+          "span_text": "breakthroughs in fields like electrochemistry and catalysis.",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            50,
+            56
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.71
+        }
+      ],
+      "scene_char_spans_contiguous": true,
+      "scene_char_spans_cover_narration": true,
+      "scene_token_spans_contiguous": true,
+      "depiction_types": {
+        "conceptual_visualization": 4,
+        "speculative_future": 2
+      },
+      "scene_cautions": {
+        "Illustrative narrative framing, not observational data.": 6
+      },
+      "focus_points": {
+        "center": 4,
+        "top": 1,
+        "bottom": 1
+      },
+      "all_json_negative_prompts_null": true,
+      "claim_count": 1,
+      "source_document_count": 0,
+      "evidence_reference_count": 0,
+      "placeholder_claim": true,
+      "research_decision": "proceed",
+      "primary_source_status": "verified",
+      "uncertainty_count": 0,
+      "visual_fact_count": 0,
+      "claims_cited": {
+        "claim_1": 30
+      },
+      "unknown_claim_ids": [],
+      "quality_score": 77.2,
+      "quality_mean_matches": true,
+      "rubric_dimensions": [
+        "hook_clarity",
+        "curiosity",
+        "mechanism_clarity",
+        "narrative_progression",
+        "payoff",
+        "global_english_readability",
+        "visual_feasibility",
+        "originality",
+        "scientific_fidelity"
+      ],
+      "quality_status": "COMPLETED",
+      "reviewer_model": "gpt-4o",
+      "quality_recommendations": [
+        "Provide more detail on how the dataset specifically aids in training machine-learning models.",
+        "Enhance transitions between scenes for smoother narrative progression.",
+        "Emphasize the potential impact of the dataset more strongly in the payoff.",
+        "Consider including caveats about current limitations of the dataset's applications."
+      ],
+      "rubric": {
+        "hook_clarity": 85.0,
+        "curiosity": 80.0,
+        "mechanism_clarity": 75.0,
+        "narrative_progression": 70.0,
+        "payoff": 75.0,
+        "global_english_readability": 80.0,
+        "visual_feasibility": 70.0,
+        "originality": 80.0,
+        "scientific_fidelity": 80.0
+      },
+      "validation_status": "VALID",
+      "machine_valid": true,
+      "factual_audit_status": "PASS",
+      "evidence_layer": {
+        "name": "Evidence Excerpts",
+        "status": "PASS",
+        "passed": true,
+        "summary": "All citations verified as EXACT or NORMALIZED_EXACT",
+        "issues": []
+      },
+      "production_valid": false,
+      "requires_human_review": true,
+      "usage": {
+        "total_input_tokens": 0,
+        "total_cached_tokens": 0,
+        "total_output_tokens": 0,
+        "total_calls": 0,
+        "estimated_cost_usd": 0.0,
+        "cost_basis": "Aggregated from OpenAI usage records; dated token pricing.",
+        "is_fixture_simulation": false,
+        "calls": []
+      },
+      "provider_results_count": 0,
+      "usage_summary_count": 0,
+      "created_equals_completed": true,
+      "created_at": "2026-09-24T20:27:45.789068Z",
+      "routing_mode": "agent",
+      "trace_count": 6,
+      "trace_rejected": 4,
+      "trace_rejections": [
+        "LLM proposed invalid action (Target version mismatch for research_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for hook_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for script_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for storyboard_v: expected 0, got 1); fell back to policy default."
+      ],
+      "trace_versions_unchanged": true,
+      "trace_budget_units": 6,
+      "trace_actions": [
+        "FOCUSED_RESEARCH",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "REQUIRED_REVIEW",
+        "RECOMMEND_COMPLETION"
+      ],
+      "rewrite_history_count": 0,
+      "script_versions": {
+        "payload": "variant_1",
+        "chosen_variant": "variant_1",
+        "scenes": [
+          "v1"
+        ]
+      },
+      "export_receipt": {
+        "project_id": "proj_cand_5b9aa6d513fb0655_20260924_202700",
+        "candidate_id": "cand_5b9aa6d513fb0655",
+        "run_id": "run_default",
+        "exported_at": "",
+        "is_demo": false,
+        "status": "COMPLETED"
+      },
+      "selected_hook": "Could a new dataset revolutionize solid-liquid interaction studies?",
+      "narration": "Could a new dataset revolutionize solid-liquid interaction studies? Introducing SoLiD26, a monumental dataset containing 15.4 million atomic structures. These structures, derived from advanced simulations, cover interactions across 15 chemical elements. SoLiD26 is set to transform how we train machine-learning models for solid-liquid interfaces. This could lead to breakthroughs in fields like electrochemistry and catalysis."
+    },
+    {
+      "path": "proj_cand_6b99d3ba0cb19611_20260924_180839",
+      "candidate_id": "cand_6b99d3ba0cb19611",
+      "project_id": "proj_cand_6b99d3ba0cb19611_20260924_180839",
+      "title": "Hubble's superbubble scene",
+      "source": "esa_space_science",
+      "url": "https://www.esa.int/ESA_Multimedia/Images/2026/09/Hubble_s_superbubble_scene",
+      "category": "space",
+      "origin_mode": "live",
+      "candidate_status": "discovered",
+      "source_metadata": [
+        {
+          "academic_filter": {
+            "config_version": "1.0",
+            "decision": "not_applicable",
+            "matched_negative": [],
+            "matched_positive": [],
+            "mode": "soft",
+            "passed": true,
+            "reason": "Non-academic feed; academic triage not applied.",
+            "score_modifier": 0.0
+          },
+          "feed_name": "esa_space_science",
+          "source_priority": 2,
+          "source_type": "institutional_release"
+        },
+        {
+          "feed_name": "esa_space_science",
+          "source_type": "institutional_release",
+          "source_priority": 2,
+          "entry_id": "e0ca2826f898c16a441623f95ebcdcd0"
+        },
+        {}
+      ],
+      "required_files_present": true,
+      "json_files": 8,
+      "all_top_level_candidate_ids_match": true,
+      "all_top_level_project_ids_match": true,
+      "brief_candidate_id_matches": true,
+      "hook_export_matches": true,
+      "hook_opens_narration": true,
+      "chosen_variant_text_matches": true,
+      "joined_beats_match": true,
+      "teleprompter_matches": true,
+      "scene_markdown_count_matches": true,
+      "hook_count": 5,
+      "script_variant_count": 2,
+      "chosen_variant_id": "variant_1",
+      "variant_evaluations": [
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_1",
+          "narrative_flow_score": 85.0,
+          "factual_integration_score": 90.0,
+          "pacing_score": 85.0,
+          "payoff_delivery_score": 90.0,
+          "composite_score": 87.5,
+          "critique": "Variant 1 effectively captures the awe and scale of superbubbles, smoothly transitioning from the hook to the specifics of N44. The factual content is well-integrated, providing a clear explanation of the processes involved in superbubble formation and their significance. The pacing is appropriate for the 35-second target, and the payoff is well-delivered, aligning with the promised exploration of superbubbles."
+        },
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_2",
+          "narrative_flow_score": 80.0,
+          "factual_integration_score": 85.0,
+          "pacing_score": 80.0,
+          "payoff_delivery_score": 85.0,
+          "composite_score": 82.5,
+          "critique": "Variant 2 focuses on the engineering and observational capabilities of the Hubble telescope, offering a detailed look at star formation processes. While informative, the narrative flow is slightly less smooth, with a more technical focus that may not fully capitalize on the awe-inspiring aspect of superbubbles. The pacing is slightly rushed, and the payoff, while informative, feels more technical than exploratory."
+        }
+      ],
+      "word_count": 90,
+      "whitespace_word_count": 87,
+      "punctuation_split_token_count": 91,
+      "preferred_word_bounds": [
+        65,
+        90
+      ],
+      "duration": 34.84,
+      "target_duration": 35,
+      "duration_matches_word_math": true,
+      "scenes": 9,
+      "reused_scenes": 0,
+      "scene_checks": [
+        {
+          "scene_id": 1,
+          "trigger": "In the universe, some",
+          "char_span": [
+            0,
+            22
+          ],
+          "span_text": "In the universe, some ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            0,
+            3
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.55
+        },
+        {
+          "scene_id": 2,
+          "trigger": "bubbles are a million",
+          "char_span": [
+            22,
+            71
+          ],
+          "span_text": "bubbles are a million times larger than our sun! ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            4,
+            12
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.48
+        },
+        {
+          "scene_id": 3,
+          "trigger": "Captured by the Hubble",
+          "char_span": [
+            71,
+            144
+          ],
+          "span_text": "Captured by the Hubble telescope, these colossal formations are known as ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            13,
+            23
+          ],
+          "estimated_span_seconds_at_155_wpm": 4.26
+        },
+        {
+          "scene_id": 4,
+          "trigger": "superbubbles, and they span",
+          "char_span": [
+            144,
+            219
+          ],
+          "span_text": "superbubbles, and they span hundreds of light-years. One such superbubble, ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            24,
+            34
+          ],
+          "estimated_span_seconds_at_155_wpm": 4.26
+        },
+        {
+          "scene_id": 5,
+          "trigger": "N44, lies in the",
+          "char_span": [
+            219,
+            286
+          ],
+          "span_text": "N44, lies in the Large Magellanic Cloud, a neighboring galaxy only ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            35,
+            45
+          ],
+          "estimated_span_seconds_at_155_wpm": 4.26
+        },
+        {
+          "scene_id": 6,
+          "trigger": "160,000 light-years away",
+          "char_span": [
+            286,
+            400
+          ],
+          "span_text": "160,000 light-years away. This vast void was carved by powerful stellar winds and explosive supernovae, revealing ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            46,
+            63
+          ],
+          "estimated_span_seconds_at_155_wpm": 6.97
+        },
+        {
+          "scene_id": 7,
+          "trigger": "new stars forming in",
+          "char_span": [
+            400,
+            447
+          ],
+          "span_text": "new stars forming in its compressed gas shell. ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            64,
+            71
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.1
+        },
+        {
+          "scene_id": 8,
+          "trigger": "Hubble’s keen eye allows",
+          "char_span": [
+            447,
+            509
+          ],
+          "span_text": "Hubble’s keen eye allows scientists to study these new stars, ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            72,
+            81
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.87
+        },
+        {
+          "scene_id": 9,
+          "trigger": "unlocking secrets about stellar",
+          "char_span": [
+            509,
+            565
+          ],
+          "span_text": "unlocking secrets about stellar birth across the cosmos.",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            82,
+            89
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.1
+        }
+      ],
+      "scene_char_spans_contiguous": true,
+      "scene_char_spans_cover_narration": true,
+      "scene_token_spans_contiguous": true,
+      "depiction_types": {
+        "conceptual_visualization": 7,
+        "operational_hardware": 2
+      },
+      "scene_cautions": {
+        "Illustrative narrative framing, not observational data.": 2
+      },
+      "focus_points": {
+        "center": 8,
+        "top": 1
+      },
+      "all_json_negative_prompts_null": true,
+      "claim_count": 1,
+      "source_document_count": 0,
+      "evidence_reference_count": 0,
+      "placeholder_claim": true,
+      "research_decision": "proceed",
+      "primary_source_status": "verified",
+      "uncertainty_count": 0,
+      "visual_fact_count": 0,
+      "claims_cited": {
+        "claim_1": 33
+      },
+      "unknown_claim_ids": [],
+      "quality_score": 82.8,
+      "quality_mean_matches": true,
+      "rubric_dimensions": [
+        "hook_clarity",
+        "curiosity",
+        "mechanism_clarity",
+        "narrative_progression",
+        "payoff",
+        "global_english_readability",
+        "visual_feasibility",
+        "originality",
+        "scientific_fidelity"
+      ],
+      "quality_status": "COMPLETED",
+      "reviewer_model": "gpt-4o",
+      "quality_recommendations": [
+        "Clarify terms like 'supernovae' and 'stellar winds' for a broader audience.",
+        "Ensure visual scenes are achievable with available CGI technology.",
+        "Consider adding a brief explanation of how Hubble captures these images."
+      ],
+      "rubric": {
+        "hook_clarity": 85.0,
+        "curiosity": 90.0,
+        "mechanism_clarity": 75.0,
+        "narrative_progression": 80.0,
+        "payoff": 85.0,
+        "global_english_readability": 80.0,
+        "visual_feasibility": 80.0,
+        "originality": 85.0,
+        "scientific_fidelity": 85.0
+      },
+      "validation_status": "VALID",
+      "machine_valid": true,
+      "factual_audit_status": "PASS",
+      "evidence_layer": {
+        "name": "Evidence Excerpts",
+        "status": "PASS",
+        "passed": true,
+        "summary": "All citations verified as EXACT or NORMALIZED_EXACT",
+        "issues": []
+      },
+      "production_valid": false,
+      "requires_human_review": true,
+      "usage": {
+        "total_input_tokens": 0,
+        "total_cached_tokens": 0,
+        "total_output_tokens": 0,
+        "total_calls": 0,
+        "estimated_cost_usd": 0.0,
+        "cost_basis": "Aggregated from OpenAI usage records; dated token pricing.",
+        "is_fixture_simulation": false,
+        "calls": []
+      },
+      "provider_results_count": 0,
+      "usage_summary_count": 0,
+      "created_equals_completed": true,
+      "created_at": "2026-09-24T18:09:24.027311Z",
+      "routing_mode": "agent",
+      "trace_count": 6,
+      "trace_rejected": 4,
+      "trace_rejections": [
+        "LLM proposed invalid action (Target version mismatch for research_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for hook_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for script_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for storyboard_v: expected 0, got 1); fell back to policy default."
+      ],
+      "trace_versions_unchanged": true,
+      "trace_budget_units": 6,
+      "trace_actions": [
+        "FOCUSED_RESEARCH",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "REQUIRED_REVIEW",
+        "RECOMMEND_COMPLETION"
+      ],
+      "rewrite_history_count": 0,
+      "script_versions": {
+        "payload": "variant_1",
+        "chosen_variant": "variant_1",
+        "scenes": [
+          "v1"
+        ]
+      },
+      "export_receipt": {
+        "project_id": "proj_cand_6b99d3ba0cb19611_20260924_180839",
+        "candidate_id": "cand_6b99d3ba0cb19611",
+        "run_id": "run_default",
+        "exported_at": "",
+        "is_demo": false,
+        "status": "COMPLETED"
+      },
+      "selected_hook": "In the universe, some bubbles are a million times larger than our sun!",
+      "narration": "In the universe, some bubbles are a million times larger than our sun! Captured by the Hubble telescope, these colossal formations are known as superbubbles, and they span hundreds of light-years. One such superbubble, N44, lies in the Large Magellanic Cloud, a neighboring galaxy only 160,000 light-years away. This vast void was carved by powerful stellar winds and explosive supernovae, revealing new stars forming in its compressed gas shell. Hubble’s keen eye allows scientists to study these new stars, unlocking secrets about stellar birth across the cosmos."
+    },
+    {
+      "path": "proj_cand_8f4297cd0bc3901a_20260924_181008",
+      "candidate_id": "cand_8f4297cd0bc3901a",
+      "project_id": "proj_cand_8f4297cd0bc3901a_20260924_181008",
+      "title": "The Roadmap of Inorganic Computational Materials Databases: Capabilities, Credibility, Coverage, and the Open Frontier",
+      "source": "arxiv_materials",
+      "url": "https://arxiv.org/abs/2609.19833",
+      "category": "future_science",
+      "origin_mode": "live",
+      "candidate_status": "discovered",
+      "source_metadata": [
+        {
+          "feed_name": "arxiv_materials",
+          "source_type": "preprint",
+          "source_priority": 3,
+          "academic_filter": {
+            "decision": "needs_review",
+            "passed": true,
+            "score_modifier": 5.0,
+            "matched_positive": [
+              "thermal"
+            ],
+            "matched_negative": [
+              "parameter"
+            ],
+            "reason": "Needs review (mixed signals): positive visual signals (thermal) present alongside abstract terms (parameter).",
+            "config_version": "1.0",
+            "mode": "soft"
+          }
+        },
+        {}
+      ],
+      "required_files_present": true,
+      "json_files": 8,
+      "all_top_level_candidate_ids_match": true,
+      "all_top_level_project_ids_match": true,
+      "brief_candidate_id_matches": true,
+      "hook_export_matches": true,
+      "hook_opens_narration": true,
+      "chosen_variant_text_matches": true,
+      "joined_beats_match": true,
+      "teleprompter_matches": true,
+      "scene_markdown_count_matches": true,
+      "hook_count": 5,
+      "script_variant_count": 2,
+      "chosen_variant_id": "variant_1",
+      "variant_evaluations": [
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_1",
+          "narrative_flow_score": 85.0,
+          "factual_integration_score": 90.0,
+          "pacing_score": 80.0,
+          "payoff_delivery_score": 85.0,
+          "composite_score": 85.0,
+          "critique": "Variant 1 effectively introduces the concept of computational databases in material science and highlights the uneven growth in data coverage. It smoothly transitions from the current state to future opportunities, maintaining a clear focus on the scientific potential. The factual integration is strong, with accurate references to specific properties. The pacing is slightly fast but still manageable within the target duration. The payoff is delivered by emphasizing the transformative potential of expanding database coverage."
+        },
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_2",
+          "narrative_flow_score": 80.0,
+          "factual_integration_score": 85.0,
+          "pacing_score": 85.0,
+          "payoff_delivery_score": 80.0,
+          "composite_score": 82.5,
+          "critique": "Variant 2 focuses on the economic and technological challenges of computational databases. It presents a clear narrative about the cost and complexity of computing certain properties. The factual integration is solid, though slightly less detailed than Variant 1. The pacing is appropriate for the duration, and the payoff is delivered by discussing the potential for new discoveries. However, it lacks the same level of emphasis on the open frontier as Variant 1."
+        }
+      ],
+      "word_count": 76,
+      "whitespace_word_count": 75,
+      "punctuation_split_token_count": 77,
+      "preferred_word_bounds": [
+        65,
+        90
+      ],
+      "duration": 29.42,
+      "target_duration": 35,
+      "duration_matches_word_math": true,
+      "scenes": 8,
+      "reused_scenes": 0,
+      "scene_checks": [
+        {
+          "scene_id": 1,
+          "trigger": "A hidden frontier in",
+          "char_span": [
+            0,
+            21
+          ],
+          "span_text": "A hidden frontier in ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            0,
+            3
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.55
+        },
+        {
+          "scene_id": 2,
+          "trigger": "material science is being",
+          "char_span": [
+            21,
+            79
+          ],
+          "span_text": "material science is being mapped right now. Computational ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            4,
+            11
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.1
+        },
+        {
+          "scene_id": 3,
+          "trigger": "databases are pivotal for",
+          "char_span": [
+            79,
+            192
+          ],
+          "span_text": "databases are pivotal for discovering new inorganic materials, but their growth is uneven. While some properties ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            12,
+            27
+          ],
+          "estimated_span_seconds_at_155_wpm": 6.19
+        },
+        {
+          "scene_id": 4,
+          "trigger": "like elasticity are well-covered",
+          "char_span": [
+            192,
+            234
+          ],
+          "span_text": "like elasticity are well-covered, others, ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            28,
+            33
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.32
+        },
+        {
+          "scene_id": 5,
+          "trigger": "like thermal conductivity and",
+          "char_span": [
+            234,
+            283
+          ],
+          "span_text": "like thermal conductivity and quantum transport, ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            34,
+            39
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.32
+        },
+        {
+          "scene_id": 6,
+          "trigger": "lack comprehensive databases",
+          "char_span": [
+            283,
+            313
+          ],
+          "span_text": "lack comprehensive databases. ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            40,
+            42
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.16
+        },
+        {
+          "scene_id": 7,
+          "trigger": "These gaps in data",
+          "char_span": [
+            313,
+            341
+          ],
+          "span_text": "These gaps in data coverage ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            43,
+            47
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.94
+        },
+        {
+          "scene_id": 8,
+          "trigger": "define the next decade’s",
+          "char_span": [
+            341,
+            558
+          ],
+          "span_text": "define the next decade’s scientific opportunities, pushing the boundaries of material science. By expanding database coverage, we can unlock new technological advancements and transform our understanding of materials.",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            48,
+            75
+          ],
+          "estimated_span_seconds_at_155_wpm": 10.84
+        }
+      ],
+      "scene_char_spans_contiguous": true,
+      "scene_char_spans_cover_narration": true,
+      "scene_token_spans_contiguous": true,
+      "depiction_types": {
+        "conceptual_visualization": 8
+      },
+      "scene_cautions": {
+        "Illustrative narrative framing, not observational data.": 8
+      },
+      "focus_points": {
+        "center": 8
+      },
+      "all_json_negative_prompts_null": true,
+      "claim_count": 1,
+      "source_document_count": 0,
+      "evidence_reference_count": 0,
+      "placeholder_claim": true,
+      "research_decision": "proceed",
+      "primary_source_status": "verified",
+      "uncertainty_count": 0,
+      "visual_fact_count": 0,
+      "claims_cited": {
+        "claim_1": 35
+      },
+      "unknown_claim_ids": [],
+      "quality_score": 76.7,
+      "quality_mean_matches": true,
+      "rubric_dimensions": [
+        "hook_clarity",
+        "curiosity",
+        "mechanism_clarity",
+        "narrative_progression",
+        "payoff",
+        "global_english_readability",
+        "visual_feasibility",
+        "originality",
+        "scientific_fidelity"
+      ],
+      "quality_status": "COMPLETED",
+      "reviewer_model": "gpt-4o",
+      "quality_recommendations": [
+        "Enhance transitions between scenes to improve narrative flow.",
+        "Provide more detail on how computational databases function and their current state.",
+        "Make the payoff more explicit by tying database expansion to specific technological advancements.",
+        "Consider the feasibility of visual effects and ensure they can be realistically achieved."
+      ],
+      "rubric": {
+        "hook_clarity": 85.0,
+        "curiosity": 80.0,
+        "mechanism_clarity": 70.0,
+        "narrative_progression": 75.0,
+        "payoff": 70.0,
+        "global_english_readability": 85.0,
+        "visual_feasibility": 75.0,
+        "originality": 70.0,
+        "scientific_fidelity": 80.0
+      },
+      "validation_status": "VALID",
+      "machine_valid": true,
+      "factual_audit_status": "PASS",
+      "evidence_layer": {
+        "name": "Evidence Excerpts",
+        "status": "PASS",
+        "passed": true,
+        "summary": "All citations verified as EXACT or NORMALIZED_EXACT",
+        "issues": []
+      },
+      "production_valid": false,
+      "requires_human_review": true,
+      "usage": {
+        "total_input_tokens": 0,
+        "total_cached_tokens": 0,
+        "total_output_tokens": 0,
+        "total_calls": 0,
+        "estimated_cost_usd": 0.0,
+        "cost_basis": "Aggregated from OpenAI usage records; dated token pricing.",
+        "is_fixture_simulation": false,
+        "calls": []
+      },
+      "provider_results_count": 0,
+      "usage_summary_count": 0,
+      "created_equals_completed": true,
+      "created_at": "2026-09-24T20:27:00.099030Z",
+      "routing_mode": "agent",
+      "trace_count": 6,
+      "trace_rejected": 3,
+      "trace_rejections": [
+        "LLM proposed invalid action (Target version mismatch for research_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for script_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for storyboard_v: expected 0, got 1); fell back to policy default."
+      ],
+      "trace_versions_unchanged": true,
+      "trace_budget_units": 6,
+      "trace_actions": [
+        "FOCUSED_RESEARCH",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "REQUIRED_REVIEW",
+        "RECOMMEND_COMPLETION"
+      ],
+      "rewrite_history_count": 0,
+      "script_versions": {
+        "payload": "variant_1",
+        "chosen_variant": "variant_1",
+        "scenes": [
+          "v1"
+        ]
+      },
+      "export_receipt": {
+        "project_id": "proj_cand_8f4297cd0bc3901a_20260924_181008",
+        "candidate_id": "cand_8f4297cd0bc3901a",
+        "run_id": "run_default",
+        "exported_at": "",
+        "is_demo": false,
+        "status": "COMPLETED"
+      },
+      "selected_hook": "A hidden frontier in material science is being mapped right now.",
+      "narration": "A hidden frontier in material science is being mapped right now. Computational databases are pivotal for discovering new inorganic materials, but their growth is uneven. While some properties like elasticity are well-covered, others, like thermal conductivity and quantum transport, lack comprehensive databases. These gaps in data coverage define the next decade’s scientific opportunities, pushing the boundaries of material science. By expanding database coverage, we can unlock new technological advancements and transform our understanding of materials."
+    },
+    {
+      "path": "proj_cand_9462cdd075085687_20260924_180759",
+      "candidate_id": "cand_9462cdd075085687",
+      "project_id": "proj_cand_9462cdd075085687_20260924_180759",
+      "title": "The birth and fate of stellar clumps in super-early galaxies",
+      "source": "arxiv_astrophysics",
+      "url": "https://arxiv.org/abs/2609.26993",
+      "category": "space",
+      "origin_mode": "live",
+      "candidate_status": "discovered",
+      "source_metadata": [
+        {
+          "academic_filter": {
+            "config_version": "1.0",
+            "decision": "low_information",
+            "matched_negative": [],
+            "matched_positive": [],
+            "mode": "soft",
+            "passed": true,
+            "reason": "Low information: no positive visual signals found in title or abstract; flagged for review.",
+            "score_modifier": 0.0
+          },
+          "feed_name": "arxiv_astrophysics",
+          "source_priority": 3,
+          "source_type": "preprint"
+        }
+      ],
+      "required_files_present": true,
+      "json_files": 8,
+      "all_top_level_candidate_ids_match": true,
+      "all_top_level_project_ids_match": true,
+      "brief_candidate_id_matches": true,
+      "hook_export_matches": true,
+      "hook_opens_narration": true,
+      "chosen_variant_text_matches": true,
+      "joined_beats_match": true,
+      "teleprompter_matches": true,
+      "scene_markdown_count_matches": true,
+      "hook_count": 5,
+      "script_variant_count": 2,
+      "chosen_variant_id": "variant_1",
+      "variant_evaluations": [
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_1",
+          "narrative_flow_score": 85.0,
+          "factual_integration_score": 90.0,
+          "pacing_score": 80.0,
+          "payoff_delivery_score": 85.0,
+          "composite_score": 85.0,
+          "critique": "Variant 1 effectively captures the awe and scale of cosmic construction, smoothly transitioning from the chaotic beginnings to the formation of galaxies. The factual integration is strong, with accurate descriptions of the processes involved. The pacing is slightly fast but still manageable within the target duration. The payoff is delivered well, emphasizing the cosmic architecture and its significance."
+        },
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_2",
+          "narrative_flow_score": 80.0,
+          "factual_integration_score": 85.0,
+          "pacing_score": 85.0,
+          "payoff_delivery_score": 80.0,
+          "composite_score": 82.5,
+          "critique": "Variant 2 focuses more on the mechanics of clump formation and evolution, providing a clear explanation of the processes. The narrative flow is good, though slightly less engaging than Variant 1. Factual integration is accurate, but the script could benefit from a stronger emotional connection. The pacing is appropriate, and the payoff is delivered, though with less emphasis on the broader cosmic significance."
+        }
+      ],
+      "word_count": 64,
+      "whitespace_word_count": 62,
+      "punctuation_split_token_count": 65,
+      "preferred_word_bounds": [
+        65,
+        90
+      ],
+      "duration": 24.77,
+      "target_duration": 35,
+      "duration_matches_word_math": true,
+      "scenes": 6,
+      "reused_scenes": 0,
+      "scene_checks": [
+        {
+          "scene_id": 1,
+          "trigger": "Super-early galaxies were built",
+          "char_span": [
+            0,
+            66
+          ],
+          "span_text": "Super-early galaxies were built from turbulent stellar clumps. In ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            0,
+            9
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.87
+        },
+        {
+          "scene_id": 2,
+          "trigger": "the dawn of the",
+          "char_span": [
+            66,
+            105
+          ],
+          "span_text": "the dawn of the universe, these clumps ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            10,
+            16
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.71
+        },
+        {
+          "scene_id": 3,
+          "trigger": "emerged from the chaos",
+          "char_span": [
+            105,
+            198
+          ],
+          "span_text": "emerged from the chaos of rotating gas disks. These disks, unstable under their own gravity, ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            17,
+            31
+          ],
+          "estimated_span_seconds_at_155_wpm": 5.81
+        },
+        {
+          "scene_id": 4,
+          "trigger": "shattered into dense",
+          "char_span": [
+            198,
+            242
+          ],
+          "span_text": "shattered into dense, star-forming regions. ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            32,
+            37
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.32
+        },
+        {
+          "scene_id": 5,
+          "trigger": "Through feedback and interactions",
+          "char_span": [
+            242,
+            305
+          ],
+          "span_text": "Through feedback and interactions, clumps evolved, forming the ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            38,
+            45
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.1
+        },
+        {
+          "scene_id": 6,
+          "trigger": "foundation of galaxies we",
+          "char_span": [
+            305,
+            438
+          ],
+          "span_text": "foundation of galaxies we observe today. This cosmic architecture reveals the universe's intricate design during its earliest epochs.",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            46,
+            63
+          ],
+          "estimated_span_seconds_at_155_wpm": 6.97
+        }
+      ],
+      "scene_char_spans_contiguous": true,
+      "scene_char_spans_cover_narration": true,
+      "scene_token_spans_contiguous": true,
+      "depiction_types": {
+        "conceptual_visualization": 6
+      },
+      "scene_cautions": {
+        "Illustrative narrative framing, not observational data.": 6
+      },
+      "focus_points": {
+        "center": 4,
+        "top": 1,
+        "bottom": 1
+      },
+      "all_json_negative_prompts_null": true,
+      "claim_count": 1,
+      "source_document_count": 0,
+      "evidence_reference_count": 0,
+      "placeholder_claim": true,
+      "research_decision": "proceed",
+      "primary_source_status": "verified",
+      "uncertainty_count": 0,
+      "visual_fact_count": 0,
+      "claims_cited": {
+        "claim_1": 33
+      },
+      "unknown_claim_ids": [],
+      "quality_score": 78.9,
+      "quality_mean_matches": true,
+      "rubric_dimensions": [
+        "hook_clarity",
+        "curiosity",
+        "mechanism_clarity",
+        "narrative_progression",
+        "payoff",
+        "global_english_readability",
+        "visual_feasibility",
+        "originality",
+        "scientific_fidelity"
+      ],
+      "quality_status": "COMPLETED",
+      "reviewer_model": "gpt-4o",
+      "quality_recommendations": [
+        "Enhance transitions between scenes for smoother narrative flow.",
+        "Provide more detail on the mechanisms of gravitational instability and feedback.",
+        "Strengthen the connection between the initial hook and the final payoff."
+      ],
+      "rubric": {
+        "hook_clarity": 85.0,
+        "curiosity": 80.0,
+        "mechanism_clarity": 75.0,
+        "narrative_progression": 70.0,
+        "payoff": 75.0,
+        "global_english_readability": 85.0,
+        "visual_feasibility": 80.0,
+        "originality": 75.0,
+        "scientific_fidelity": 85.0
+      },
+      "validation_status": "VALID",
+      "machine_valid": true,
+      "factual_audit_status": "PASS",
+      "evidence_layer": {
+        "name": "Evidence Excerpts",
+        "status": "PASS",
+        "passed": true,
+        "summary": "All citations verified as EXACT or NORMALIZED_EXACT",
+        "issues": []
+      },
+      "production_valid": false,
+      "requires_human_review": true,
+      "usage": {
+        "total_input_tokens": 0,
+        "total_cached_tokens": 0,
+        "total_output_tokens": 0,
+        "total_calls": 0,
+        "estimated_cost_usd": 0.0,
+        "cost_basis": "Aggregated from OpenAI usage records; dated token pricing.",
+        "is_fixture_simulation": false,
+        "calls": []
+      },
+      "provider_results_count": 0,
+      "usage_summary_count": 0,
+      "created_equals_completed": true,
+      "created_at": "2026-09-24T18:08:39.593065Z",
+      "routing_mode": "agent",
+      "trace_count": 6,
+      "trace_rejected": 4,
+      "trace_rejections": [
+        "LLM proposed invalid action (Target version mismatch for research_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for hook_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for script_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for storyboard_v: expected 0, got 1); fell back to policy default."
+      ],
+      "trace_versions_unchanged": true,
+      "trace_budget_units": 6,
+      "trace_actions": [
+        "FOCUSED_RESEARCH",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "REQUIRED_REVIEW",
+        "RECOMMEND_COMPLETION"
+      ],
+      "rewrite_history_count": 0,
+      "script_versions": {
+        "payload": "variant_1",
+        "chosen_variant": "variant_1",
+        "scenes": [
+          "v1"
+        ]
+      },
+      "export_receipt": {
+        "project_id": "proj_cand_9462cdd075085687_20260924_180759",
+        "candidate_id": "cand_9462cdd075085687",
+        "run_id": "run_default",
+        "exported_at": "",
+        "is_demo": false,
+        "status": "COMPLETED"
+      },
+      "selected_hook": "Super-early galaxies were built from turbulent stellar clumps.",
+      "narration": "Super-early galaxies were built from turbulent stellar clumps. In the dawn of the universe, these clumps emerged from the chaos of rotating gas disks. These disks, unstable under their own gravity, shattered into dense, star-forming regions. Through feedback and interactions, clumps evolved, forming the foundation of galaxies we observe today. This cosmic architecture reveals the universe's intricate design during its earliest epochs."
+    },
+    {
+      "path": "proj_cand_980bae91bc318846_20260924_203050",
+      "candidate_id": "cand_980bae91bc318846",
+      "project_id": "proj_cand_980bae91bc318846_20260924_203050",
+      "title": "N/O-enhanced chemical enrichment by massive stars: the interplay of optically-thick winds and rotation",
+      "source": "arxiv_astrophysics",
+      "url": "https://arxiv.org/abs/2609.26998",
+      "category": "space",
+      "origin_mode": "live",
+      "candidate_status": "discovered",
+      "source_metadata": [
+        {
+          "academic_filter": {
+            "config_version": "1.0",
+            "decision": "low_information",
+            "matched_negative": [],
+            "matched_positive": [],
+            "mode": "soft",
+            "passed": true,
+            "reason": "Low information: no positive visual signals found in title or abstract; flagged for review.",
+            "score_modifier": 0.0
+          },
+          "feed_name": "arxiv_astrophysics",
+          "source_priority": 3,
+          "source_type": "preprint"
+        }
+      ],
+      "required_files_present": true,
+      "json_files": 8,
+      "all_top_level_candidate_ids_match": true,
+      "all_top_level_project_ids_match": true,
+      "brief_candidate_id_matches": true,
+      "hook_export_matches": true,
+      "hook_opens_narration": true,
+      "chosen_variant_text_matches": true,
+      "joined_beats_match": true,
+      "teleprompter_matches": true,
+      "scene_markdown_count_matches": true,
+      "hook_count": 5,
+      "script_variant_count": 2,
+      "chosen_variant_id": "variant_1",
+      "variant_evaluations": [
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_1",
+          "narrative_flow_score": 85.0,
+          "factual_integration_score": 90.0,
+          "pacing_score": 80.0,
+          "payoff_delivery_score": 85.0,
+          "composite_score": 85.0,
+          "critique": "Variant 1 effectively conveys the awe and scale of cosmic chemistry, smoothly transitioning from the spinning stars to their role in chemical enrichment. The factual integration is strong, with accurate descriptions of the Wolf-Rayet phase and the role of winds and rotation. The pacing is slightly dense but manages to fit within the target duration. The payoff is delivered well, explaining the stars' role in cosmic chemical evolution."
+        },
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_2",
+          "narrative_flow_score": 80.0,
+          "factual_integration_score": 85.0,
+          "pacing_score": 90.0,
+          "payoff_delivery_score": 80.0,
+          "composite_score": 83.75,
+          "critique": "Variant 2 focuses on the engineering limits of stellar rotation, providing a compelling angle. The narrative flow is good, though slightly less smooth than Variant 1. Factual integration is accurate but less detailed. The pacing is excellent, fitting comfortably within the time limit. The payoff is delivered, but the explanation of the role of rotation in chemical enrichment is less emphasized compared to Variant 1."
+        }
+      ],
+      "word_count": 88,
+      "whitespace_word_count": 86,
+      "punctuation_split_token_count": 89,
+      "preferred_word_bounds": [
+        65,
+        90
+      ],
+      "duration": 34.06,
+      "target_duration": 35,
+      "duration_matches_word_math": true,
+      "scenes": 9,
+      "reused_scenes": 0,
+      "scene_checks": [
+        {
+          "scene_id": 1,
+          "trigger": "Massive stars spin with",
+          "char_span": [
+            0,
+            29
+          ],
+          "span_text": "Massive stars spin with such ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            0,
+            4
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.94
+        },
+        {
+          "scene_id": 2,
+          "trigger": "force they shape cosmic",
+          "char_span": [
+            29,
+            71
+          ],
+          "span_text": "force they shape cosmic chemistry. In the ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            5,
+            11
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.71
+        },
+        {
+          "scene_id": 3,
+          "trigger": "early universe, galaxies contained",
+          "char_span": [
+            71,
+            117
+          ],
+          "span_text": "early universe, galaxies contained stars much ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            12,
+            17
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.32
+        },
+        {
+          "scene_id": 4,
+          "trigger": "larger than our Sun",
+          "char_span": [
+            117,
+            187
+          ],
+          "span_text": "larger than our Sun, spinning at incredible speeds. These giant stars ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            18,
+            28
+          ],
+          "estimated_span_seconds_at_155_wpm": 4.26
+        },
+        {
+          "scene_id": 5,
+          "trigger": "entered the Wolf-Rayet phase",
+          "char_span": [
+            187,
+            271
+          ],
+          "span_text": "entered the Wolf-Rayet phase, characterized by powerful, optically-thick winds that ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            29,
+            40
+          ],
+          "estimated_span_seconds_at_155_wpm": 4.65
+        },
+        {
+          "scene_id": 6,
+          "trigger": "enriched surrounding space with",
+          "char_span": [
+            271,
+            328
+          ],
+          "span_text": "enriched surrounding space with nitrogen and oxygen. The ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            41,
+            48
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.1
+        },
+        {
+          "scene_id": 7,
+          "trigger": "interplay of these winds",
+          "char_span": [
+            328,
+            379
+          ],
+          "span_text": "interplay of these winds and rapid rotation led to ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            49,
+            57
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.48
+        },
+        {
+          "scene_id": 8,
+          "trigger": "enhanced chemical abundances, a",
+          "char_span": [
+            379,
+            523
+          ],
+          "span_text": "enhanced chemical abundances, a process crucial for the chemical evolution of the cosmos. This dynamic transformation highlights the incredible ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            58,
+            76
+          ],
+          "estimated_span_seconds_at_155_wpm": 7.35
+        },
+        {
+          "scene_id": 9,
+          "trigger": "role massive, spinning stars",
+          "char_span": [
+            523,
+            602
+          ],
+          "span_text": "role massive, spinning stars play in shaping the universe's chemical landscape.",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            77,
+            87
+          ],
+          "estimated_span_seconds_at_155_wpm": 4.26
+        }
+      ],
+      "scene_char_spans_contiguous": true,
+      "scene_char_spans_cover_narration": true,
+      "scene_token_spans_contiguous": true,
+      "depiction_types": {
+        "conceptual_visualization": 9
+      },
+      "scene_cautions": {
+        "Illustrative narrative framing, not observational data.": 9
+      },
+      "focus_points": {
+        "center": 8,
+        "top": 1
+      },
+      "all_json_negative_prompts_null": true,
+      "claim_count": 1,
+      "source_document_count": 0,
+      "evidence_reference_count": 0,
+      "placeholder_claim": true,
+      "research_decision": "proceed",
+      "primary_source_status": "verified",
+      "uncertainty_count": 0,
+      "visual_fact_count": 0,
+      "claims_cited": {
+        "claim_1": 36
+      },
+      "unknown_claim_ids": [],
+      "quality_score": 81.7,
+      "quality_mean_matches": true,
+      "rubric_dimensions": [
+        "hook_clarity",
+        "curiosity",
+        "mechanism_clarity",
+        "narrative_progression",
+        "payoff",
+        "global_english_readability",
+        "visual_feasibility",
+        "originality",
+        "scientific_fidelity"
+      ],
+      "quality_status": "COMPLETED",
+      "reviewer_model": "gpt-4o",
+      "quality_recommendations": [
+        "Simplify or briefly explain terms like 'Wolf-Rayet phase' for non-expert audiences.",
+        "Ensure all scientific terms are accessible to a global audience without prior knowledge.",
+        "Consider adding brief context or definitions for complex concepts to enhance understanding."
+      ],
+      "rubric": {
+        "hook_clarity": 85.0,
+        "curiosity": 80.0,
+        "mechanism_clarity": 75.0,
+        "narrative_progression": 80.0,
+        "payoff": 85.0,
+        "global_english_readability": 80.0,
+        "visual_feasibility": 85.0,
+        "originality": 80.0,
+        "scientific_fidelity": 85.0
+      },
+      "validation_status": "VALID",
+      "machine_valid": true,
+      "factual_audit_status": "PASS",
+      "evidence_layer": {
+        "name": "Evidence Excerpts",
+        "status": "PASS",
+        "passed": true,
+        "summary": "All citations verified as EXACT or NORMALIZED_EXACT",
+        "issues": []
+      },
+      "production_valid": false,
+      "requires_human_review": true,
+      "usage": {
+        "total_input_tokens": 0,
+        "total_cached_tokens": 0,
+        "total_output_tokens": 0,
+        "total_calls": 0,
+        "estimated_cost_usd": 0.0,
+        "cost_basis": "Aggregated from OpenAI usage records; dated token pricing.",
+        "is_fixture_simulation": false,
+        "calls": []
+      },
+      "provider_results_count": 0,
+      "usage_summary_count": 0,
+      "created_equals_completed": true,
+      "created_at": "2026-09-24T20:31:35.531819Z",
+      "routing_mode": "agent",
+      "trace_count": 6,
+      "trace_rejected": 4,
+      "trace_rejections": [
+        "LLM proposed invalid action (Target version mismatch for research_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for hook_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for script_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for storyboard_v: expected 0, got 1); fell back to policy default."
+      ],
+      "trace_versions_unchanged": true,
+      "trace_budget_units": 6,
+      "trace_actions": [
+        "FOCUSED_RESEARCH",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "REQUIRED_REVIEW",
+        "RECOMMEND_COMPLETION"
+      ],
+      "rewrite_history_count": 0,
+      "script_versions": {
+        "payload": "variant_1",
+        "chosen_variant": "variant_1",
+        "scenes": [
+          "v1"
+        ]
+      },
+      "export_receipt": {
+        "project_id": "proj_cand_980bae91bc318846_20260924_203050",
+        "candidate_id": "cand_980bae91bc318846",
+        "run_id": "run_default",
+        "exported_at": "",
+        "is_demo": false,
+        "status": "COMPLETED"
+      },
+      "selected_hook": "Massive stars spin with such force they shape cosmic chemistry.",
+      "narration": "Massive stars spin with such force they shape cosmic chemistry. In the early universe, galaxies contained stars much larger than our Sun, spinning at incredible speeds. These giant stars entered the Wolf-Rayet phase, characterized by powerful, optically-thick winds that enriched surrounding space with nitrogen and oxygen. The interplay of these winds and rapid rotation led to enhanced chemical abundances, a process crucial for the chemical evolution of the cosmos. This dynamic transformation highlights the incredible role massive, spinning stars play in shaping the universe's chemical landscape."
+    },
+    {
+      "path": "proj_cand_aa7a398a9863adad_20260924_202826",
+      "candidate_id": "cand_aa7a398a9863adad",
+      "project_id": "proj_cand_aa7a398a9863adad_20260924_202826",
+      "title": "Achieving 5-angstrom-resolution diffraction contrast with an uncorrected electron probe and nanosized defect characterizations",
+      "source": "arxiv_materials",
+      "url": "https://arxiv.org/abs/2609.28096",
+      "category": "future_science",
+      "origin_mode": "live",
+      "candidate_status": "discovered",
+      "source_metadata": [
+        {
+          "academic_filter": {
+            "config_version": "1.0",
+            "decision": "low_information",
+            "matched_negative": [],
+            "matched_positive": [],
+            "mode": "soft",
+            "passed": true,
+            "reason": "Low information: no positive visual signals found in title or abstract; flagged for review.",
+            "score_modifier": 0.0
+          },
+          "feed_name": "arxiv_materials",
+          "source_priority": 3,
+          "source_type": "preprint"
+        }
+      ],
+      "required_files_present": true,
+      "json_files": 8,
+      "all_top_level_candidate_ids_match": true,
+      "all_top_level_project_ids_match": true,
+      "brief_candidate_id_matches": true,
+      "hook_export_matches": true,
+      "hook_opens_narration": true,
+      "chosen_variant_text_matches": true,
+      "joined_beats_match": true,
+      "teleprompter_matches": true,
+      "scene_markdown_count_matches": true,
+      "hook_count": 6,
+      "script_variant_count": 2,
+      "chosen_variant_id": "variant_1",
+      "variant_evaluations": [
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_1",
+          "narrative_flow_score": 85.0,
+          "factual_integration_score": 80.0,
+          "pacing_score": 90.0,
+          "payoff_delivery_score": 85.0,
+          "composite_score": 85.0,
+          "critique": "Variant 1 provides a clear narrative that smoothly transitions from the problem of low diffraction resolution to the breakthrough achieved with the uncorrected electron probe. It effectively conveys the significance of the discovery by mentioning specific materials like steel and the potential impact on technology. The pacing is well-suited for the 35-second target, and the payoff is delivered by highlighting the revolutionary insights into material properties."
+        },
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_2",
+          "narrative_flow_score": 80.0,
+          "factual_integration_score": 85.0,
+          "pacing_score": 85.0,
+          "payoff_delivery_score": 80.0,
+          "composite_score": 82.5,
+          "critique": "Variant 2 focuses on the technical advancement of the equal-s method, providing a concise explanation of how it overcomes traditional limitations. It mentions the observation of new phases and structures, which aligns with the promised payoff. However, the narrative flow is slightly less engaging than Variant 1, and the pacing, while appropriate, feels a bit rushed. The impact on technological fields is mentioned, but the emotional momentum is not as strong."
+        }
+      ],
+      "word_count": 83,
+      "whitespace_word_count": 82,
+      "punctuation_split_token_count": 84,
+      "preferred_word_bounds": [
+        65,
+        90
+      ],
+      "duration": 32.13,
+      "target_duration": 35,
+      "duration_matches_word_math": true,
+      "scenes": 8,
+      "reused_scenes": 0,
+      "scene_checks": [
+        {
+          "scene_id": 1,
+          "trigger": "5-angstrom resolution uncovers secrets",
+          "char_span": [
+            0,
+            42
+          ],
+          "span_text": "5-angstrom resolution uncovers secrets in ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            0,
+            5
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.32
+        },
+        {
+          "scene_id": 2,
+          "trigger": "materials' tiniest defects",
+          "char_span": [
+            42,
+            70
+          ],
+          "span_text": "materials' tiniest defects. ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            6,
+            8
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.16
+        },
+        {
+          "scene_id": 3,
+          "trigger": "Transmission electron microscopy often",
+          "char_span": [
+            70,
+            263
+          ],
+          "span_text": "Transmission electron microscopy often struggles to reveal these secrets due to low diffraction resolution. However, scientists have developed a method using an uncorrected electron probe that ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            9,
+            34
+          ],
+          "estimated_span_seconds_at_155_wpm": 10.06
+        },
+        {
+          "scene_id": 4,
+          "trigger": "enhances resolution dramatically from",
+          "char_span": [
+            263,
+            340
+          ],
+          "span_text": "enhances resolution dramatically from 5 nanometers to a mere 0.5 nanometers. ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            35,
+            45
+          ],
+          "estimated_span_seconds_at_155_wpm": 4.26
+        },
+        {
+          "scene_id": 5,
+          "trigger": "This leap in clarity allows",
+          "char_span": [
+            340,
+            383
+          ],
+          "span_text": "This leap in clarity allows us to discover ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            46,
+            53
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.1
+        },
+        {
+          "scene_id": 6,
+          "trigger": "new phases and structures in",
+          "char_span": [
+            383,
+            434
+          ],
+          "span_text": "new phases and structures in materials like steel, ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            54,
+            61
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.1
+        },
+        {
+          "scene_id": 7,
+          "trigger": "previously unseen by both",
+          "char_span": [
+            434,
+            504
+          ],
+          "span_text": "previously unseen by both experiments and theory. Such insights could ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            62,
+            71
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.87
+        },
+        {
+          "scene_id": 8,
+          "trigger": "revolutionize our understanding of",
+          "char_span": [
+            504,
+            596
+          ],
+          "span_text": "revolutionize our understanding of material properties and their applications in technology.",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            72,
+            82
+          ],
+          "estimated_span_seconds_at_155_wpm": 4.26
+        }
+      ],
+      "scene_char_spans_contiguous": true,
+      "scene_char_spans_cover_narration": true,
+      "scene_token_spans_contiguous": true,
+      "depiction_types": {
+        "conceptual_visualization": 4,
+        "operational_hardware": 1,
+        "simulation_reconstruction": 1,
+        "speculative_future": 2
+      },
+      "scene_cautions": {
+        "Illustrative narrative framing, not observational data.": 5,
+        "Unobserved conceptual visualization.": 3
+      },
+      "focus_points": {
+        "center": 8
+      },
+      "all_json_negative_prompts_null": true,
+      "claim_count": 1,
+      "source_document_count": 0,
+      "evidence_reference_count": 0,
+      "placeholder_claim": true,
+      "research_decision": "proceed",
+      "primary_source_status": "verified",
+      "uncertainty_count": 0,
+      "visual_fact_count": 0,
+      "claims_cited": {
+        "claim_1": 34
+      },
+      "unknown_claim_ids": [],
+      "quality_score": 78.3,
+      "quality_mean_matches": true,
+      "rubric_dimensions": [
+        "hook_clarity",
+        "curiosity",
+        "mechanism_clarity",
+        "narrative_progression",
+        "payoff",
+        "global_english_readability",
+        "visual_feasibility",
+        "originality",
+        "scientific_fidelity"
+      ],
+      "quality_status": "COMPLETED",
+      "reviewer_model": "gpt-4o",
+      "quality_recommendations": [
+        "Enhance transitions between scenes for smoother narrative flow.",
+        "Include brief explanations of technical terms like 'angstrom' for laypersons.",
+        "Clarify the specific applications or implications of the new material insights.",
+        "Add caveats about the limitations of the technology to ensure scientific fidelity."
+      ],
+      "rubric": {
+        "hook_clarity": 85.0,
+        "curiosity": 80.0,
+        "mechanism_clarity": 75.0,
+        "narrative_progression": 70.0,
+        "payoff": 75.0,
+        "global_english_readability": 80.0,
+        "visual_feasibility": 85.0,
+        "originality": 75.0,
+        "scientific_fidelity": 80.0
+      },
+      "validation_status": "VALID",
+      "machine_valid": true,
+      "factual_audit_status": "PASS",
+      "evidence_layer": {
+        "name": "Evidence Excerpts",
+        "status": "PASS",
+        "passed": true,
+        "summary": "All citations verified as EXACT or NORMALIZED_EXACT",
+        "issues": []
+      },
+      "production_valid": false,
+      "requires_human_review": true,
+      "usage": {
+        "total_input_tokens": 0,
+        "total_cached_tokens": 0,
+        "total_output_tokens": 0,
+        "total_calls": 0,
+        "estimated_cost_usd": 0.0,
+        "cost_basis": "Aggregated from OpenAI usage records; dated token pricing.",
+        "is_fixture_simulation": false,
+        "calls": []
+      },
+      "provider_results_count": 0,
+      "usage_summary_count": 0,
+      "created_equals_completed": true,
+      "created_at": "2026-09-24T20:29:11.907182Z",
+      "routing_mode": "agent",
+      "trace_count": 6,
+      "trace_rejected": 4,
+      "trace_rejections": [
+        "LLM proposed invalid action (Target version mismatch for research_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for hook_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for script_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for storyboard_v: expected 0, got 1); fell back to policy default."
+      ],
+      "trace_versions_unchanged": true,
+      "trace_budget_units": 6,
+      "trace_actions": [
+        "FOCUSED_RESEARCH",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "REQUIRED_REVIEW",
+        "RECOMMEND_COMPLETION"
+      ],
+      "rewrite_history_count": 0,
+      "script_versions": {
+        "payload": "variant_1",
+        "chosen_variant": "variant_1",
+        "scenes": [
+          "v1"
+        ]
+      },
+      "export_receipt": {
+        "project_id": "proj_cand_aa7a398a9863adad_20260924_202826",
+        "candidate_id": "cand_aa7a398a9863adad",
+        "run_id": "run_default",
+        "exported_at": "",
+        "is_demo": false,
+        "status": "COMPLETED"
+      },
+      "selected_hook": "5-angstrom resolution uncovers secrets in materials' tiniest defects.",
+      "narration": "5-angstrom resolution uncovers secrets in materials' tiniest defects. Transmission electron microscopy often struggles to reveal these secrets due to low diffraction resolution. However, scientists have developed a method using an uncorrected electron probe that enhances resolution dramatically from 5 nanometers to a mere 0.5 nanometers. This leap in clarity allows us to discover new phases and structures in materials like steel, previously unseen by both experiments and theory. Such insights could revolutionize our understanding of material properties and their applications in technology."
+    },
+    {
+      "path": "proj_cand_bfaca51d13d8c841_20260924_203135",
+      "candidate_id": "cand_bfaca51d13d8c841",
+      "project_id": "proj_cand_bfaca51d13d8c841_20260924_203135",
+      "title": "The Simons Observatory: Commissioning of the Mid-Frequency Small Aperture Telescopes",
+      "source": "arxiv_astrophysics",
+      "url": "https://arxiv.org/abs/2609.26938",
+      "category": "space",
+      "origin_mode": "live",
+      "candidate_status": "discovered",
+      "source_metadata": [
+        {
+          "academic_filter": {
+            "config_version": "1.0",
+            "decision": "low_information",
+            "matched_negative": [],
+            "matched_positive": [],
+            "mode": "soft",
+            "passed": true,
+            "reason": "Low information: no positive visual signals found in title or abstract; flagged for review.",
+            "score_modifier": 0.0
+          },
+          "feed_name": "arxiv_astrophysics",
+          "source_priority": 3,
+          "source_type": "preprint"
+        }
+      ],
+      "required_files_present": true,
+      "json_files": 8,
+      "all_top_level_candidate_ids_match": true,
+      "all_top_level_project_ids_match": true,
+      "brief_candidate_id_matches": true,
+      "hook_export_matches": true,
+      "hook_opens_narration": true,
+      "chosen_variant_text_matches": true,
+      "joined_beats_match": true,
+      "teleprompter_matches": true,
+      "scene_markdown_count_matches": true,
+      "hook_count": 5,
+      "script_variant_count": 2,
+      "chosen_variant_id": "variant_1",
+      "variant_evaluations": [
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_1",
+          "narrative_flow_score": 85.0,
+          "factual_integration_score": 90.0,
+          "pacing_score": 80.0,
+          "payoff_delivery_score": 85.0,
+          "composite_score": 85.0,
+          "critique": "Variant 1 effectively captures the awe and scale of the Simons Observatory. It smoothly transitions from the setting to the technical details, maintaining a sense of wonder. The factual integration is strong, with accurate details about the telescopes' capabilities and their scientific goals. The pacing is slightly fast but still manages to convey the necessary information within the time limit. The payoff is well-delivered, providing insight into how the observatory operates in its unique environment."
+        },
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_2",
+          "narrative_flow_score": 80.0,
+          "factual_integration_score": 85.0,
+          "pacing_score": 85.0,
+          "payoff_delivery_score": 80.0,
+          "composite_score": 82.5,
+          "critique": "Variant 2 focuses on the engineering marvel and operational efficiency of the observatory. The narrative flow is clear, but it lacks the emotional engagement present in Variant 1. The factual integration is good, though it feels slightly more technical and less accessible. The pacing is appropriate for the duration, and the script stays within the word count. However, the payoff is less impactful, as it doesn't fully capture the unique operational conditions promised in the hook."
+        }
+      ],
+      "word_count": 75,
+      "whitespace_word_count": 73,
+      "punctuation_split_token_count": 78,
+      "preferred_word_bounds": [
+        65,
+        90
+      ],
+      "duration": 29.03,
+      "target_duration": 35,
+      "duration_matches_word_math": true,
+      "scenes": 12,
+      "reused_scenes": 0,
+      "scene_checks": [
+        {
+          "scene_id": 1,
+          "trigger": "In the frigid Andes",
+          "char_span": [
+            0,
+            36
+          ],
+          "span_text": "In the frigid Andes, telescopes are ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            0,
+            5
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.32
+        },
+        {
+          "scene_id": 2,
+          "trigger": "redefining cosmic exploration",
+          "char_span": [
+            36,
+            70
+          ],
+          "span_text": "redefining cosmic exploration. At ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            6,
+            9
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.55
+        },
+        {
+          "scene_id": 3,
+          "trigger": "5,200 meters, the Simons",
+          "char_span": [
+            70,
+            107
+          ],
+          "span_text": "5,200 meters, the Simons Observatory ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            10,
+            15
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.32
+        },
+        {
+          "scene_id": 4,
+          "trigger": "peeks into the universe's",
+          "char_span": [
+            107,
+            154
+          ],
+          "span_text": "peeks into the universe's secrets from Chile's ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            16,
+            22
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.71
+        },
+        {
+          "scene_id": 5,
+          "trigger": "Atacama Desert. Its small",
+          "char_span": [
+            154,
+            200
+          ],
+          "span_text": "Atacama Desert. Its small aperture telescopes ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            23,
+            28
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.32
+        },
+        {
+          "scene_id": 6,
+          "trigger": "scan the cosmic microwave",
+          "char_span": [
+            200,
+            255
+          ],
+          "span_text": "scan the cosmic microwave background, chasing signs of ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            29,
+            36
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.1
+        },
+        {
+          "scene_id": 7,
+          "trigger": "primordial gravitational waves",
+          "char_span": [
+            255,
+            297
+          ],
+          "span_text": "primordial gravitational waves. With over ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            37,
+            41
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.94
+        },
+        {
+          "scene_id": 8,
+          "trigger": "9,400 sensors, these telescopes",
+          "char_span": [
+            297,
+            347
+          ],
+          "span_text": "9,400 sensors, these telescopes detect signals in ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            42,
+            49
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.1
+        },
+        {
+          "scene_id": 9,
+          "trigger": "frequencies of 90 to",
+          "char_span": [
+            347,
+            377
+          ],
+          "span_text": "frequencies of 90 to 150 GHz, ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            50,
+            55
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.32
+        },
+        {
+          "scene_id": 10,
+          "trigger": "surpassing sensitivity targets",
+          "char_span": [
+            377,
+            432
+          ],
+          "span_text": "surpassing sensitivity targets. This pioneering effort ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            56,
+            61
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.32
+        },
+        {
+          "scene_id": 11,
+          "trigger": "helps us decode the",
+          "char_span": [
+            432,
+            482
+          ],
+          "span_text": "helps us decode the universe's origins, marking a ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            62,
+            69
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.1
+        },
+        {
+          "scene_id": 12,
+          "trigger": "new chapter in cosmic",
+          "char_span": [
+            482,
+            514
+          ],
+          "span_text": "new chapter in cosmic discovery.",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            70,
+            74
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.94
+        }
+      ],
+      "scene_char_spans_contiguous": true,
+      "scene_char_spans_cover_narration": true,
+      "scene_token_spans_contiguous": true,
+      "depiction_types": {
+        "conceptual_visualization": 5,
+        "technical_diagram": 2,
+        "speculative_future": 2,
+        "operational_hardware": 3
+      },
+      "scene_cautions": {
+        "Illustrative narrative framing, not observational data.": 10,
+        "Unobserved conceptual visualization.": 2
+      },
+      "focus_points": {
+        "center": 10,
+        "top": 1,
+        "bottom": 1
+      },
+      "all_json_negative_prompts_null": true,
+      "claim_count": 1,
+      "source_document_count": 0,
+      "evidence_reference_count": 0,
+      "placeholder_claim": true,
+      "research_decision": "proceed",
+      "primary_source_status": "verified",
+      "uncertainty_count": 0,
+      "visual_fact_count": 0,
+      "claims_cited": {
+        "claim_1": 36
+      },
+      "unknown_claim_ids": [],
+      "quality_score": 81.7,
+      "quality_mean_matches": true,
+      "rubric_dimensions": [
+        "hook_clarity",
+        "curiosity",
+        "mechanism_clarity",
+        "narrative_progression",
+        "payoff",
+        "global_english_readability",
+        "visual_feasibility",
+        "originality",
+        "scientific_fidelity"
+      ],
+      "quality_status": "COMPLETED",
+      "reviewer_model": "gpt-4o",
+      "quality_recommendations": [
+        "Simplify technical terms like 'cosmic microwave background' for broader audience understanding.",
+        "Provide brief context for terms like 'primordial gravitational waves' to enhance clarity.",
+        "Ensure all scientific terms are briefly explained or contextualized for non-specialist viewers."
+      ],
+      "rubric": {
+        "hook_clarity": 85.0,
+        "curiosity": 80.0,
+        "mechanism_clarity": 75.0,
+        "narrative_progression": 80.0,
+        "payoff": 85.0,
+        "global_english_readability": 80.0,
+        "visual_feasibility": 85.0,
+        "originality": 80.0,
+        "scientific_fidelity": 85.0
+      },
+      "validation_status": "VALID",
+      "machine_valid": true,
+      "factual_audit_status": "PASS",
+      "evidence_layer": {
+        "name": "Evidence Excerpts",
+        "status": "PASS",
+        "passed": true,
+        "summary": "All citations verified as EXACT or NORMALIZED_EXACT",
+        "issues": []
+      },
+      "production_valid": false,
+      "requires_human_review": true,
+      "usage": {
+        "total_input_tokens": 0,
+        "total_cached_tokens": 0,
+        "total_output_tokens": 0,
+        "total_calls": 0,
+        "estimated_cost_usd": 0.0,
+        "cost_basis": "Aggregated from OpenAI usage records; dated token pricing.",
+        "is_fixture_simulation": false,
+        "calls": []
+      },
+      "provider_results_count": 0,
+      "usage_summary_count": 0,
+      "created_equals_completed": true,
+      "created_at": "2026-09-24T20:32:20.610960Z",
+      "routing_mode": "agent",
+      "trace_count": 6,
+      "trace_rejected": 4,
+      "trace_rejections": [
+        "LLM proposed invalid action (Target version mismatch for research_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for hook_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for script_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for storyboard_v: expected 0, got 1); fell back to policy default."
+      ],
+      "trace_versions_unchanged": true,
+      "trace_budget_units": 6,
+      "trace_actions": [
+        "FOCUSED_RESEARCH",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "REQUIRED_REVIEW",
+        "RECOMMEND_COMPLETION"
+      ],
+      "rewrite_history_count": 0,
+      "script_versions": {
+        "payload": "variant_1",
+        "chosen_variant": "variant_1",
+        "scenes": [
+          "v1"
+        ]
+      },
+      "export_receipt": {
+        "project_id": "proj_cand_bfaca51d13d8c841_20260924_203135",
+        "candidate_id": "cand_bfaca51d13d8c841",
+        "run_id": "run_default",
+        "exported_at": "",
+        "is_demo": false,
+        "status": "COMPLETED"
+      },
+      "selected_hook": "In the frigid Andes, telescopes are redefining cosmic exploration.",
+      "narration": "In the frigid Andes, telescopes are redefining cosmic exploration. At 5,200 meters, the Simons Observatory peeks into the universe's secrets from Chile's Atacama Desert. Its small aperture telescopes scan the cosmic microwave background, chasing signs of primordial gravitational waves. With over 9,400 sensors, these telescopes detect signals in frequencies of 90 to 150 GHz, surpassing sensitivity targets. This pioneering effort helps us decode the universe's origins, marking a new chapter in cosmic discovery."
+    },
+    {
+      "path": "proj_cand_c32af2d126937c80_20260924_202912",
+      "candidate_id": "cand_c32af2d126937c80",
+      "project_id": "proj_cand_c32af2d126937c80_20260924_202912",
+      "title": "Reconstructing the Projected Dark Matter Field across 0.1-100 Mpc Scales from the SDSS Survey",
+      "source": "arxiv_astrophysics",
+      "url": "https://arxiv.org/abs/2609.19295",
+      "category": "space",
+      "origin_mode": "live",
+      "candidate_status": "discovered",
+      "source_metadata": [
+        {
+          "feed_name": "arxiv_astrophysics",
+          "source_type": "preprint",
+          "source_priority": 3,
+          "academic_filter": {
+            "decision": "low_information",
+            "passed": true,
+            "score_modifier": 0.0,
+            "matched_positive": [],
+            "matched_negative": [],
+            "reason": "Low information: no positive visual signals found in title or abstract; flagged for review.",
+            "config_version": "1.0",
+            "mode": "soft"
+          }
+        },
+        {}
+      ],
+      "required_files_present": true,
+      "json_files": 8,
+      "all_top_level_candidate_ids_match": true,
+      "all_top_level_project_ids_match": true,
+      "brief_candidate_id_matches": true,
+      "hook_export_matches": true,
+      "hook_opens_narration": true,
+      "chosen_variant_text_matches": true,
+      "joined_beats_match": true,
+      "teleprompter_matches": true,
+      "scene_markdown_count_matches": true,
+      "hook_count": 5,
+      "script_variant_count": 2,
+      "chosen_variant_id": "variant_1",
+      "variant_evaluations": [
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_1",
+          "narrative_flow_score": 85.0,
+          "factual_integration_score": 90.0,
+          "pacing_score": 95.0,
+          "payoff_delivery_score": 90.0,
+          "composite_score": 90.0,
+          "critique": "Variant 1 effectively sets up the mystery of dark matter and transitions smoothly into the scientific method used to map it. The factual integration is strong, clearly explaining the use of the SDSS survey and the analysis of the galaxy stellar-mass density field. The pacing is excellent, fitting well within the target duration. The payoff is delivered by explaining how this mapping clarifies the gravitational forces in the universe, aligning well with the promised revelation."
+        },
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_2",
+          "narrative_flow_score": 80.0,
+          "factual_integration_score": 85.0,
+          "pacing_score": 90.0,
+          "payoff_delivery_score": 85.0,
+          "composite_score": 85.0,
+          "critique": "Variant 2 focuses on the precision of the computational model, which is a compelling angle. However, it lacks specific mention of the SDSS survey and the galaxy stellar-mass density field, which are key components of the factual basis. The narrative flow is decent but slightly less engaging than Variant 1. The pacing is good, and the payoff is delivered, but it feels less specific and impactful compared to the first variant."
+        }
+      ],
+      "word_count": 89,
+      "whitespace_word_count": 88,
+      "punctuation_split_token_count": 90,
+      "preferred_word_bounds": [
+        65,
+        90
+      ],
+      "duration": 34.45,
+      "target_duration": 35,
+      "duration_matches_word_math": true,
+      "scenes": 9,
+      "reused_scenes": 0,
+      "scene_checks": [
+        {
+          "scene_id": 1,
+          "trigger": "Can we map invisible",
+          "char_span": [
+            0,
+            60
+          ],
+          "span_text": "Can we map invisible dark matter across vast cosmic scales? ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            0,
+            9
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.87
+        },
+        {
+          "scene_id": 2,
+          "trigger": "Dark matter shapes the",
+          "char_span": [
+            60,
+            100
+          ],
+          "span_text": "Dark matter shapes the universe, but it ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            10,
+            16
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.71
+        },
+        {
+          "scene_id": 3,
+          "trigger": "eludes direct observation",
+          "char_span": [
+            100,
+            138
+          ],
+          "span_text": "eludes direct observation. Scientists ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            17,
+            20
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.55
+        },
+        {
+          "scene_id": 4,
+          "trigger": "employ innovative models",
+          "char_span": [
+            138,
+            233
+          ],
+          "span_text": "employ innovative models to uncover its presence. Using data from the SDSS survey, researchers ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            21,
+            34
+          ],
+          "estimated_span_seconds_at_155_wpm": 5.42
+        },
+        {
+          "scene_id": 5,
+          "trigger": "reconstruct dark matter fields",
+          "char_span": [
+            233,
+            330
+          ],
+          "span_text": "reconstruct dark matter fields by analyzing the galaxy stellar-mass density field. This approach ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            35,
+            48
+          ],
+          "estimated_span_seconds_at_155_wpm": 5.42
+        },
+        {
+          "scene_id": 6,
+          "trigger": "reveals a cosmic web",
+          "char_span": [
+            330,
+            421
+          ],
+          "span_text": "reveals a cosmic web of clusters and voids, mapping dark matter's hidden structures across ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            49,
+            62
+          ],
+          "estimated_span_seconds_at_155_wpm": 5.42
+        },
+        {
+          "scene_id": 7,
+          "trigger": "scales up to 100",
+          "char_span": [
+            421,
+            479
+          ],
+          "span_text": "scales up to 100 million parsecs. Now, with this map, the ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            63,
+            73
+          ],
+          "estimated_span_seconds_at_155_wpm": 4.26
+        },
+        {
+          "scene_id": 8,
+          "trigger": "unseen gravitational forces",
+          "char_span": [
+            479,
+            535
+          ],
+          "span_text": "unseen gravitational forces that guide galaxy evolution ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            74,
+            80
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.71
+        },
+        {
+          "scene_id": 9,
+          "trigger": "become clearer, opening new",
+          "char_span": [
+            535,
+            594
+          ],
+          "span_text": "become clearer, opening new avenues for cosmic exploration.",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            81,
+            88
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.1
+        }
+      ],
+      "scene_char_spans_contiguous": true,
+      "scene_char_spans_cover_narration": true,
+      "scene_token_spans_contiguous": true,
+      "depiction_types": {
+        "conceptual_visualization": 7,
+        "operational_hardware": 1,
+        "speculative_future": 1
+      },
+      "scene_cautions": {
+        "Illustrative narrative framing, not observational data.": 9
+      },
+      "focus_points": {
+        "center": 8,
+        "bottom": 1
+      },
+      "all_json_negative_prompts_null": true,
+      "claim_count": 1,
+      "source_document_count": 0,
+      "evidence_reference_count": 0,
+      "placeholder_claim": true,
+      "research_decision": "proceed",
+      "primary_source_status": "verified",
+      "uncertainty_count": 0,
+      "visual_fact_count": 0,
+      "claims_cited": {
+        "claim_1": 36
+      },
+      "unknown_claim_ids": [],
+      "quality_score": 81.1,
+      "quality_mean_matches": true,
+      "rubric_dimensions": [
+        "hook_clarity",
+        "curiosity",
+        "mechanism_clarity",
+        "narrative_progression",
+        "payoff",
+        "global_english_readability",
+        "visual_feasibility",
+        "originality",
+        "scientific_fidelity"
+      ],
+      "quality_status": "COMPLETED",
+      "reviewer_model": "gpt-4o",
+      "quality_recommendations": [
+        "Provide more detail on the specific models used to reconstruct dark matter fields.",
+        "Ensure that the visual effects for dark matter and gravitational forces are achievable with current technology.",
+        "Consider simplifying the explanation of the galaxy stellar-mass density field for clarity."
+      ],
+      "rubric": {
+        "hook_clarity": 85.0,
+        "curiosity": 90.0,
+        "mechanism_clarity": 75.0,
+        "narrative_progression": 80.0,
+        "payoff": 80.0,
+        "global_english_readability": 85.0,
+        "visual_feasibility": 75.0,
+        "originality": 80.0,
+        "scientific_fidelity": 80.0
+      },
+      "validation_status": "VALID",
+      "machine_valid": true,
+      "factual_audit_status": "PASS",
+      "evidence_layer": {
+        "name": "Evidence Excerpts",
+        "status": "PASS",
+        "passed": true,
+        "summary": "All citations verified as EXACT or NORMALIZED_EXACT",
+        "issues": []
+      },
+      "production_valid": false,
+      "requires_human_review": true,
+      "usage": {
+        "total_input_tokens": 0,
+        "total_cached_tokens": 0,
+        "total_output_tokens": 0,
+        "total_calls": 0,
+        "estimated_cost_usd": 0.0,
+        "cost_basis": "Aggregated from OpenAI usage records; dated token pricing.",
+        "is_fixture_simulation": false,
+        "calls": []
+      },
+      "provider_results_count": 0,
+      "usage_summary_count": 0,
+      "created_equals_completed": true,
+      "created_at": "2026-09-24T20:30:09.106975Z",
+      "routing_mode": "agent",
+      "trace_count": 6,
+      "trace_rejected": 5,
+      "trace_rejections": [
+        "LLM proposed invalid action (Target version mismatch for research_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for hook_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for script_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for storyboard_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for review_v: expected 0, got 1); fell back to policy default."
+      ],
+      "trace_versions_unchanged": true,
+      "trace_budget_units": 6,
+      "trace_actions": [
+        "FOCUSED_RESEARCH",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "REQUIRED_REVIEW",
+        "RECOMMEND_COMPLETION"
+      ],
+      "rewrite_history_count": 0,
+      "script_versions": {
+        "payload": "variant_1",
+        "chosen_variant": "variant_1",
+        "scenes": [
+          "v1"
+        ]
+      },
+      "export_receipt": {
+        "project_id": "proj_cand_c32af2d126937c80_20260924_202912",
+        "candidate_id": "cand_c32af2d126937c80",
+        "run_id": "run_default",
+        "exported_at": "",
+        "is_demo": false,
+        "status": "COMPLETED"
+      },
+      "selected_hook": "Can we map invisible dark matter across vast cosmic scales?",
+      "narration": "Can we map invisible dark matter across vast cosmic scales? Dark matter shapes the universe, but it eludes direct observation. Scientists employ innovative models to uncover its presence. Using data from the SDSS survey, researchers reconstruct dark matter fields by analyzing the galaxy stellar-mass density field. This approach reveals a cosmic web of clusters and voids, mapping dark matter's hidden structures across scales up to 100 million parsecs. Now, with this map, the unseen gravitational forces that guide galaxy evolution become clearer, opening new avenues for cosmic exploration."
+    },
+    {
+      "path": "proj_cand_d7a1b50b1299774e_20260924_203220",
+      "candidate_id": "cand_d7a1b50b1299774e",
+      "project_id": "proj_cand_d7a1b50b1299774e_20260924_203220",
+      "title": "The lifetimes and properties of Little Red Dots in the AMBRA simulation",
+      "source": "arxiv_astrophysics",
+      "url": "https://arxiv.org/abs/2609.26999",
+      "category": "space",
+      "origin_mode": "live",
+      "candidate_status": "discovered",
+      "source_metadata": [
+        {
+          "academic_filter": {
+            "config_version": "1.0",
+            "decision": "low_information",
+            "matched_negative": [],
+            "matched_positive": [],
+            "mode": "soft",
+            "passed": true,
+            "reason": "Low information: no positive visual signals found in title or abstract; flagged for review.",
+            "score_modifier": 0.0
+          },
+          "feed_name": "arxiv_astrophysics",
+          "source_priority": 3,
+          "source_type": "preprint"
+        }
+      ],
+      "required_files_present": true,
+      "json_files": 8,
+      "all_top_level_candidate_ids_match": true,
+      "all_top_level_project_ids_match": true,
+      "brief_candidate_id_matches": true,
+      "hook_export_matches": true,
+      "hook_opens_narration": true,
+      "chosen_variant_text_matches": true,
+      "joined_beats_match": true,
+      "teleprompter_matches": true,
+      "scene_markdown_count_matches": true,
+      "hook_count": 5,
+      "script_variant_count": 2,
+      "chosen_variant_id": "variant_1",
+      "variant_evaluations": [
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_1",
+          "narrative_flow_score": 85.0,
+          "factual_integration_score": 90.0,
+          "pacing_score": 80.0,
+          "payoff_delivery_score": 85.0,
+          "composite_score": 85.0,
+          "critique": "Variant 1 provides a smooth narrative flow, starting with the hook and logically progressing through the explanation of LRDs' properties. The factual integration is strong, clearly explaining the relationship between LRDs, gas clouds, and their lifetimes. The pacing is slightly on the longer side but remains within an acceptable range. The payoff is delivered effectively by highlighting the surprising nature of these cosmic phenomena."
+        },
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_2",
+          "narrative_flow_score": 75.0,
+          "factual_integration_score": 85.0,
+          "pacing_score": 90.0,
+          "payoff_delivery_score": 75.0,
+          "composite_score": 81.25,
+          "critique": "Variant 2 has a concise and well-paced script, fitting comfortably within the target duration. However, the narrative flow is less smooth, with a sudden shift from the challenge of simulation to the revelation of LRDs' properties. The factual integration is good, but the payoff is less impactful, as it doesn't fully explore the surprising nature of LRDs beyond their lifetimes."
+        }
+      ],
+      "word_count": 82,
+      "whitespace_word_count": 81,
+      "punctuation_split_token_count": 82,
+      "preferred_word_bounds": [
+        65,
+        90
+      ],
+      "duration": 31.74,
+      "target_duration": 35,
+      "duration_matches_word_math": true,
+      "scenes": 9,
+      "reused_scenes": 0,
+      "scene_checks": [
+        {
+          "scene_id": 1,
+          "trigger": "How do 'Little Red",
+          "char_span": [
+            0,
+            25
+          ],
+          "span_text": "How do 'Little Red Dots' ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            0,
+            4
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.94
+        },
+        {
+          "scene_id": 2,
+          "trigger": "defy our cosmic expectations",
+          "char_span": [
+            25,
+            107
+          ],
+          "span_text": "defy our cosmic expectations? In the vast universe, Little Red Dots, or LRDs, are ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            5,
+            18
+          ],
+          "estimated_span_seconds_at_155_wpm": 5.42
+        },
+        {
+          "scene_id": 3,
+          "trigger": "unique cosmic phenomena observed",
+          "char_span": [
+            107,
+            167
+          ],
+          "span_text": "unique cosmic phenomena observed between redshifts 5 and 8. ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            19,
+            27
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.48
+        },
+        {
+          "scene_id": 4,
+          "trigger": "Through the AMBRA simulation",
+          "char_span": [
+            167,
+            208
+          ],
+          "span_text": "Through the AMBRA simulation, scientists ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            28,
+            32
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.94
+        },
+        {
+          "scene_id": 5,
+          "trigger": "discovered that these LRDs",
+          "char_span": [
+            208,
+            304
+          ],
+          "span_text": "discovered that these LRDs are dim due to being shrouded in gas clouds. These dots are actually ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            33,
+            49
+          ],
+          "estimated_span_seconds_at_155_wpm": 6.58
+        },
+        {
+          "scene_id": 6,
+          "trigger": "evolving black hole-galaxy systems",
+          "char_span": [
+            304,
+            345
+          ],
+          "span_text": "evolving black hole-galaxy systems, with ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            50,
+            55
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.32
+        },
+        {
+          "scene_id": 7,
+          "trigger": "lifetimes ranging from 3",
+          "char_span": [
+            345,
+            433
+          ],
+          "span_text": "lifetimes ranging from 3 to 300 million years. The lifetimes depend on their mass, with ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            56,
+            70
+          ],
+          "estimated_span_seconds_at_155_wpm": 5.81
+        },
+        {
+          "scene_id": 8,
+          "trigger": "heavier ones living longer",
+          "char_span": [
+            433,
+            461
+          ],
+          "span_text": "heavier ones living longer, ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            71,
+            74
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.55
+        },
+        {
+          "scene_id": 9,
+          "trigger": "showcasing the complex dance",
+          "char_span": [
+            461,
+            510
+          ],
+          "span_text": "showcasing the complex dance of cosmic evolution.",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            75,
+            81
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.71
+        }
+      ],
+      "scene_char_spans_contiguous": true,
+      "scene_char_spans_cover_narration": true,
+      "scene_token_spans_contiguous": true,
+      "depiction_types": {
+        "conceptual_visualization": 7,
+        "operational_hardware": 1,
+        "speculative_future": 1
+      },
+      "scene_cautions": {
+        "Illustrative narrative framing, not observational data.": 9
+      },
+      "focus_points": {
+        "center": 6,
+        "top": 2,
+        "bottom": 1
+      },
+      "all_json_negative_prompts_null": true,
+      "claim_count": 1,
+      "source_document_count": 0,
+      "evidence_reference_count": 0,
+      "placeholder_claim": true,
+      "research_decision": "proceed",
+      "primary_source_status": "verified",
+      "uncertainty_count": 0,
+      "visual_fact_count": 0,
+      "claims_cited": {
+        "claim_1": 33
+      },
+      "unknown_claim_ids": [],
+      "quality_score": 76.7,
+      "quality_mean_matches": true,
+      "rubric_dimensions": [
+        "hook_clarity",
+        "curiosity",
+        "mechanism_clarity",
+        "narrative_progression",
+        "payoff",
+        "global_english_readability",
+        "visual_feasibility",
+        "originality",
+        "scientific_fidelity"
+      ],
+      "quality_status": "COMPLETED",
+      "reviewer_model": "gpt-4o",
+      "quality_recommendations": [
+        "Clarify the term 'redshifts' for lay audiences to enhance understanding.",
+        "Enhance the narrative transitions for smoother progression.",
+        "Emphasize the significance of the findings in the payoff to increase impact."
+      ],
+      "rubric": {
+        "hook_clarity": 85.0,
+        "curiosity": 80.0,
+        "mechanism_clarity": 70.0,
+        "narrative_progression": 75.0,
+        "payoff": 70.0,
+        "global_english_readability": 80.0,
+        "visual_feasibility": 75.0,
+        "originality": 80.0,
+        "scientific_fidelity": 75.0
+      },
+      "validation_status": "VALID",
+      "machine_valid": true,
+      "factual_audit_status": "PASS",
+      "evidence_layer": {
+        "name": "Evidence Excerpts",
+        "status": "PASS",
+        "passed": true,
+        "summary": "All citations verified as EXACT or NORMALIZED_EXACT",
+        "issues": []
+      },
+      "production_valid": false,
+      "requires_human_review": true,
+      "usage": {
+        "total_input_tokens": 0,
+        "total_cached_tokens": 0,
+        "total_output_tokens": 0,
+        "total_calls": 0,
+        "estimated_cost_usd": 0.0,
+        "cost_basis": "Aggregated from OpenAI usage records; dated token pricing.",
+        "is_fixture_simulation": false,
+        "calls": []
+      },
+      "provider_results_count": 0,
+      "usage_summary_count": 0,
+      "created_equals_completed": true,
+      "created_at": "2026-09-24T20:33:07.256619Z",
+      "routing_mode": "agent",
+      "trace_count": 6,
+      "trace_rejected": 4,
+      "trace_rejections": [
+        "LLM proposed invalid action (Target version mismatch for research_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for hook_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for script_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for storyboard_v: expected 0, got 1); fell back to policy default."
+      ],
+      "trace_versions_unchanged": true,
+      "trace_budget_units": 6,
+      "trace_actions": [
+        "FOCUSED_RESEARCH",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "REQUIRED_REVIEW",
+        "RECOMMEND_COMPLETION"
+      ],
+      "rewrite_history_count": 0,
+      "script_versions": {
+        "payload": "variant_1",
+        "chosen_variant": "variant_1",
+        "scenes": [
+          "v1"
+        ]
+      },
+      "export_receipt": {
+        "project_id": "proj_cand_d7a1b50b1299774e_20260924_203220",
+        "candidate_id": "cand_d7a1b50b1299774e",
+        "run_id": "run_default",
+        "exported_at": "",
+        "is_demo": false,
+        "status": "COMPLETED"
+      },
+      "selected_hook": "How do 'Little Red Dots' defy our cosmic expectations?",
+      "narration": "How do 'Little Red Dots' defy our cosmic expectations? In the vast universe, Little Red Dots, or LRDs, are unique cosmic phenomena observed between redshifts 5 and 8. Through the AMBRA simulation, scientists discovered that these LRDs are dim due to being shrouded in gas clouds. These dots are actually evolving black hole-galaxy systems, with lifetimes ranging from 3 to 300 million years. The lifetimes depend on their mass, with heavier ones living longer, showcasing the complex dance of cosmic evolution."
+    },
+    {
+      "path": "proj_cand_f3a52ae49e0f8d66_20260924_180924",
+      "candidate_id": "cand_f3a52ae49e0f8d66",
+      "project_id": "proj_cand_f3a52ae49e0f8d66_20260924_180924",
+      "title": "Rubin LSST DP2 unveils almost-dark galaxies in the Virgo Cluster",
+      "source": "arxiv_astrophysics",
+      "url": "https://arxiv.org/abs/2609.19246",
+      "category": "space",
+      "origin_mode": "live",
+      "candidate_status": "discovered",
+      "source_metadata": [
+        {
+          "feed_name": "arxiv_astrophysics",
+          "source_type": "preprint",
+          "source_priority": 3,
+          "academic_filter": {
+            "decision": "low_information",
+            "passed": true,
+            "score_modifier": 0.0,
+            "matched_positive": [],
+            "matched_negative": [],
+            "reason": "Low information: no positive visual signals found in title or abstract; flagged for review.",
+            "config_version": "1.0",
+            "mode": "soft"
+          }
+        },
+        {}
+      ],
+      "required_files_present": true,
+      "json_files": 8,
+      "all_top_level_candidate_ids_match": true,
+      "all_top_level_project_ids_match": true,
+      "brief_candidate_id_matches": true,
+      "hook_export_matches": true,
+      "hook_opens_narration": true,
+      "chosen_variant_text_matches": true,
+      "joined_beats_match": true,
+      "teleprompter_matches": true,
+      "scene_markdown_count_matches": true,
+      "hook_count": 5,
+      "script_variant_count": 2,
+      "chosen_variant_id": "variant_1",
+      "variant_evaluations": [
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_1",
+          "narrative_flow_score": 85.0,
+          "factual_integration_score": 90.0,
+          "pacing_score": 80.0,
+          "payoff_delivery_score": 85.0,
+          "composite_score": 85.0,
+          "critique": "This variant effectively builds a sense of awe around the discovery of almost-dark galaxies. The narrative smoothly transitions from the hook to the revelation of the Rubin LSST's findings, maintaining emotional momentum. The factual integration is strong, with accurate details about the galaxies' faintness and their significance for understanding galaxy evolution and dark matter. The pacing is slightly fast but still suitable for the target duration. The payoff is delivered well, emphasizing the new era of cosmic exploration."
+        },
+        {
+          "schema_version": "1.0",
+          "variant_id": "variant_2",
+          "narrative_flow_score": 80.0,
+          "factual_integration_score": 85.0,
+          "pacing_score": 85.0,
+          "payoff_delivery_score": 80.0,
+          "composite_score": 82.5,
+          "critique": "This variant focuses on the engineering marvel of the Rubin LSST, which is a compelling angle. The narrative transitions well from the hook to the capabilities of the telescope, but it slightly underplays the awe of the discovery itself. The factual integration is good, highlighting the telescope's role in detecting faint galaxies. The pacing is well-suited for the duration, but the payoff is less impactful, as it leans more towards the technology rather than the discovery's significance."
+        }
+      ],
+      "word_count": 71,
+      "whitespace_word_count": 70,
+      "punctuation_split_token_count": 72,
+      "preferred_word_bounds": [
+        65,
+        90
+      ],
+      "duration": 27.48,
+      "target_duration": 35,
+      "duration_matches_word_math": true,
+      "scenes": 9,
+      "reused_scenes": 0,
+      "scene_checks": [
+        {
+          "scene_id": 1,
+          "trigger": "What if entire galaxies",
+          "char_span": [
+            0,
+            24
+          ],
+          "span_text": "What if entire galaxies ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            0,
+            3
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.55
+        },
+        {
+          "scene_id": 2,
+          "trigger": "exist almost entirely in darkness",
+          "char_span": [
+            24,
+            59
+          ],
+          "span_text": "exist almost entirely in darkness? ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            4,
+            8
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.94
+        },
+        {
+          "scene_id": 3,
+          "trigger": "Astronomers have long suspected",
+          "char_span": [
+            59,
+            105
+          ],
+          "span_text": "Astronomers have long suspected such galaxies ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            9,
+            14
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.32
+        },
+        {
+          "scene_id": 4,
+          "trigger": "might exist beyond our",
+          "char_span": [
+            105,
+            149
+          ],
+          "span_text": "might exist beyond our cosmic neighborhood. ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            15,
+            20
+          ],
+          "estimated_span_seconds_at_155_wpm": 2.32
+        },
+        {
+          "scene_id": 5,
+          "trigger": "Now, the Rubin LSST",
+          "char_span": [
+            149,
+            173
+          ],
+          "span_text": "Now, the Rubin LSST has ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            21,
+            25
+          ],
+          "estimated_span_seconds_at_155_wpm": 1.94
+        },
+        {
+          "scene_id": 6,
+          "trigger": "identified seven almost-dark galaxies",
+          "char_span": [
+            173,
+            235
+          ],
+          "span_text": "identified seven almost-dark galaxies near the Virgo Cluster. ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            26,
+            34
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.48
+        },
+        {
+          "scene_id": 7,
+          "trigger": "These galaxies are so faint",
+          "char_span": [
+            235,
+            318
+          ],
+          "span_text": "These galaxies are so faint, their light barely registers, making them crucial for ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            35,
+            47
+          ],
+          "estimated_span_seconds_at_155_wpm": 5.03
+        },
+        {
+          "scene_id": 8,
+          "trigger": "understanding galaxy evolution and dark matter",
+          "char_span": [
+            318,
+            381
+          ],
+          "span_text": "understanding galaxy evolution and dark matter. This discovery ",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            48,
+            55
+          ],
+          "estimated_span_seconds_at_155_wpm": 3.1
+        },
+        {
+          "scene_id": 9,
+          "trigger": "marks a new era",
+          "char_span": [
+            381,
+            479
+          ],
+          "span_text": "marks a new era in cosmic exploration, promising deeper insights into the universe's dark corners.",
+          "exact_start_match": true,
+          "normalized_start_match": true,
+          "offsets_in_range": true,
+          "token_range": [
+            56,
+            70
+          ],
+          "estimated_span_seconds_at_155_wpm": 5.81
+        }
+      ],
+      "scene_char_spans_contiguous": true,
+      "scene_char_spans_cover_narration": true,
+      "scene_token_spans_contiguous": true,
+      "depiction_types": {
+        "speculative_future": 5,
+        "operational_hardware": 2,
+        "conceptual_visualization": 2
+      },
+      "scene_cautions": {
+        "Illustrative narrative framing, not observational data.": 9
+      },
+      "focus_points": {
+        "center": 5,
+        "top": 2,
+        "bottom": 2
+      },
+      "all_json_negative_prompts_null": true,
+      "claim_count": 1,
+      "source_document_count": 0,
+      "evidence_reference_count": 0,
+      "placeholder_claim": true,
+      "research_decision": "proceed",
+      "primary_source_status": "verified",
+      "uncertainty_count": 0,
+      "visual_fact_count": 0,
+      "claims_cited": {
+        "claim_1": 33
+      },
+      "unknown_claim_ids": [],
+      "quality_score": 80.0,
+      "quality_mean_matches": true,
+      "rubric_dimensions": [
+        "hook_clarity",
+        "curiosity",
+        "mechanism_clarity",
+        "narrative_progression",
+        "payoff",
+        "global_english_readability",
+        "visual_feasibility",
+        "originality",
+        "scientific_fidelity"
+      ],
+      "quality_status": "COMPLETED",
+      "reviewer_model": "gpt-4o",
+      "quality_recommendations": [
+        "Include more detail on how the Rubin LSST identifies these galaxies.",
+        "Expand on the implications of these discoveries for understanding dark matter.",
+        "Ensure all visual scenes can be realistically rendered, particularly the cosmic landscapes."
+      ],
+      "rubric": {
+        "hook_clarity": 85.0,
+        "curiosity": 90.0,
+        "mechanism_clarity": 75.0,
+        "narrative_progression": 80.0,
+        "payoff": 70.0,
+        "global_english_readability": 85.0,
+        "visual_feasibility": 75.0,
+        "originality": 80.0,
+        "scientific_fidelity": 80.0
+      },
+      "validation_status": "VALID",
+      "machine_valid": true,
+      "factual_audit_status": "PASS",
+      "evidence_layer": {
+        "name": "Evidence Excerpts",
+        "status": "PASS",
+        "passed": true,
+        "summary": "All citations verified as EXACT or NORMALIZED_EXACT",
+        "issues": []
+      },
+      "production_valid": false,
+      "requires_human_review": true,
+      "usage": {
+        "total_input_tokens": 0,
+        "total_cached_tokens": 0,
+        "total_output_tokens": 0,
+        "total_calls": 0,
+        "estimated_cost_usd": 0.0,
+        "cost_basis": "Aggregated from OpenAI usage records; dated token pricing.",
+        "is_fixture_simulation": false,
+        "calls": []
+      },
+      "provider_results_count": 0,
+      "usage_summary_count": 0,
+      "created_equals_completed": true,
+      "created_at": "2026-09-24T18:10:08.224567Z",
+      "routing_mode": "agent",
+      "trace_count": 6,
+      "trace_rejected": 4,
+      "trace_rejections": [
+        "LLM proposed invalid action (Target version mismatch for research_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for hook_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for script_v: expected 0, got 1); fell back to policy default.",
+        "LLM proposed invalid action (Target version mismatch for storyboard_v: expected 0, got 1); fell back to policy default."
+      ],
+      "trace_versions_unchanged": true,
+      "trace_budget_units": 6,
+      "trace_actions": [
+        "FOCUSED_RESEARCH",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "MISSING_CONTENT_GENERATION",
+        "REQUIRED_REVIEW",
+        "RECOMMEND_COMPLETION"
+      ],
+      "rewrite_history_count": 0,
+      "script_versions": {
+        "payload": "variant_1",
+        "chosen_variant": "variant_1",
+        "scenes": [
+          "v1"
+        ]
+      },
+      "export_receipt": {
+        "project_id": "proj_cand_f3a52ae49e0f8d66_20260924_180924",
+        "candidate_id": "cand_f3a52ae49e0f8d66",
+        "run_id": "run_default",
+        "exported_at": "",
+        "is_demo": false,
+        "status": "COMPLETED"
+      },
+      "selected_hook": "What if entire galaxies exist almost entirely in darkness?",
+      "narration": "What if entire galaxies exist almost entirely in darkness? Astronomers have long suspected such galaxies might exist beyond our cosmic neighborhood. Now, the Rubin LSST has identified seven almost-dark galaxies near the Virgo Cluster. These galaxies are so faint, their light barely registers, making them crucial for understanding galaxy evolution and dark matter. This discovery marks a new era in cosmic exploration, promising deeper insights into the universe's dark corners."
+    }
+  ]
+}

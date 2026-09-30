@@ -46,7 +46,42 @@ OPERATIONAL_ASSERTION_KEYWORDS = {
     "fully operational",
     "proven reality",
     "confirmed fact",
+    "in orbit right now",
+    "now observing",
+    "currently observing",
+    "has deployed",
 }
+
+# Hype patterns and unsupported superlative comparisons (Prompt 06 & QUALITY_STANDARD.md)
+HYPE_COMPARISON_PATTERNS = [
+    re.compile(
+        r"\b(?:million|billion|trillion)\s+times\s+(?:larger|bigger|faster|brighter|more powerful|greater|heavier|denser)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\bdefies\s+(?:all\s+)?(?:known\s+)?physics\b", re.IGNORECASE),
+    re.compile(
+        r"\bbreaks?\s+(?:all\s+)?(?:the\s+)?(?:known\s+)?laws\s+of\s+physics\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\bshatters?\s+(?:all\s+)?(?:known\s+)?science\b", re.IGNORECASE),
+    re.compile(r"\brevolutionize[s]?\s+everything\b", re.IGNORECASE),
+    re.compile(r"\brewrite[s]?\s+all\s+of\s+(?:physics|science|astronomy)\b", re.IGNORECASE),
+    re.compile(r"\bhidden\s+secrets?\b", re.IGNORECASE),
+    re.compile(r"\binvented\s+panic\b", re.IGNORECASE),
+    re.compile(r"\bimpossible\s+object\b", re.IGNORECASE),
+]
+
+
+def check_hype_and_unsupported_comparisons(text: str) -> list[str]:
+    """Detect sensational hype and unsupported superlative comparisons in hook dialogue."""
+    errors = []
+    for pattern in HYPE_COMPARISON_PATTERNS:
+        match = pattern.search(text)
+        if match:
+            errors.append(
+                f"unsupported_hype_comparison: hook contains sensational hype or unsupported comparison ('{match.group(0)}')"
+            )
+    return errors
 
 
 def normalize_opening(text: str) -> str:
@@ -171,14 +206,28 @@ def check_qualification_mismatch(
                 op in hook_text_lower for op in OPERATIONAL_ASSERTION_KEYWORDS
             )
             qualification_survived = bool(
-                hook.qualification
-                and any(k in hook.qualification.lower() for k in QUALIFICATION_KEYWORDS)
+                (
+                    hook.qualification
+                    and any(k in hook.qualification.lower() for k in QUALIFICATION_KEYWORDS)
+                )
+                or any(k in hook_text_lower for k in QUALIFICATION_KEYWORDS)
             )
 
-            if has_operational_assertion and not qualification_survived:
+            if has_operational_assertion:
                 errors.append(
                     f"qualification_mismatch: {cid} is qualified as speculative/proposal, "
                     f"but hook asserts operational reality without required qualification"
+                )
+            elif not qualification_survived and (
+                claim.qualification
+                and any(
+                    k in claim.qualification.lower()
+                    for k in ("simulation", "proposal", "concept", "prototype", "theoretical")
+                )
+            ):
+                errors.append(
+                    f"missing_mandatory_qualifier: {cid} carries mandatory qualifier '{claim.qualification}', "
+                    f"which was omitted from hook text and qualification"
                 )
 
     return errors
@@ -229,5 +278,9 @@ def validate_hook_candidate(
     # 5. Qualification mismatch check
     qual_mismatches = check_qualification_mismatch(hook, research_packet)
     reasons.extend(qual_mismatches)
+
+    # 6. Hype and unsupported comparison check
+    hype_errors = check_hype_and_unsupported_comparisons(hook.text)
+    reasons.extend(hype_errors)
 
     return len(reasons) == 0, reasons

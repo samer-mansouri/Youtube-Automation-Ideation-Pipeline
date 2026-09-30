@@ -60,7 +60,77 @@ class DiscoverySummary:
     duplicate_decisions: list[DuplicateDecision] = field(default_factory=list)
     enrichment_results: list[YouTubeEnrichmentResult] = field(default_factory=list)
     provider_results: list[ProviderResult] = field(default_factory=list)
+    source_concentration: dict[str, int] = field(default_factory=dict)
+    topic_concentration: dict[str, int] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
+
+
+def select_diverse_shortlist(
+    ranked_candidates: list[Candidate],
+    target_count: int,
+    score_tolerance: float = 5.0,
+) -> list[Candidate]:
+    """Select a diverse shortlist from ranked candidates without artificial topic misclassification.
+
+    When candidates are equally eligible (scores within score_tolerance), prefer diversity
+    across sources and topic categories rather than concentrating on a single source or topic.
+    If score differences exceed score_tolerance, editorial merit takes precedence.
+    """
+    if len(ranked_candidates) <= target_count:
+        return list(ranked_candidates)
+
+    selected: list[Candidate] = []
+    remaining = list(ranked_candidates)
+    source_counts: dict[str, int] = {}
+    category_counts: dict[str, int] = {}
+
+    while remaining and len(selected) < target_count:
+        best_candidate = remaining[0]
+        best_score = (
+            best_candidate.enriched_score
+            if best_candidate.enriched_score is not None
+            else (best_candidate.preliminary_score or 0.0)
+        )
+
+        # Identify candidate band within score_tolerance of the top remaining candidate
+        band = [
+            c
+            for c in remaining
+            if abs(
+                (c.enriched_score if c.enriched_score is not None else (c.preliminary_score or 0.0))
+                - best_score
+            )
+            <= score_tolerance
+        ]
+
+        if len(band) == 1:
+            chosen = band[0]
+        else:
+            # Multi-candidate band within tolerance: select candidate that minimizes source/category concentration
+            def diversity_penalty(c: Candidate) -> tuple[int, int, float]:
+                s_key = (c.source or c.provider or "unknown").lower()
+                cat_key = (c.category or "general").lower()
+                s_count = source_counts.get(s_key, 0)
+                cat_count = category_counts.get(cat_key, 0)
+                c_score = (
+                    c.enriched_score
+                    if c.enriched_score is not None
+                    else (c.preliminary_score or 0.0)
+                )
+                return (s_count + cat_count, s_count, -c_score)
+
+            band.sort(key=diversity_penalty)
+            chosen = band[0]
+
+        selected.append(chosen)
+        remaining.remove(chosen)
+
+        s_key = (chosen.source or chosen.provider or "unknown").lower()
+        cat_key = (chosen.category or "general").lower()
+        source_counts[s_key] = source_counts.get(s_key, 0) + 1
+        category_counts[cat_key] = category_counts.get(cat_key, 0) + 1
+
+    return selected
 
 
 class DiscoveryOrchestrator:
@@ -258,16 +328,29 @@ class DiscoveryOrchestrator:
                     )
                 )
 
-        # 7. Frozen Shortlist Boundary (Top N candidates frozen for pool_size)
+        # 7. Shortlist Boundary & Diversity-Aware Selection
         top_n = pool_size if pool_size is not None else self.settings.YOUTUBE_ENRICH_TOP_N
-        top_slice = ranked_eligible[:top_n]
-        outside_candidates = ranked_eligible[top_n:]
-
-        # Reorder top candidates if enriched scores exist
-        shortlist = rank_candidates(top_slice, enriched=True)
+        if enrich:
+            top_slice = ranked_eligible[:top_n]
+            outside_candidates = ranked_eligible[top_n:]
+            shortlist = rank_candidates(top_slice, enriched=True)
+        else:
+            top_slice = select_diverse_shortlist(ranked_eligible, target_count=top_n)
+            selected_ids = {c.id for c in top_slice}
+            outside_candidates = [c for c in ranked_eligible if c.id not in selected_ids]
+            shortlist = rank_candidates(top_slice, enriched=False)
 
         for cand in shortlist:
             cand.status = ProcessingStatus.SHORTLISTED
+
+        # Compute source and topic concentration
+        source_concentration: dict[str, int] = {}
+        topic_concentration: dict[str, int] = {}
+        for c in shortlist:
+            s_key = (c.source or c.provider or "unknown").lower()
+            t_key = (c.category or "general").lower()
+            source_concentration[s_key] = source_concentration.get(s_key, 0) + 1
+            topic_concentration[t_key] = topic_concentration.get(t_key, 0) + 1
 
         # 8. Persist Shortlist Snapshot
         snapshot_id = None
@@ -316,6 +399,8 @@ class DiscoveryOrchestrator:
             duplicate_decisions=duplicate_decisions,
             enrichment_results=enrichment_results,
             provider_results=provider_results,
+            source_concentration=source_concentration,
+            topic_concentration=topic_concentration,
             errors=errors,
         )
 

@@ -1,0 +1,19 @@
+**Prompt 01 — Establish the real baseline and reproduce the audited defects**
+
+Execute this milestone in the existing repository. Read `audit-repair-prompts/SHARED_CONTRACT.md`, `QUALITY_STANDARD.md`, and the full `reference/BATCH_DEEP_AUDIT.md`. Implement the baseline/reproduction work; do not stop after creating a plan. No live provider calls are authorized.
+
+1. Inspect applicable repository instructions, current worktree changes, dependency versions, CLI commands, and documentation. Find the actual path used by `generate` and `batch-generate`, especially `routing_mode="agent"`. Establish whether LangGraph is active, which research service it calls, and which exporter receives its final state. Do not assume an unused older orchestrator is the production path.
+
+2. Safely extract the included original ZIP into a local audit-evidence directory. Reject traversal/symlinks and never execute archive contents. Verify its SHA-256 against the audit. Inventory by actual payload/project identifiers, including the package stored at the archive root. Keep originals immutable. If repository policy requires an existing artifact location, use it and record the mapping.
+
+3. Reproduce the observed patterns without changing package data: 13 placeholder research claims, no source documents/references, PASS evidence/factual states, zero usage exports, 51 rejected planner proposals among 78 records, default receipt IDs/timestamps, no recorded revisions, variant_1 selected throughout, and Markdown/JSON negative-prompt divergence. Compare with the current application validator and explicitly distinguish historical behavior from bugs already fixed in current code.
+
+4. Locate the code responsible or narrow the candidates. Search for `Research claim for`, default `supported`/`verified`/PASS values, empty-array checks, state-to-domain adapters, exporter constructors, fallback evaluators, current-version checks, and telemetry aggregation. Inspect whether source documents are retrieved but dropped, never retrieved, or replaced in serialization. Follow data, not names. Treat repeated scores as an investigation lead, not proof of hardcoding.
+
+5. Build a compact offline regression corpus from these artifacts. Include empty evidence, a plausible claim with no support, source/claim mismatch, lost simulation qualifier, a changed unit/number, malformed academic math, an incorrect visual mechanism, stale review versions, and both good and weak editorial examples. Any copied source material used as a fixture must have explicit fixture provenance and remain unable to enter LIVE generation. Never seed the live database.
+
+6. Create `docs/repair/PROGRESS.md`, a code-path map, and `docs/repair/REQUIREMENT_TEST_MAP.md` using `AUDIT_COVERAGE.md`. Record reproducible desired assertions and the milestone that will implement each. Reproduction scripts may demonstrate broken behavior, but permanent tests must not canonize it as desired behavior. Do not hide desired failures behind unconditional skips/xfails or count known failures as verification success.
+
+7. Run the current offline suite/static gates once to establish the baseline. Record precise failures, warnings, commands, and exit codes. Preserve unrelated work. Do not automatically stage the prompt pack, source archive, data, outputs, or credentials.
+
+**Completion evidence:** provide the active path from CLI through research/coordinator/review/export; artifact contradictions with exact JSON paths; confirmed versus suspected causes; baseline command results; and the regression-case-to-milestone map. Prompt 01 succeeds when the baseline and reproductions are faithful, even though the repairs assigned to later prompts remain explicitly open. It must not claim the application is fixed or production-ready. Recommend Prompt 02 only after the evidence is preserved and the active path identified.

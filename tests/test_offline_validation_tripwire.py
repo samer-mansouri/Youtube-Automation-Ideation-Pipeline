@@ -51,9 +51,12 @@ def test_refresh_sources_flag_executes_isolated_http_refresh(valid_demo_package:
     """3. Prove --refresh-sources writes source_refresh_report.json while keeping research.json immutable."""
     res_file = valid_demo_package / "research.json"
     res_data = json.loads(res_file.read_text(encoding="utf-8"))
+    existing_doc_id = (
+        res_data["source_documents"][0]["id"] if res_data.get("source_documents") else "doc_1"
+    )
     res_data["source_documents"] = [
         {
-            "id": "doc_1",
+            "id": existing_doc_id,
             "url": "https://nature.com/articles/d41586-026-00999",
             "resolved_url": "https://nature.com/articles/d41586-026-00999",
             "title": "Sample Nature Article",

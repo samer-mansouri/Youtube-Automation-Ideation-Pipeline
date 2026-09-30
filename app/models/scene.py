@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from enum import StrEnum
 
 from pydantic import Field, model_validator
@@ -37,6 +38,40 @@ class DepictionType(StrEnum):
     SIMULATION_RECONSTRUCTION = "simulation_reconstruction"
     SPECULATIVE_FUTURE = "speculative_future"
     OPERATIONAL_HARDWARE = "operational_hardware"
+    OBSERVED_REFERENCE = "observed_reference"
+
+
+def resolve_canonical_negative_prompt(
+    depiction_type: DepictionType | str,
+    custom_negative_prompt: str | None = None,
+) -> str:
+    """Resolve a canonical negative prompt based on depiction type and custom exclusions.
+
+    - Technical diagrams (DepictionType.TECHNICAL_DIAGRAM) must NOT blanket-ban 2D illustration.
+      They ban photorealistic render, fake 3D clutter, distorted anatomy, text/watermarks.
+    - Photorealistic/cinematic scenes ban distorted anatomy, cartoonish, 2D illustration, text/watermarks.
+    """
+    dt_val = (
+        depiction_type.value
+        if isinstance(depiction_type, DepictionType)
+        else str(depiction_type).lower().strip()
+    )
+
+    if custom_negative_prompt and custom_negative_prompt.strip():
+        if dt_val == DepictionType.TECHNICAL_DIAGRAM.value:
+            cleaned = re.sub(
+                r"\b2d\s+illustration\b", "", custom_negative_prompt, flags=re.IGNORECASE
+            )
+            cleaned = re.sub(r",\s*,", ", ", cleaned).strip(" ,")
+            return (
+                cleaned
+                or "text, watermark, labels, blur, photorealistic render, fake 3D clutter, distorted anatomy"
+            )
+        return custom_negative_prompt.strip()
+
+    if dt_val == DepictionType.TECHNICAL_DIAGRAM.value:
+        return "text, watermark, labels, blur, photorealistic render, fake 3D clutter, distorted anatomy"
+    return "text, watermark, labels, blur, distorted anatomy, cartoonish, 2D illustration"
 
 
 class SceneDraft(DomainBaseModel):
@@ -45,6 +80,9 @@ class SceneDraft(DomainBaseModel):
     scene_id: int = Field(..., gt=0, description="Positive 1-based sequential scene number")
     script_version_id: str = Field(
         default="v1", description="Script version identifier anchoring this visual scene"
+    )
+    source_variant_id: str | None = Field(
+        default=None, description="Explicit source variant ID anchoring this scene"
     )
     spoken_phrase_trigger: str = Field(
         ...,
@@ -145,7 +183,7 @@ class SceneDraft(DomainBaseModel):
         )
 
     @model_validator(mode="after")
-    def _validate_offsets(self) -> SceneDraft:
+    def _validate_scene_draft(self) -> SceneDraft:
         if self.token_start_offset > self.token_end_offset:
             raise ValueError(
                 f"token_start_offset ({self.token_start_offset}) cannot exceed "
@@ -155,6 +193,21 @@ class SceneDraft(DomainBaseModel):
             raise ValueError(
                 f"char_start_offset ({self.char_start_offset}) must be strictly less than "
                 f"char_end_offset ({self.char_end_offset})."
+            )
+        if not self.negative_prompt or not self.negative_prompt.strip():
+            object.__setattr__(
+                self,
+                "negative_prompt",
+                resolve_canonical_negative_prompt(self.depiction_type, self.negative_prompt),
+            )
+        elif (
+            self.depiction_type == DepictionType.TECHNICAL_DIAGRAM
+            and "2d illustration" in self.negative_prompt.lower()
+        ):
+            object.__setattr__(
+                self,
+                "negative_prompt",
+                resolve_canonical_negative_prompt(self.depiction_type, self.negative_prompt),
             )
         return self
 
@@ -198,6 +251,21 @@ class StoryboardResult(DomainBaseModel):
         ..., description="Visual style guide anchoring generation"
     )
     scene_count: int = Field(..., ge=1, description="Total number of generated visual scenes")
+    unique_asset_count: int = Field(
+        default=0,
+        ge=0,
+        description="Total number of unique visual assets (excluding reused crop/zooms)",
+    )
     narration: str = Field(
         ..., min_length=1, description="Full script narration anchored by scenes"
     )
+
+    @model_validator(mode="after")
+    def _compute_asset_counts(self) -> StoryboardResult:
+        if self.scenes:
+            actual_unique = sum(1 for s in self.scenes if not s.is_reused)
+            if self.unique_asset_count == 0 or self.unique_asset_count != actual_unique:
+                object.__setattr__(self, "unique_asset_count", actual_unique)
+            if self.scene_count != len(self.scenes):
+                object.__setattr__(self, "scene_count", len(self.scenes))
+        return self

@@ -24,6 +24,10 @@ class IdeationPayload(DomainBaseModel):
         default="v1",
         description="Explicit script lineage version ID shared across narration, beats, and scenes",
     )
+    source_variant_id: str | None = Field(
+        default=None,
+        description="Explicit source variant ID linking to original script variant (e.g. variant_1)",
+    )
     central_claim: str = Field(
         ..., min_length=1, description="Anchoring scientific claim statement"
     )

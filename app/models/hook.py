@@ -133,6 +133,22 @@ class HookCandidate(DomainBaseModel):
     score_explanation: str | None = Field(
         default=None, description="Editorial explanation for rubric marks"
     )
+    mandatory_qualifiers: list[str] = Field(
+        default_factory=list,
+        description="Mandatory scientific qualifiers that must survive into narration (Prompt 06)",
+    )
+    required_caveats: list[str] = Field(
+        default_factory=list,
+        description="Caveats and scope limits linked to the claims in this hook",
+    )
+    claim_caveat_mapping: dict[str, list[str]] = Field(
+        default_factory=dict,
+        description="Explicit mapping from referenced claim IDs to their required caveats/qualifiers",
+    )
+    word_count: int | None = Field(
+        default=None,
+        description="Derived word count computed in Python",
+    )
 
 
 class HookDecisionReport(DomainBaseModel):

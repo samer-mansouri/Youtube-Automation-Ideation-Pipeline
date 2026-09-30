@@ -9,13 +9,15 @@ Evaluates the chosen script and hook against research claims and source context:
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import re
 from dataclasses import dataclass, field
 
 from app.config import Settings, get_settings
 from app.models.diagnostics import SemanticAuditStatus, ValidationIssue, ValidationSeverity
-from app.models.drafts import ScriptClaimAuditDraft
+from app.models.drafts import ScriptClaimAuditDraft, SemanticAuditFinding
 from app.models.hook import HookCandidate
 from app.models.research import ExcerptMatchClassification, ResearchPacket
 from app.models.script import ScriptVariant
@@ -29,18 +31,22 @@ from app.storage.cache import CacheService
 
 logger = logging.getLogger(__name__)
 
-CLAIM_AUDIT_SYSTEM_PROMPT = """You are an exacting scientific auditor fact-checking a YouTube Shorts script against authoritative research.
-
-Your task is to identify any factual deviations, exaggerated claims, distorted numbers, or dropped uncertainties.
+CLAIM_AUDIT_SYSTEM_PROMPT = """[Claim Audit Prompt Version 2.1 — Evidence-Aware Critic Blueprint]
+You are an exacting scientific auditor fact-checking a YouTube Shorts script against authoritative research.
+Review the actual supplied draft and scene plan against the supplied evidence and brief. Ignore previous scores and do not assume an earlier approval is correct.
 
 CRITICAL CHECKS:
-1. Unsupported Assertions: Did the script introduce novel scientific claims or performance claims not backed by the provided research packet?
+1. Unsupported Assertions: Did the script introduce novel scientific claims or performance claims not backed by the provided research packet? A plausible natural-language claim with no references must remain unverified (ERR_UNSUPPORTED_ASSERTION).
 2. Dropped Uncertainty: Were stated caveats, starspot contamination warnings, laboratory prototype qualifiers, or statistical limits erased to sound more dramatic? Did the script say a result "proves" something when evidence only suggests a hypothesis?
-3. Distorted Numbers/Units: Were numbers, quantities, temperatures, distances, years, or physical units altered or distorted (e.g. 100 vs 100,000 cycles, 0.5% vs 5%, light years vs km)?
-4. Missing Negation: Did the script turn a non-detection or absence into a positive discovery (or vice versa)?
-5. Correlation vs Causation: Did the script present correlation as proven causation?
-6. Misattributed Evidence: Does a cited claim actually support the corresponding narration beat statement, or is unrelated evidence used for a different conclusion?
-7. Unfulfilled Payoff: Did the script fail to deliver the revelation promised by the opening hook?
+3. Simulation vs Observation: Were model or simulation findings presented as settled empirical facts without explicit simulation qualification (e.g. AMBRA simulation presented as empirical discovery) (ERR_DROPPED_QUALIFICATION)?
+4. Proposed vs Operational Status: Were planned or future proposals described as operating missions?
+5. Distorted Numbers/Units: Were numbers, quantities, temperatures, distances, years, or physical units altered or distorted (e.g. 0.5 nm vs 5 nm, 100 vs 100,000 cycles, 0.5% vs 5%) (ERR_DISTORTED_NUMBERS)?
+6. Missing Negation: Did the script turn a non-detection or absence into a positive discovery (or vice versa)?
+7. Correlation vs Causation & Causal Overstatement: Did the script present correlation as proven causation, or claim gas retention when evidence indicates escaping material (ERR_UNSUPPORTED_CAUSAL_CLAIM)?
+8. Misattributed Evidence & Unknown Sources: Does a cited claim actually support the corresponding narration beat statement, or is unrelated evidence cited?
+9. Unfulfilled Payoff: Did the script fail to deliver the revelation promised by the opening hook?
+
+Preserve the difference between "not supported by this evidence" and "scientifically false." Do not declare a scientific consensus from a single source or model score.
 
 Return a structured audit assessment. If any critical check fails, set passed = false, set semantic_status = "FAIL", and enumerate specific findings. If all checks pass cleanly, set passed = true and semantic_status = "PASS".
 """
@@ -171,6 +177,94 @@ def audit_script_claims(
         cache_service=ctx.cache_service,
     )
 
+    # 0. Provenance & Hashes
+    evidence_str = json.dumps(research_packet.model_dump(mode="json"), sort_keys=True)
+    evidence_packet_hash = hashlib.sha256(evidence_str.encode("utf-8")).hexdigest()[:16]
+    content_str = f"{hook.text} | {script.full_script_continuous}"
+    reviewed_content_hash = hashlib.sha256(content_str.encode("utf-8")).hexdigest()[:16]
+
+    # 1. Prerequisite Evidence Completeness Check (Prompt 03 Gating)
+    source_docs = getattr(research_packet, "source_documents", []) or []
+    claim_ledger = getattr(research_packet, "claim_ledger", []) or []
+    total_evidence_refs = sum(len(getattr(c, "evidence_references", [])) for c in claim_ledger)
+    decision = str(getattr(research_packet, "decision", "")).lower()
+
+    evidence_absent = (
+        not claim_ledger
+        or decision in ("needs_more_evidence", "reject", "blocked", "failed")
+        or (not source_docs and total_evidence_refs == 0 and decision != "proceed")
+    )
+
+    if evidence_absent:
+        issues_list: list[ValidationIssue] = []
+        findings_list: list[SemanticAuditFinding] = []
+        audit_finding_msgs: list[str] = []
+
+        if not source_docs:
+            issues_list.append(
+                ValidationIssue(
+                    code="ERR_EMPTY_SOURCE_DOCUMENTS",
+                    field_path="evidence.source_documents",
+                    severity=ValidationSeverity.ERROR,
+                    message="Semantic claim audit blocked: research packet contains zero source documents (ERR_EMPTY_SOURCE_DOCUMENTS).",
+                    repair_hint="Conduct research retrieval to obtain source documents before running semantic claim audit.",
+                )
+            )
+            findings_list.append(
+                SemanticAuditFinding(
+                    finding_id="finding_blocked_empty_sources",
+                    issue_type="ERR_EMPTY_SOURCE_DOCUMENTS",
+                    severity="error",
+                    artifact_location="research_packet.source_documents",
+                    explanation="Research packet has 0 source documents; factual audit is blocked.",
+                    requested_correction="Conduct research retrieval to obtain source documents.",
+                )
+            )
+            audit_finding_msgs.append("Blocked: zero source documents exist in research packet.")
+
+        if not claim_ledger or total_evidence_refs == 0:
+            issues_list.append(
+                ValidationIssue(
+                    code="ERR_EMPTY_EVIDENCE_LEDGER",
+                    field_path="evidence.claim_ledger",
+                    severity=ValidationSeverity.ERROR,
+                    message="Semantic claim audit blocked: research packet contains empty claim ledger or zero evidence references (ERR_EMPTY_EVIDENCE_LEDGER).",
+                    repair_hint="Formulate research claims before running semantic claim audit.",
+                )
+            )
+            findings_list.append(
+                SemanticAuditFinding(
+                    finding_id="finding_blocked_empty_ledger",
+                    issue_type="ERR_EMPTY_EVIDENCE_LEDGER",
+                    severity="error",
+                    artifact_location="research_packet.claim_ledger",
+                    explanation="Research packet has 0 claims or 0 evidence references; factual audit is blocked.",
+                    requested_correction="Formulate research claims grounded in source documents.",
+                )
+            )
+            audit_finding_msgs.append(
+                "Blocked: zero claims or evidence references exist in research packet."
+            )
+
+        audit_draft = ScriptClaimAuditDraft(
+            unsupported_claims_detected=True,
+            dropped_uncertainty=False,
+            distorted_numbers_or_units=False,
+            unfulfilled_payoff=False,
+            passed=False,
+            semantic_status=SemanticAuditStatus.BLOCKED,
+            audit_findings=audit_finding_msgs,
+            findings=findings_list,
+            candidate_id=getattr(research_packet, "candidate_id", None),
+            evidence_packet_hash=evidence_packet_hash,
+            reviewed_content_hash=reviewed_content_hash,
+            execution_state="BLOCKED",
+            audit_notes="Semantic audit blocked due to missing prerequisite evidence artifacts.",
+        )
+        return False, issues_list, audit_draft
+
+    known_source_doc_ids = {d.id for d in source_docs if getattr(d, "id", None)}
+
     claims_lines = []
     for c in research_packet.claim_ledger:
         excerpts_str = (
@@ -247,7 +341,33 @@ def audit_script_claims(
                     )
                 )
 
-    # 2. Claim-reference integrity and fuzzy-only evidence check
+    # 2. Check claims for missing citations or unknown source documents
+    if source_docs:
+        for c in research_packet.claim_ledger:
+            c_status = c.status.value if hasattr(c.status, "value") else str(c.status).lower()
+            if c_status in ("supported", "qualified") and len(c.evidence_references) == 0:
+                issues.append(
+                    ValidationIssue(
+                        code="ERR_UNSUPPORTED_ASSERTION",
+                        field_path=f"claims[{c.claim_id}].evidence_references",
+                        severity=ValidationSeverity.ERROR,
+                        message=f"Claim '{c.claim_id}' is marked '{c_status}' but has zero evidence references.",
+                        repair_hint="Provide verbatim source quotations or mark claim as unsupported.",
+                    )
+                )
+            for ref in c.evidence_references:
+                if ref.source_document_id not in known_source_doc_ids:
+                    issues.append(
+                        ValidationIssue(
+                            code="ERR_UNKNOWN_SOURCE_DOCUMENT",
+                            field_path=f"claims[{c.claim_id}].evidence_references",
+                            severity=ValidationSeverity.ERROR,
+                            message=f"Claim '{c.claim_id}' cites unknown source document ID '{ref.source_document_id}'.",
+                            repair_hint="Verify source document exists in research source_documents ledger.",
+                        )
+                    )
+
+    # 3. Claim-reference integrity and fuzzy-only evidence check
     for b in script.beats:
         for cid in b.claim_references:
             if cid not in ledger_map:
@@ -267,16 +387,29 @@ def audit_script_claims(
                     if hasattr(c_obj.status, "value")
                     else str(c_obj.status).lower()
                 )
-                if st in ("unsupported", "contradicted"):
+                if st in ("unsupported", "contradicted") or (
+                    source_docs and len(c_obj.evidence_references) == 0
+                ):
                     issues.append(
                         ValidationIssue(
                             code="ERR_UNSUPPORTED_ASSERTION",
                             field_path=f"beats[{b.beat_id}].claim_references",
                             severity=ValidationSeverity.ERROR,
-                            message=f"Beat {b.beat_id} cites claim '{cid}' which has status '{st}'.",
-                            repair_hint="Do not assert claims that are unsupported or contradicted by evidence.",
+                            message=f"Beat {b.beat_id} cites claim '{cid}' which has status '{st}' or 0 supporting citations.",
+                            repair_hint="Do not assert claims that are unsupported or lack evidence references.",
                         )
                     )
+                for ref in c_obj.evidence_references:
+                    if ref.source_document_id not in known_source_doc_ids:
+                        issues.append(
+                            ValidationIssue(
+                                code="ERR_UNKNOWN_SOURCE_DOCUMENT",
+                                field_path=f"beats[{b.beat_id}].claim_references",
+                                severity=ValidationSeverity.ERROR,
+                                message=f"Beat {b.beat_id} cites claim '{cid}' linking to unknown source document '{ref.source_document_id}'.",
+                                repair_hint="Link claim citations to valid source documents.",
+                            )
+                        )
                 # Check fuzzy-only evidence
                 has_exact = any(
                     getattr(ref, "match_classification", None)
@@ -300,7 +433,21 @@ def audit_script_claims(
                         )
                     )
 
-    # 3. Deterministic Number / Quantity Distortion Check
+        # Check non-rhetorical substantive beats with factual/numerical assertions and zero citations
+        if not b.claim_references and b.narrative_role in ("mechanism", "progression", "payoff"):
+            beat_nums = re.findall(r"\b\d+(?:,\d+)*(?:\.\d+)?%?\b", b.exact_narration)
+            if beat_nums:
+                issues.append(
+                    ValidationIssue(
+                        code="ERR_UNSUPPORTED_ASSERTION",
+                        field_path=f"beats[{b.beat_id}].claim_references",
+                        severity=ValidationSeverity.ERROR,
+                        message=f"Beat {b.beat_id} asserts quantitative scientific facts ('{beat_nums[0]}') with zero supporting claim citations.",
+                        repair_hint="Attach verified claim references to factual narration beats.",
+                    )
+                )
+
+    # 4. Deterministic Number / Quantity Distortion Check
     all_research_nums: set[str] = set()
     for c_obj in research_packet.claim_ledger:
         for num_val in re.findall(r"\b\d+(?:,\d+)*(?:\.\d+)?%?\b", c_obj.claim_text):
@@ -321,10 +468,16 @@ def audit_script_claims(
                         try:
                             v1 = float(norm_num)
                             v2 = float(r_num)
-                            if v1 != v2 and (
-                                v1 == v2 * 10 or v1 == v2 * 100 or v1 == v2 * 1000 or v2 == v1 * 10
-                            ):
-                                is_distortion = True
+                            if v1 > 0 and v2 > 0 and v1 != v2:
+                                ratio = v1 / v2
+                                if (
+                                    ratio in (10.0, 100.0, 1000.0, 0.1, 0.01, 0.001)
+                                    or abs(ratio - 10.0) < 1e-4
+                                    or abs(ratio - 0.1) < 1e-4
+                                    or abs(ratio - 100.0) < 1e-4
+                                    or abs(ratio - 0.01) < 1e-4
+                                ):
+                                    is_distortion = True
                         except ValueError:
                             pass
                 if is_distortion:
@@ -333,7 +486,7 @@ def audit_script_claims(
                             code="ERR_DISTORTED_NUMBERS",
                             field_path=f"beats[{b.beat_id}].exact_narration",
                             severity=ValidationSeverity.ERROR,
-                            message=f"Beat {b.beat_id} states distorted quantity '{raw_num}' not backed by research evidence.",
+                            message=f"Beat {b.beat_id} states distorted quantity '{raw_num}' not backed by research evidence (ERR_NUMERICAL_DISTORTION).",
                             repair_hint="Check exact numbers, decimal points, and percentages against source text.",
                         )
                     )
@@ -546,9 +699,52 @@ def audit_script_claims(
                             field_path="narration",
                             severity=ValidationSeverity.ERROR,
                             message=f"Mandatory qualification for claim '{cid}' was omitted from narration: '{c_obj.qualification}'.",
-                            repair_hint="Reinstate the scientific qualification or caveat in narration.",
                         )
                     )
+    # 10. Simulation vs Observation Framing Check (Case 04)
+    has_sim_in_evidence = any(
+        any(
+            sk in text.lower()
+            for sk in [
+                "simulation",
+                "simulated",
+                "numerical model",
+                "modeled lifetime",
+                "modeled",
+                "ambra",
+            ]
+        )
+        for text in [c.claim_text for c in research_packet.claim_ledger]
+        + [c.qualification or "" for c in research_packet.claim_ledger]
+        + [ref.exact_excerpt for c in research_packet.claim_ledger for ref in c.evidence_references]
+        + [research_packet.central_claim.claim_text if research_packet.central_claim else ""]
+        + list(research_packet.uncertainties)
+    )
+    sim_in_narration = any(
+        sk in script.full_script_continuous.lower() or sk in hook.text.lower()
+        for sk in ["simulation", "simulated", "model", "modeled", "computer model", "virtual"]
+    )
+    if has_sim_in_evidence and not sim_in_narration:
+        if any(
+            dk in script.full_script_continuous.lower()
+            for dk in [
+                "discovered that",
+                "discovered",
+                "actually are",
+                "confirms that",
+                "proves that",
+                "live for exactly",
+            ]
+        ):
+            issues.append(
+                ValidationIssue(
+                    code="ERR_DROPPED_QUALIFICATION",
+                    field_path="narration",
+                    severity=ValidationSeverity.ERROR,
+                    message="Script asserts empirical discovery/fact while evidence is based on simulation or theoretical modeling (dropped simulation qualifier).",
+                    repair_hint="Explicitly state that results originate from computer simulations or modeling.",
+                )
+            )
 
     # 11. Causal Entailment & Gas Retention Non-Entailment Check
     for b in script.beats:
@@ -608,18 +804,61 @@ def audit_script_claims(
             repair_hint="Review script manually against research claims.",
         )
         issues.append(fallback_issue)
+
+        structured_findings = []
+        for idx, iss in enumerate(issues, 1):
+            if iss.severity in (ValidationSeverity.ERROR, ValidationSeverity.CRITICAL):
+                structured_findings.append(
+                    SemanticAuditFinding(
+                        finding_id=f"finding_{idx}",
+                        issue_type=iss.code,
+                        severity=iss.severity.value
+                        if hasattr(iss.severity, "value")
+                        else str(iss.severity),
+                        artifact_location=iss.field_path,
+                        explanation=iss.message,
+                        requested_correction=iss.repair_hint,
+                    )
+                )
+
+        has_unsupported = any(
+            iss.code
+            in (
+                "ERR_UNSUPPORTED_ASSERTION",
+                "ERR_UNKNOWN_SOURCE_DOCUMENT",
+                "ERR_CLAIM_AUDIT_UNAVAILABLE",
+            )
+            for iss in issues
+        )
+        has_dropped_unc = any(
+            iss.code in ("ERR_DROPPED_QUALIFICATION", "ERR_DROPPED_UNCERTAINTY") for iss in issues
+        )
+        has_distorted_num = any(
+            iss.code in ("ERR_DISTORTED_NUMBERS", "ERR_NUMERICAL_DISTORTION") for iss in issues
+        )
+
         return (
             False,
             issues,
             ScriptClaimAuditDraft(
-                unsupported_claims_detected=True,
-                dropped_uncertainty=False,
-                distorted_numbers_or_units=False,
+                unsupported_claims_detected=has_unsupported,
+                dropped_uncertainty=has_dropped_unc,
+                distorted_numbers_or_units=has_distorted_num,
                 unfulfilled_payoff=False,
                 passed=False,
                 semantic_status=SemanticAuditStatus.UNAVAILABLE,
-                audit_findings=[str(e)],
-                audit_notes="Audit call failed or timed out.",
+                audit_findings=[
+                    iss.message
+                    for iss in issues
+                    if iss.severity in (ValidationSeverity.ERROR, ValidationSeverity.CRITICAL)
+                ],
+                findings=structured_findings,
+                candidate_id=getattr(research_packet, "candidate_id", None),
+                evidence_packet_hash=evidence_packet_hash,
+                reviewed_content_hash=reviewed_content_hash,
+                execution_state="FAILED",
+                reviewer_identity="deterministic_offline_critic",
+                audit_notes="Deterministic pre-checks flagged issues; live LLM audit call unconfigured or failed.",
             ),
         )
 
@@ -712,15 +951,51 @@ def audit_script_claims(
             )
         )
 
+    if any(
+        iss.code in ("ERR_UNSUPPORTED_ASSERTION", "ERR_UNKNOWN_SOURCE_DOCUMENT") for iss in issues
+    ):
+        response.unsupported_claims_detected = True
+    if any(iss.code in ("ERR_DROPPED_QUALIFICATION", "ERR_DROPPED_UNCERTAINTY") for iss in issues):
+        response.dropped_uncertainty = True
+    if any(iss.code in ("ERR_DISTORTED_NUMBERS", "ERR_NUMERICAL_DISTORTION") for iss in issues):
+        response.distorted_numbers_or_units = True
+
     has_error_issues = any(i.severity == ValidationSeverity.ERROR for i in issues)
     passed = (
         (response.semantic_status == SemanticAuditStatus.PASS)
         and response.passed
         and not has_error_issues
+        and not response.unsupported_claims_detected
+        and not response.dropped_uncertainty
+        and not response.distorted_numbers_or_units
     )
     if not passed:
         if response.semantic_status == SemanticAuditStatus.PASS:
             response.semantic_status = SemanticAuditStatus.FAIL
         response.passed = False
+
+    # Bind execution provenance, hashes, and structured findings
+    response.candidate_id = getattr(research_packet, "candidate_id", None)
+    response.evidence_packet_hash = evidence_packet_hash
+    response.reviewed_content_hash = reviewed_content_hash
+    response.execution_state = "COMPLETED" if passed else "FAILED"
+    response.reviewer_identity = getattr(llm_gateway, "model", "extraction_critic")
+
+    structured_findings = []
+    for idx, iss in enumerate(issues, 1):
+        if iss.severity in (ValidationSeverity.ERROR, ValidationSeverity.CRITICAL):
+            structured_findings.append(
+                SemanticAuditFinding(
+                    finding_id=f"finding_{idx}",
+                    issue_type=iss.code,
+                    severity=iss.severity.value
+                    if hasattr(iss.severity, "value")
+                    else str(iss.severity),
+                    artifact_location=iss.field_path,
+                    explanation=iss.message,
+                    requested_correction=iss.repair_hint,
+                )
+            )
+    response.findings = structured_findings
 
     return passed, issues, response

@@ -29,6 +29,7 @@ class SemanticAuditStatus(StrEnum):
     SKIPPED = "SKIPPED"
     UNAVAILABLE = "UNAVAILABLE"
     SIMULATED = "SIMULATED"
+    BLOCKED = "BLOCKED"
 
 
 class ValidationLayerStatus(StrEnum):
@@ -157,12 +158,33 @@ class UsageRecord(DomainBaseModel):
     provider: str = Field(..., min_length=1, description="Service provider (e.g. openai)")
     model: str | None = Field(default=None, description="Specific model utilized, e.g. gpt-4o-mini")
     task_role: str | None = Field(default=None, description="Task role: extraction or creative")
-    input_tokens: int = Field(default=0, ge=0, description="Prompt input tokens consumed")
-    output_tokens: int = Field(default=0, ge=0, description="Completion output tokens generated")
-    cached_tokens: int = Field(default=0, ge=0, description="Cached prompt tokens reused")
-    total_calls: int = Field(default=0, ge=0, description="Number of HTTP/SDK calls made")
+    input_tokens: int | None = Field(default=None, ge=0, description="Prompt input tokens consumed")
+    output_tokens: int | None = Field(
+        default=None, ge=0, description="Completion output tokens generated"
+    )
+    cached_tokens: int | None = Field(default=None, ge=0, description="Cached prompt tokens reused")
+    total_calls: int = Field(default=1, ge=0, description="Number of HTTP/SDK calls made")
     estimated_cost_usd: float | None = Field(
         default=None, ge=0.0, description="Estimated cost based on dated pricing table"
+    )
+    tokens_unknown_reason: str | None = Field(
+        default=None, description="Reason if token counts are unknown or unmeasured"
+    )
+    cost_unknown_reason: str | None = Field(
+        default=None, description="Reason if cost is unknown or unconfigured"
+    )
+    run_id: str | None = Field(default=None, description="Associated pipeline run ID")
+    request_id: str | None = Field(
+        default=None, description="Unique pre-dispatch request/receipt ID"
+    )
+    is_cache_hit: bool = Field(
+        default=False, description="Whether this record was served from cache"
+    )
+    cache_provenance: dict[str, Any] | None = Field(
+        default=None, description="Cache key and origin provenance if served from cache"
+    )
+    receipt_id: str | None = Field(
+        default=None, description="Provider receipt ID or transaction token"
     )
     timestamp: datetime = Field(default_factory=utc_now, description="Timestamp of usage record")
 
@@ -180,6 +202,9 @@ class RunManifest(DomainBaseModel):
     project_id: str = Field(..., min_length=1, description="Project identifier")
     candidate_id: str | None = Field(
         default=None, description="Target candidate identifier if selected"
+    )
+    source_variant_id: str | None = Field(
+        default=None, description="Identifier of the winning/source script variant"
     )
     created_at: datetime = Field(default_factory=utc_now, description="Execution start timestamp")
     completed_at: datetime | None = Field(

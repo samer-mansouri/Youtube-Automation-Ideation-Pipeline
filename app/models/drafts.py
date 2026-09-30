@@ -7,7 +7,9 @@ Python services enrich these drafts into the final persisted domain models.
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.diagnostics import SemanticAuditStatus
 
@@ -175,6 +177,9 @@ class SceneDraftItem(DraftBaseModel):
     manual_overlay_notes: str | None = Field(
         default=None, description="Notes for manual labels, diagrams, or overlay graphics"
     )
+    source_variant_id: str | None = Field(
+        default=None, description="Identifier of the winning/source script variant"
+    )
 
 
 class VisualStyleGuideDraft(DraftBaseModel):
@@ -237,10 +242,11 @@ class ScriptSelectionDraft(DraftBaseModel):
     evaluations: list[ScriptVariantEvaluationDraft] = Field(
         ..., description="Evaluations of all variants"
     )
-    chosen_variant_id: str = Field(..., description="ID of chosen script variant")
+    chosen_variant_id: str = Field(..., description="ID of chosen script variant or 'none'")
     selection_reason: str = Field(
         ..., description="Editorial justification for the winning variant"
     )
+    is_tie: bool = Field(default=False, description="Whether variants evaluated as a tie")
 
 
 class QualityCriterionDraft(DraftBaseModel):
@@ -265,6 +271,30 @@ class QualityAuditDraft(DraftBaseModel):
     )
 
 
+class SemanticAuditFinding(DraftBaseModel):
+    """Structured audit finding recording issue type, location, and correction."""
+
+    finding_id: str = Field(default="finding_1", description="Unique finding identifier")
+    issue_type: str = Field(
+        ...,
+        description="Issue code, e.g. ERR_UNSUPPORTED_ASSERTION, ERR_DISTORTED_NUMBERS, ERR_DROPPED_QUALIFICATION",
+    )
+    severity: str = Field(default="error", description="Severity level: error, warning, critical")
+    artifact_location: str = Field(
+        default="", description="Exact artifact location, e.g. beats[1].exact_narration"
+    )
+    claim_id: str | None = Field(default=None, description="Relevant claim ID if applicable")
+    source_document_id: str | None = Field(
+        default=None, description="Relevant source document ID if applicable"
+    )
+    explanation: str = Field(
+        ..., description="Detailed explanation of the factual or evidentiary gap"
+    )
+    requested_correction: str | None = Field(
+        default=None, description="Actionable correction or repair instruction"
+    )
+
+
 class ScriptClaimAuditDraft(DraftBaseModel):
     """Draft schema for source-grounded semantic claim audit of a script variant."""
 
@@ -285,12 +315,39 @@ class ScriptClaimAuditDraft(DraftBaseModel):
     )
     semantic_status: SemanticAuditStatus = Field(
         default=SemanticAuditStatus.PASS,
-        description="Audit status: PASS, FAIL, INCONCLUSIVE, SKIPPED, UNAVAILABLE, SIMULATED",
+        description="Audit status: PASS, FAIL, INCONCLUSIVE, SKIPPED, UNAVAILABLE, SIMULATED, BLOCKED",
     )
     audit_findings: list[str] = Field(
         default_factory=list, description="Specific factual or qualification issues detected"
     )
+    findings: list[SemanticAuditFinding] = Field(
+        default_factory=list, description="Structured audit findings"
+    )
+    candidate_id: str | None = Field(default=None, description="Bound candidate identifier")
+    evidence_packet_hash: str | None = Field(
+        default=None, description="Hash of the reviewed evidence packet"
+    )
+    reviewed_content_hash: str | None = Field(
+        default=None, description="Hash of the reviewed script/storyboard content"
+    )
+    reviewer_identity: str | None = Field(
+        default=None, description="Reviewer model or component identity"
+    )
+    execution_state: str = Field(
+        default="COMPLETED", description="Execution state of the audit pass"
+    )
     audit_notes: str = Field(..., description="Editorial explanation of factual findings")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _strip_artifact_versions(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            data.pop("artifact_versions", None)
+        return data
+
+    @property
+    def artifact_versions(self) -> dict[str, int]:
+        return {}
 
 
 class EvidenceReferenceDraft(DraftBaseModel):
@@ -389,6 +446,12 @@ class StructuredReviewFindingDraft(DraftBaseModel):
     suggested_correction: str = Field(
         ..., description="Concrete suggested correction or missing research question"
     )
+    preservation_constraints: str | None = Field(
+        default=None, description="Elements or verified facts to preserve during repair"
+    )
+    is_blocking: bool = Field(
+        default=True, description="Whether this finding is a blocking defect requiring revision"
+    )
 
 
 class StructuredReviewReportDraft(DraftBaseModel):
@@ -423,6 +486,13 @@ class StructuredReviewReportDraft(DraftBaseModel):
     )
 
 
+class RevisionFindingResolution(DraftBaseModel):
+    """Resolution of a specific audit finding."""
+
+    finding_id: str = Field(..., description="ID of the finding addressed, e.g. finding_1")
+    resolution: str = Field(..., description="How the finding was addressed in the revision")
+
+
 class TargetedRevisionDraft(DraftBaseModel):
     """Draft schema for structured output of a targeted content revision."""
 
@@ -433,9 +503,32 @@ class TargetedRevisionDraft(DraftBaseModel):
         ..., description="The corrected spoken narration or visual prompt text"
     )
     explanation: str = Field(..., description="Explanation of how the review finding was resolved")
+    finding_resolutions: list[RevisionFindingResolution] = Field(
+        default_factory=list, description="List of findings and how they were resolved"
+    )
+    revised_claim_references: list[str] = Field(
+        default_factory=list, description="Updated claim IDs cited by the revised element"
+    )
     preserved_elements_intact: bool = Field(
         default=True, description="Confirmation that non-target elements were left untouched"
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _convert_change_map(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "change_to_finding_map" in data:
+            if "finding_resolutions" not in data or not data["finding_resolutions"]:
+                data["finding_resolutions"] = [
+                    {"finding_id": k, "resolution": v}
+                    for k, v in data.pop("change_to_finding_map", {}).items()
+                ]
+            else:
+                data.pop("change_to_finding_map", None)
+        return data
+
+    @property
+    def change_to_finding_map(self) -> dict[str, str]:
+        return {r.finding_id: r.resolution for r in self.finding_resolutions}
 
 
 class TargetedRevisionRequestDraft(DraftBaseModel):

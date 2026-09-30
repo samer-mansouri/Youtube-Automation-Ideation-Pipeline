@@ -183,3 +183,43 @@ def reanchor_phrase_trigger_disambiguated(
 
     m = valid_matches[0]
     return (m.matched_text, m.token_start, m.token_end, m.char_start, m.char_end)
+
+
+def normalize_spoken_text(text: str) -> str:
+    """Normalize text for consistent speech tokenization, duration calculation, and TTS alignment.
+
+    Expands common scientific symbols, abbreviations, and typography:
+    - Temperature: 430°C / 430C -> 430 degrees Celsius, 300K -> 300 Kelvin
+    - Percentages: 5% -> 5 percent
+    - Units: km/s -> kilometers per second, km -> kilometers, nm -> nanometers, AU -> astronomical units
+    - Typography: em/en dashes (— / –) to spaces, curly quotes to straight quotes, ellipsis to ...
+    - NFKC normalization for accented and mathematical Unicode characters
+    """
+    if not text:
+        return ""
+
+    # 1. NFKC normalization
+    normalized = unicodedata.normalize("NFKC", text)
+
+    # 2. Typography normalization
+    normalized = normalized.replace("—", " ").replace("–", " ")
+    normalized = normalized.replace("’", "'").replace("‘", "'")
+    normalized = normalized.replace("“", '"').replace("”", '"')
+    normalized = normalized.replace("…", "...")
+
+    # 3. Scientific and unit symbol expansions
+    normalized = re.sub(r"(?<=\d)\s*°\s*C\b", " degrees Celsius", normalized)
+    normalized = re.sub(r"(?<=\d)\s*C\b(?!\w)", " degrees Celsius", normalized)
+    normalized = re.sub(r"(?<=\d)\s*K\b(?!\w)", " Kelvin", normalized)
+    normalized = re.sub(r"(?<=\d)\s*%", " percent", normalized)
+    normalized = re.sub(r"(?<=\d)\s*km/s\b|\bkm/s\b", " kilometers per second", normalized)
+    normalized = re.sub(r"(?<=\d)\s*km\b(?!\s*/\s*s)|\bkm\b(?!\s*/\s*s)", " kilometers", normalized)
+    normalized = re.sub(r"(?<=\d)\s*nm\b|\bnm\b", " nanometers", normalized)
+    normalized = re.sub(r"(?<=\d)\s*AU\b|\bAU\b", " astronomical units", normalized)
+    normalized = re.sub(
+        r"(?<=\d)\s*M_sun\b|\bM_sun\b|(?<=\d)\s*M☉\b|\bM☉\b", " solar masses", normalized
+    )
+
+    # Collapse multiple spaces
+    normalized = re.sub(r"[ \t]+", " ", normalized).strip()
+    return normalized

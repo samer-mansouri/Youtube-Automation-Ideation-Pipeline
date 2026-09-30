@@ -65,6 +65,27 @@ NOVELTY_BOOST_REGEX = re.compile(
     re.IGNORECASE,
 )
 
+# Concrete physical mechanism patterns:
+MECHANISM_BOOST_REGEX = re.compile(
+    r"\b(eject|ejection|ejects?|vent|venting|vents?|collapse|collapsing|collapses?|"
+    r"fuses?|fusion|cools?|cooling|heats?|heating|accelerates?|acceleration|"
+    r"orbits?|collision|colliding|collides?|plasma|shockwave|accretion|pressure|"
+    r"magnetic field|flare|erupts?|eruption|vaporizes?|condenses?|crystallizes?|"
+    r"detonation|radiation|convection|jets?|dynamo|cavity|implosion|blasts?|"
+    r"erodes?|expands?|shatters?|traps?)\b",
+    re.IGNORECASE,
+)
+
+# Dense theoretical/meta-study abstraction penalties:
+DENSE_ABSTRACT_PENALTY_REGEX = re.compile(
+    r"\b(asymptotic convergence|error bounds?|finite element|monte carlo study|"
+    r"preliminary survey of parameters|parameter estimation|numerical simulation|"
+    r"literature review|statistical distribution|multivariate regression|"
+    r"methodological framework|numerical benchmarking|theorem|lemma|formal proof|"
+    r"asymptotic behavior|convergence analysis)\b",
+    re.IGNORECASE,
+)
+
 # Source priority lookup table
 SOURCE_PRIORITY_MAP: dict[str, float] = {
     "nasa_apod": 90.0,
@@ -123,6 +144,11 @@ class CandidateScorer:
         # 5. Compute Source Priority Score (0 - 100)
         source_priority_score, source_reason = self._compute_source_priority(candidate)
 
+        # 6. Compute Editorial Suitability & Mechanism Clarity (0 - 100)
+        editorial_score, mech_score, editorial_reason = self._compute_editorial_suitability(
+            text, visual_score, curiosity_score
+        )
+
         # Calculate preliminary score with available-weight renormalization (/ 0.75)
         local_weighted_sum = (
             W_VISUAL * visual_score
@@ -143,6 +169,8 @@ class CandidateScorer:
             "novelty": f"Score {novelty_score:.1f}: {novelty_reason}",
             "freshness": f"Score {freshness_score:.1f}: {freshness_reason}",
             "source_priority": f"Score {source_priority_score:.1f}: {source_reason}",
+            "editorial_suitability": f"Score {editorial_score:.1f}: {editorial_reason}",
+            "mechanism_clarity": f"Score {mech_score:.1f}",
             "preliminary_formula": (
                 f"({W_VISUAL}*visual + {W_FRESHNESS}*freshness + {W_NOVELTY}*novelty + "
                 f"{W_SOURCE_PRIORITY}*source_priority + {W_CURIOSITY}*curiosity) / "
@@ -150,7 +178,7 @@ class CandidateScorer:
             ),
         }
 
-        # 6. YouTube enrichment metrics (demand & competition) if signals observed
+        # 7. YouTube enrichment metrics (demand & competition) if signals observed
         enriched_score = None
         if signals is not None and signals.valid_views_count > 0:
             demand_score, demand_reason = self._compute_demand(signals)
@@ -179,6 +207,17 @@ class CandidateScorer:
                 f"{W_CURIOSITY}*curiosity({curiosity_score:.1f}) - "
                 f"{W_COMPETITION}*competition({competition_penalty_val:.1f}) = {enriched_score:.2f}"
             )
+            enrichment_status = "ENRICHED"
+            demand_val = demand_score
+            competition_val = competition_penalty_val
+        else:
+            explanations["demand"] = "NOT_CHECKED: YouTube public demand enrichment unobserved."
+            explanations["competition"] = (
+                "NOT_CHECKED: YouTube competition unknown (zero competition never substituted)."
+            )
+            enrichment_status = "NOT_CHECKED"
+            demand_val = None
+            competition_val = None
 
         # Populate score details
         candidate.score_details = CandidateScore(
@@ -186,6 +225,11 @@ class CandidateScorer:
             visual_potential=visual_score,
             scientific_depth=source_priority_score,
             public_curiosity=curiosity_score,
+            editorial_suitability=editorial_score,
+            mechanism_clarity=mech_score,
+            demand=demand_val,
+            competition=competition_val,
+            enrichment_status=enrichment_status,
             composite_score=enriched_score if enriched_score is not None else preliminary_score,
             score_explanations=explanations,
         )
@@ -211,6 +255,40 @@ class CandidateScorer:
             reasons.append("Neutral visual scale")
 
         return score, "; ".join(reasons)
+
+    def _compute_editorial_suitability(
+        self, text: str, visual_score: float, curiosity_score: float
+    ) -> tuple[float, float, str]:
+        """Evaluate editorial suitability and physical mechanism clarity (0-100 scale).
+
+        Assesses whether the topic presents a concrete cause-to-effect physical mechanism
+        rather than dense theoretical abstraction or procedural parameter studies.
+        """
+        mech_matches = set(MECHANISM_BOOST_REGEX.findall(text))
+        abstract_penalties = set(DENSE_ABSTRACT_PENALTY_REGEX.findall(text))
+
+        mech_score = 50.0
+        mech_score += min(45.0, len(mech_matches) * 15.0)
+        mech_score -= min(40.0, len(abstract_penalties) * 20.0)
+        mech_score = max(10.0, min(95.0, mech_score))
+
+        # Editorial suitability combines mechanism clarity, visual cues, and curiosity
+        editorial_score = 0.50 * mech_score + 0.30 * visual_score + 0.20 * curiosity_score
+        if abstract_penalties:
+            editorial_score = max(10.0, editorial_score - len(abstract_penalties) * 10.0)
+        editorial_score = round(max(10.0, min(95.0, editorial_score)), 1)
+
+        reasons = []
+        if mech_matches:
+            reasons.append(f"Physical mechanism cues: {', '.join(sorted(mech_matches)[:4])}")
+        if abstract_penalties:
+            reasons.append(
+                f"Abstract/meta-study penalties: {', '.join(sorted(abstract_penalties)[:3])}"
+            )
+        if not reasons:
+            reasons.append("Standard mechanism baseline")
+
+        return editorial_score, mech_score, "; ".join(reasons)
 
     def _compute_curiosity(self, text: str) -> tuple[float, str]:
         """Evaluate curiosity, counterintuitive phenomena, or mysteries."""

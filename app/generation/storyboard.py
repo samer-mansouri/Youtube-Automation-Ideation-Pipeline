@@ -14,6 +14,7 @@ Orchestrates:
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, field
 
 from app.config import Settings, get_settings
@@ -40,25 +41,33 @@ from app.text import Token, TokenMatch, find_phrase_matches, tokenize
 
 logger = logging.getLogger(__name__)
 
-STORYBOARD_SYSTEM_PROMPT = """You are an elite visual director and concept storyboard artist specializing in vertical 9:16 cinematic YouTube Shorts on future science, space, and extreme engineering. (Prompt Version 2.0)
+STORYBOARD_SYSTEM_PROMPT = """You are an elite visual director and concept storyboard artist specializing in vertical 9:16 cinematic YouTube Shorts on future science, space, and extreme engineering. (Prompt Version 2.1)
 
-Your task is to create a dynamic visual storyboard that brings the spoken narration to life beat by beat, accompanied by a cohesive visual style guide.
+Translate the supplied final narration into a coherent visual explanation. For each scene state what the viewer should understand, its narration anchor, physical subject/state, visible relationship, composition, and continuity requirements. Prefer a shot that clarifies the current sentence over generic spectacle.
 
 Prompt Structure & Visual Style:
-- Each image prompt must explicitly specify: (1) Subject, (2) Action/Relationship, (3) Setting, (4) Scale cues, (5) Vertical focal point, and (6) Depiction type (e.g. photorealistic_macro, conceptual_render, diagrammatic_cross_section, observational_field, speculative_future).
+- Each image prompt must explicitly specify: (1) Subject, (2) Action/Relationship (the explanatory action or relationship being visualized), (3) Setting, (4) Scale cues, (5) Vertical focal point (top, center, or bottom, keeping lower third clear for captions when needed), and (6) Depiction type (e.g. conceptual_visualization, technical_diagram, simulation_reconstruction, operational_hardware, speculative_future, observed_reference).
 - Aesthetic consistency must come from a unified visual style guide, NOT a repeated string of cinematic adjectives (like 'hyperrealistic 8k octane render').
-- Re-use or crop an image (`is_reused: true`) ONLY when the exact same depicted subject and camera geometry support the new beat. Keep distinct visual beats mapped to unique scene prompts.
+- Re-use or crop an image (`is_reused: true`) ONLY when the exact same depicted subject and camera geometry support the new beat (crop/zoom/reframe). Keep distinct visual beats mapped to unique scene prompts. Never reuse across conflicting subject entities, viewpoints, or depiction types.
 
-Framing & Composition Rules:
+Scientific Honesty & Visual Physics Rules:
+- Prohibit reversed optical physics: passive telescopes and observatories collect and focus incoming faint photons from deep space; NEVER depict telescopes emitting light, firing laser searchlight beams into the cosmos, or illuminating distant galaxies.
+- Specimen fidelity in microscopy: super-resolution microscopy provides an improved optical view resolving previously unseen internal detail of an unchanged living or biological specimen; NEVER depict the specimen itself being physically altered, mutated, or reshaped by the act of observation.
+- Separate light curves from physical geometry: photometric dimming or light curves are brightness measurements, NOT literal physical cracks or fractures splitting an exoplanet or galaxy surface.
+- Distinguish simulation phases from age assumptions: simulated phases (such as Little Red Dots / LRDs) must not be conflated with physical object age or size without qualification.
+- Chemical emission vs stellar core brightness: gas chemistry must not be conflated with star brightness.
+- Stellar winds vs centrifugal expulsion: mass loss must be depicted as radiation pressure and stellar winds, not unsupported rapid rotational centrifugal flinging.
+- Real hardware vs future proposals: specific real instruments require verified reference or clearly generic concept depiction; never fabricate verified dimensions or geometry. A fictional holographic room is not factual operational hardware. A study of ancient galaxies is not speculative future merely because its image is illustrative.
+- Do not use disclaimers to approve wrong mechanisms. The prompt itself must describe physically sound mechanisms.
+
+Framing & Authored Overlays:
 - All visual prompts must be composed for VERTICAL (9:16) mobile viewing.
-- Specify clear focal points: "top", "center", or "bottom" (keep lower third clear for captions when needed).
-- NEVER prompt text, words, labels, charts, or mathematical equations to be rendered inside the image generator prompt (AI image generators scramble text).
-- Relegate any required on-screen text, labels, or technical charts to `manual_overlay_notes` for post-production graphics.
+- NEVER prompt text, words, labels, charts, axes, or mathematical equations to be rendered inside the image generator prompt (AI image generators scramble text).
+- Relegate any required on-screen text, labels, exact graphs, arrows, scales, or technical charts to `manual_overlay_notes` for post-production graphics using verified data.
 
-Scientific Caution Rules:
-- Speculative illustrations must NEVER imply an observed photograph. Carry scientific cautions and suggested explanatory labels in production metadata.
-- If a scene depicts scientists, laboratories, observatories, control rooms, or displays, you MUST set `scientific_cautions` to include "Illustrative narrative framing, not observational data."
-- If a scene depicts unobserved interior features (planetary cores, nightside, unverified atmospheric composition), you MUST set `scientific_cautions` explicitly stating it is an unobserved conceptual visualization.
+Negative Prompt Specialization:
+- If depiction_type is technical_diagram: do NOT ban 2D illustration or schematics. Exclude: "text, watermark, labels, blur, photorealistic render, fake 3D clutter, distorted anatomy".
+- For all other depiction types: exclude "text, watermark, labels, blur, distorted anatomy, cartoonish, 2D illustration".
 
 Trigger Anchoring Rules:
 - Each scene must have a `spoken_phrase_trigger`: an EXACT VERBATIM contiguous 3 to 6 word substring copied DIRECTLY from the Script Narration text that cues this visual change.
@@ -244,6 +253,8 @@ def resolve_and_reanchor_triggers(
     scene_items: list[SceneDraftItem],
     *,
     auto_repair: bool = False,
+    script_version_id: str = "v1",
+    source_variant_id: str | None = None,
 ) -> list[SceneDraft]:
     """Re-anchor spoken phrase triggers in Python to exact token and character spans.
 
@@ -252,6 +263,7 @@ def resolve_and_reanchor_triggers(
     2. Zero gaps and zero overlaps across adjacent scene spans.
     3. Monotonic chronological ordering of scene triggers.
     4. Exact, contiguous, unique trigger phrases (3 to 6 speech tokens).
+    5. Strict binding to script_version_id and source_variant_id.
 
     When auto_repair is False (default):
         Strictly raises ValueError on any missing, ambiguous, or out-of-order triggers.
@@ -397,9 +409,35 @@ def resolve_and_reanchor_triggers(
             token_end = total_tokens - 1
             char_end = total_chars
 
+        resolved_source_vid = source_variant_id or getattr(item, "source_variant_id", None)
+
+        cautions = list(item.scientific_cautions or [])
+        if auto_repair:
+            prompt_lower = (item.image_prompt or "").lower()
+            caution_lower = " ".join(cautions).lower()
+            from app.validation.storyboard_audit import NON_OBSERVATIONAL_LAB_PATTERNS
+
+            if any(re.search(pat, prompt_lower) for pat in NON_OBSERVATIONAL_LAB_PATTERNS):
+                if not any(
+                    t in caution_lower
+                    for t in (
+                        "illustrative",
+                        "conceptual",
+                        "narrative",
+                        "framing",
+                        "not observational",
+                        "not literal",
+                    )
+                ):
+                    cautions.append(
+                        "Illustrative narrative framing; not literal observational data."
+                    )
+
         scenes.append(
             SceneDraft(
                 scene_id=item.scene_id,
+                script_version_id=script_version_id,
+                source_variant_id=resolved_source_vid,
                 spoken_phrase_trigger=match.matched_text,
                 token_start_offset=token_start,
                 token_end_offset=token_end,
@@ -413,7 +451,7 @@ def resolve_and_reanchor_triggers(
                 motif_ids=item.motif_ids,
                 claim_references=item.claim_references,
                 depiction_type=_convert_depiction_type(item.depiction_type),
-                scientific_cautions=item.scientific_cautions,
+                scientific_cautions=cautions,
                 is_reused=item.is_reused,
                 reused_from_scene_id=item.reused_from_scene_id,
                 manual_overlay_notes=item.manual_overlay_notes,
@@ -426,13 +464,24 @@ def resolve_and_reanchor_triggers(
 def is_storyboard_valid_for_narration(
     storyboard: StoryboardResult,
     current_narration: str,
+    expected_script_version_id: str | None = None,
 ) -> tuple[bool, str | None]:
-    """Validate whether an existing storyboard remains valid for current narration.
+    """Validate whether an existing storyboard remains valid for current narration and script version.
 
-    If narration was rewritten or altered, the storyboard is invalidated.
+    If narration was rewritten or altered, or if script version differs, the storyboard is invalidated.
     """
     if storyboard.narration.strip() != current_narration.strip():
         return False, "Storyboard narration does not match current script narration (rewritten)."
+
+    if expected_script_version_id is not None:
+        for scene in storyboard.scenes:
+            if scene.script_version_id != expected_script_version_id:
+                return (
+                    False,
+                    f"Scene {scene.scene_id} script_version_id '{scene.script_version_id}' "
+                    f"does not match expected script version '{expected_script_version_id}'.",
+                )
+
     try:
         # Verify all triggers still resolve uniquely
         for scene in storyboard.scenes:
@@ -507,7 +556,7 @@ def generate_storyboard(
             system_prompt=STORYBOARD_SYSTEM_PROMPT,
             user_prompt=user_prompt,
             run_id=ctx.run_id,
-            prompt_version="1.0",
+            prompt_version="2.1",
             schema_version="1.0",
             temperature=0.6,
         )
@@ -559,13 +608,22 @@ def generate_storyboard(
             )
             first_scene.spoken_phrase_trigger = repaired
 
-    # 5. Resolve Triggers and Spans Locally in Python with auto-repair
-    scenes = resolve_and_reanchor_triggers(narration, response.scenes, auto_repair=True)
+    # 5. Resolve Triggers and Spans Locally in Python with auto-repair and lineage binding
+    scenes = resolve_and_reanchor_triggers(
+        narration,
+        response.scenes,
+        auto_repair=True,
+        script_version_id=chosen_variant.script_version_id,
+        source_variant_id=chosen_variant.id,
+    )
+
+    unique_asset_count = sum(1 for s in scenes if not s.is_reused)
 
     result = StoryboardResult(
         scenes=scenes,
         style_guide=style_guide,
         scene_count=len(scenes),
+        unique_asset_count=unique_asset_count,
         narration=narration,
     )
 

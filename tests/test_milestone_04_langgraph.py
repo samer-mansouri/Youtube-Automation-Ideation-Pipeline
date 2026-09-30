@@ -15,10 +15,17 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 import pytest
+from pydantic import HttpUrl
 
 from app.models.candidate import Candidate, OriginMode, ProcessingStatus
-from app.models.research import ClaimEvidence, EvidenceStatus, ResearchPacket
+from app.models.research import (
+    ClaimEvidence,
+    EvidenceReference,
+    EvidenceStatus,
+    ResearchPacket,
+)
 from app.models.scene import SceneDraft, StoryboardResult, VisualStyleGuide
+from app.models.source import ExtractedPassage, ExtractionStatus, SourceDocument, SourceType
 from app.providers.llm import FixtureLLMProvider
 from app.workflow.graph import build_candidate_graph, get_graph_diagram
 from app.workflow.graph_orchestrator import LangGraphOrchestrator
@@ -123,12 +130,14 @@ def test_04_insufficient_evidence_termination(mock_context):
         claim_text="Unverified claim",
         status=EvidenceStatus.UNSUPPORTED,
     )
-    mock_res_svc.gather_research.return_value = ResearchPacket(
+    packet = ResearchPacket(
         candidate_id=candidate.id,
         central_claim=central_claim,
         claim_ledger=[central_claim],
         decision="needs_more_evidence",
     )
+    mock_res_svc.conduct_research.return_value = (packet, [])
+    mock_res_svc.gather_research.return_value = packet
     ctx = WorkflowContext(
         run_id="run_empty",
         project_id="proj_empty",
@@ -148,21 +157,58 @@ def test_05_targeted_revision_routing_and_lineage_invalidation(mock_context):
     graph = build_candidate_graph()
     cand = Candidate(
         id="cand_rev_01",
-        title="Quantum Supercomputing Breakthrough",
+        title="Atmospheric Water on Gliese 486 b",
         provider="rss",
-        source="journal",
-        canonical_url="https://example.org/q",
+        source="nature_astronomy",
+        canonical_url="https://example.org/gliese",
+        origin_mode=OriginMode.FIXTURE,
+    )
+    doc1 = SourceDocument(
+        id="src_gliese_01",
+        url=HttpUrl("https://example.org/gliese"),
+        publisher="Nature",
+        source_type=SourceType.ACADEMIC_PAPER,
+        content_hash="hash1",
+        relevant_passages=[
+            ExtractedPassage(
+                passage_id="p1",
+                text="Gliese 486 b transmission spectroscopy confirms water vapor atmosphere.",
+                locator="p.1",
+            )
+        ],
+        extraction_status=ExtractionStatus.EXTRACTED,
         origin_mode=OriginMode.FIXTURE,
     )
     central_claim = ClaimEvidence(
         claim_id="claim_1",
-        claim_text="Qubit coherence reached 10 seconds.",
+        claim_text="Transmission spectroscopy confirms high-temperature atmospheric water vapor on Gliese 486 b.",
         status=EvidenceStatus.SUPPORTED,
+        qualification="Host star stellar flares could contribute to unconstrained spectral contamination.",
+        evidence_references=[
+            EvidenceReference(
+                source_document_id="src_gliese_01",
+                exact_excerpt="Gliese 486 b transmission spectroscopy confirms water vapor atmosphere.",
+                locator="p.1",
+            )
+        ],
+    )
+    supporting_claim = ClaimEvidence(
+        claim_id="claim_2",
+        claim_text="Gliese 486 b orbits an M-dwarf host star at 430C equilibrium temperature.",
+        status=EvidenceStatus.SUPPORTED,
+        evidence_references=[
+            EvidenceReference(
+                source_document_id="src_gliese_01",
+                exact_excerpt="Gliese 486 b transmission spectroscopy confirms water vapor atmosphere.",
+                locator="p.1",
+            )
+        ],
     )
     res_packet = ResearchPacket(
         candidate_id="cand_rev_01",
         central_claim=central_claim,
-        claim_ledger=[central_claim],
+        claim_ledger=[central_claim, supporting_claim],
+        source_documents=[doc1],
         decision="proceed",
     )
     initial_state: CandidateWorkflowState = {

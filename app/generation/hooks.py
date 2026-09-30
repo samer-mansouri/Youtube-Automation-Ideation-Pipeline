@@ -57,23 +57,28 @@ RUBRIC_WEIGHTS: dict[str, float] = {
     "originality": 0.10,
 }
 
-HOOK_SYSTEM_PROMPT = """You are an elite science documentary writer specializing in cinematic YouTube Shorts on future science, space, and extreme engineering. (Prompt Version 2.0)
+HOOK_SYSTEM_PROMPT = """You are an elite science documentary writer specializing in cinematic YouTube Shorts on future science, space, and extreme engineering. (Prompt Version 2.1)
 
-Your task is to generate 5 materially different, highly engaging opening hooks for a Short.
+Your task is to generate a small configurable set of genuinely different opening hooks for a Short.
 Each hook is the spoken first sentence (roughly 6-16 words, 3-5 seconds of narration).
 
-Audience & Principles:
+Audience & Quality Principles:
 - Global English: simple, direct, accessible to worldwide viewers without colloquial or idiom barriers.
-- Desired emotions: intellectual curiosity, visceral awe, and scientific wonder. Danger is an optional narrative lens, never sensationalized.
-- Hook opening: a specific, intelligible question, surprising contrast, scale comparison, or mechanism justified by evidence.
-- Promised Payoff: the spoken opening MUST make a clear promise that the script narrative can fulfill.
-- Avoid misleading anthropomorphism, unsupported superlatives, fake certainty, and invented deadlines.
-- If a claim is a prototype, simulation, or proposal, the qualification must survive into narration.
+- Desired emotions: intellectual curiosity, visceral awe, and scientific wonder. Do not force every opening into secrets or threat angles.
+- Intelligible opening: a concrete contrast, scale with a defined metric, a causal surprise, or a visual question.
+- Promised Payoff: each opening must name its promised payoff that the script narrative will deliver.
+- Feasible First Image: provide a concrete first visual concept that can realistically be depicted.
+- Accurate and Compatible: the opening must remain accurate on its own and compatible with the planned ending.
+  * A future mission (e.g. PRIMA) cannot sound operational or currently deployed.
+  * An LRD model cannot become a demonstrated lifespan.
+  * A measured gas property cannot become a claim about stellar chemistry.
+- Hype-Free: avoid unsupported superlatives, sensationalism, and unproven comparisons (never say "million times larger", "defies physics", or "shatters science").
+- Python computes lengths and word counts; do not certify counts or truth.
 
-Available Archetypes (use diverse archetypes across the 5 options):
+Available Archetypes (select genuinely different approaches; do not force every archetype):
 1. Hostile Environment: a machine or organism against extreme conditions.
 2. Inverse Reality: a supported fact that reverses a familiar expectation.
-3. Scale Shock: an intelligible, source-supported scale comparison.
+3. Scale Shock: an intelligible, source-supported scale with defined metric.
 4. Engineering Against Nature: a specific physical obstacle and attempted solution.
 5. Hidden Threat: a real, proportionate hazard, not invented panic.
 6. Future Threshold: a clearly qualified prototype/proposal and what it could enable.
@@ -81,7 +86,7 @@ Available Archetypes (use diverse archetypes across the 5 options):
 
 STRICT NEGATIVE CONSTRAINTS:
 - NEVER start with banned openings: "Did you know", "Imagine", "Have you ever wondered", "In this video", "Today we will", "Scientists have discovered something amazing".
-- The opening visual concept must be concrete text description only, not an image generation prompt.
+- Opening visual concept must be a concrete physical description, not AI jargon or a prompt template.
 - Only reference claim IDs that exist in the provided research packet.
 """
 
@@ -283,12 +288,14 @@ def _format_research_context(research_packet: ResearchPacket) -> str:
 def generate_hooks(
     research_packet: ResearchPacket,
     context: HookGenerationContext | dict[str, Any] | None = None,
+    topic_title: str | None = None,
 ) -> HookGenerationResult:
     """Generate, validate, critique, and select the optimal opening hook.
 
     Args:
         research_packet: Verified factual research synthesis.
         context: Execution context containing services, settings, and run tracking.
+        topic_title: Optional topic title to guide hook generation context.
 
     Returns:
         HookGenerationResult containing 5 hook options with rationale, chosen hook, and report.
@@ -577,6 +584,33 @@ def generate_hooks(
             rubric = deterministic_fallback_rubric(h_draft, research_packet, settings)
             explanation = "Deterministic rubric evaluation (critic disabled or fallback)."
 
+        # Derive word count in Python
+        hook_word_count = count_words(h_draft.text)
+
+        # Build claim-caveat mapping from research packet
+        claim_caveat_map: dict[str, list[str]] = {}
+        mandatory_quals: list[str] = []
+        req_caveats: list[str] = []
+
+        all_claims = list(research_packet.claim_ledger)
+        if research_packet.central_claim.claim_id not in {c.claim_id for c in all_claims}:
+            all_claims.append(research_packet.central_claim)
+
+        for cid in h_draft.claim_references:
+            matched_claim = next((c for c in all_claims if c.claim_id == cid), None)
+            c_cavs = []
+            if matched_claim:
+                if getattr(matched_claim, "qualification", None):
+                    c_cavs.append(matched_claim.qualification)
+                    if matched_claim.qualification not in mandatory_quals:
+                        mandatory_quals.append(matched_claim.qualification)
+                if getattr(matched_claim, "uncertainty_notes", None):
+                    c_cavs.append(matched_claim.uncertainty_notes)
+                    if matched_claim.uncertainty_notes not in req_caveats:
+                        req_caveats.append(matched_claim.uncertainty_notes)
+            if c_cavs:
+                claim_caveat_map[cid] = c_cavs
+
         candidate = HookCandidate(
             id=h_draft.id,
             text=h_draft.text,
@@ -586,6 +620,10 @@ def generate_hooks(
             opening_visual_concept=h_draft.opening_visual_concept,
             claim_references=h_draft.claim_references,
             qualification=h_draft.qualification,
+            mandatory_qualifiers=mandatory_quals,
+            required_caveats=req_caveats,
+            claim_caveat_mapping=claim_caveat_map,
+            word_count=hook_word_count,
             rubric_scores=rubric,
             score_explanation=explanation,
         )
@@ -600,23 +638,27 @@ def generate_hooks(
     status: Literal["success", "needs_review", "failed"] = "needs_review"
 
     if eligible_for_selection:
-        # Sort key:
+        # Multi-criteria sort key evaluating evidence without arbitrary first-option position bias
         # 1. -composite_score
         # 2. -factual_faithfulness
         # 3. -curiosity_gap
         # 4. -visual_strength
-        # 5. -immediate_clarity
-        # 6. id (ascending string order)
+        # 5. -achievable_payoff
+        # 6. -immediate_clarity
+        # 7. -claim_references count
+        # 8. id
         def _sort_key(h: HookCandidate) -> tuple:
             r = h.rubric_scores
             if r is None:
-                return (0, 0, 0, 0, 0, h.id)
+                return (0, 0, 0, 0, 0, 0, 0, h.id)
             return (
                 -r.composite_score,
                 -r.factual_faithfulness,
                 -r.curiosity_gap,
                 -r.visual_strength,
+                -r.achievable_payoff,
                 -r.immediate_clarity,
+                -len(h.claim_references),
                 h.id,
             )
 

@@ -16,7 +16,7 @@ from app.export.exporter import (
     sanitize_project_id,
     validate_exported_package,
 )
-from app.models.candidate import Candidate
+from app.models.candidate import Candidate, OriginMode
 from app.models.diagnostics import (
     EvaluationStatus,
     QualityAssessment,
@@ -49,6 +49,7 @@ from app.models.script import (
     ScriptVariant,
     ScriptVariantEvaluation,
 )
+from app.models.source import ExtractedPassage, ExtractionStatus, SourceDocument, SourceType
 from app.workflow.orchestrator import WorkflowResult, WorkflowStatus
 
 
@@ -112,6 +113,25 @@ def sample_ready_workflow_result(sample_candidate: Candidate) -> WorkflowResult:
         ],
         visual_facts=["Glow of red dwarf star illuminating super-Earth atmosphere"],
         uncertainties=["Host star flares could mimic water absorption signatures."],
+        source_documents=[
+            SourceDocument(
+                id="src_doc_1",
+                url=HttpUrl("https://example.org/gliese-486b"),
+                publisher="Nature Astronomy",
+                source_type=SourceType.ACADEMIC_PAPER,
+                content_hash="hash_gliese_doc",
+                relevant_passages=[
+                    ExtractedPassage(
+                        passage_id="pass_1",
+                        text="Water vapor signatures detected in the atmosphere of Gliese 486 b.",
+                        locator="Abstract",
+                    )
+                ],
+                extraction_status=ExtractionStatus.EXTRACTED,
+                origin_mode=OriginMode.FIXTURE,
+                is_primary_candidate_url=True,
+            )
+        ],
         decision="proceed",
     )
 

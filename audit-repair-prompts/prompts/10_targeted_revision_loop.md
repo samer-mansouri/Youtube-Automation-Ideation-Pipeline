@@ -1,0 +1,21 @@
+**Prompt 10 — Add three useful content revisions with progress-based stopping**
+
+Read the shared contract, `RETRY_POLICY.md`, quality standard, reviser blueprint in `RUNTIME_PROMPT_BLUEPRINTS.md`, and progress through Prompt 09. Implement the bounded improvement loop using real findings and current evidence. This is where the content revision ceiling may increase from two to three if the existing configuration is two. Do not merely raise a recursion limit or regenerate whole candidates. No live calls.
+
+Separate transport retry, structured repair, focused research, content revision, and new candidate attempts. Use the shared counters and pre-dispatch budget enforcement already implemented. Three content rounds is the total per candidate across hook/script/storyboard work. When one round must update several dependent artifacts, record that set and charge each actual provider request; do not hide requests within a “single revision.”
+
+For each blocking finding, choose the smallest legitimate repair. Examples: change the proposed-mission wording; replace an unsupported scale comparison; repair one false visual mechanism; explain a missing causal step; change a faulty hook and its dependent script; retrieve one missing source passage. Research unavailable evidence before claiming support. Some unsupported claims should simply be removed or the candidate rejected; they are not transport errors worth retrying unchanged.
+
+The revision prompt must include finding IDs, exact affected text/scenes, permitted claim IDs and passages, current versions, what to preserve, what must change, output schema, and remaining limits. Ensure revision prompts are actually used by the active node. Preserve narrative roles and coherent unaffected passages. Do not reset everything to SETUP or lose the chosen hook's promise during repair.
+
+After a change, apply Prompt 04's dependency invalidation. Re-anchor scenes to the new narration, preserve compatible assets, and re-run required structural and semantic reviews on the current versions. A changed source or claim can invalidate hook, script, and imagery. An unchanged valid research stage must not be re-extracted just because a storyboard request failed.
+
+Track finding resolution with evidence and preserve all version transitions. Progress requires substantive improvement, not only higher self-scores or renamed findings. Stop on success, exhausted shared budget/deadline, three revisions, unavailable required evidence, repeated action fingerprints, or two consecutive no-progress rounds. Do not keep spending because the target package count is unmet.
+
+Preserve the best eligible artifact version. A later fluent revision containing a new overclaim must not replace an earlier valid draft. Where neither version satisfies required gates, export diagnostics and a truthful needs-review/rejected status; do not count it as accepted. If advisory improvements remain after required gates pass, record them for human review without forcing an endless loop.
+
+Store immutable rewrite history: reason, targeted findings, parent/current artifact hashes and versions, changed spans/scene IDs, before/after review outcomes, remaining limits, usage-event links, and stop reason. Keep this concise and free of hidden reasoning or secret contents. The selected variant and all final exports must refer to the actual retained version.
+
+**Tests:** a repairable draft succeeds on its third revision; a fourth never dispatches; two unchanged/no-progress rounds stop early; a worsening revision is not adopted; an unsupported claim cannot be “fixed” only by changing its audit status; a visual-only repair preserves unrelated valid text; a hook repair refreshes dependent content; midpoint budget exhaustion produces truthful diagnostics; and restart restores counters/history without replaying valid stages.
+
+**Completion evidence:** show one successful targeted repair, one no-progress stop, one budget stop, and one rejected worsening draft with actual state histories from offline fixtures. Report effective limits and test results. Do not present a third revision as automatically better—the benefit must come from clearer evidence and actionable findings.

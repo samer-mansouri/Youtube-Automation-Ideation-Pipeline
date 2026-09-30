@@ -1,0 +1,130 @@
+{
+  "pack_version": "1.0",
+  "prepared_on": "2026-09-25",
+  "scope": "Repair prompts; application code has not been executed or repaired by this deliverable.",
+  "prompt_count": 12,
+  "audit_requirements": 40,
+  "source_archive_sha256": "b9c42f5fd1f6ba56c1d4ed0a4a2d683c9ae4344fb1a6653bce204258f9b0b7c1",
+  "files": [
+    {
+      "path": "ALL_PROMPTS.md",
+      "bytes": 97976,
+      "sha256": "f78fe765231a1aeab69c2bf778d37e3d49215ede10fd94aa8eedcafbf20d980b"
+    },
+    {
+      "path": "AUDIT_COVERAGE.md",
+      "bytes": 6424,
+      "sha256": "3e34e82ec16a363e445ea5197be0623d6b9141ef0af29833c6cc7b23d1584281"
+    },
+    {
+      "path": "OFFICIAL_REFERENCES.md",
+      "bytes": 2772,
+      "sha256": "5b12bc87a148229680283db0f08db188c139fcf0f8e2f8e0fe5748cf985bc8b1"
+    },
+    {
+      "path": "QUALITY_STANDARD.md",
+      "bytes": 6674,
+      "sha256": "97a17a89b76d0a554d5b98f299c95abbcad187b237187d3ff8456a49cdd9e134"
+    },
+    {
+      "path": "README.md",
+      "bytes": 5660,
+      "sha256": "c1454e2c64bfd8deef0e91295061784e5b4426ed43eff7c90ac5d4bb885c8c5f"
+    },
+    {
+      "path": "RETRY_POLICY.md",
+      "bytes": 5486,
+      "sha256": "f6d65e160044f8659e487474f2828dc093fa6b7a8a65eb94ac4cf7b091891b87"
+    },
+    {
+      "path": "RUNTIME_PROMPT_BLUEPRINTS.md",
+      "bytes": 8520,
+      "sha256": "7b52abb881e546b216f12dfba5eb39cfe95ad6c40c69970c6f8b733c675c4f6c"
+    },
+    {
+      "path": "SHARED_CONTRACT.md",
+      "bytes": 6836,
+      "sha256": "a4936864ec2ad2fcf61b91b8d9567f143708215d2f9658a2dd50bb400ebfcc87"
+    },
+    {
+      "path": "prompts/01_baseline_and_reproductions.md",
+      "bytes": 3870,
+      "sha256": "eaf5f3c6ec5542dc505ab0666cec5e21f42b85609533ab0f103d3de8aed16029"
+    },
+    {
+      "path": "prompts/02_research_and_source_extraction.md",
+      "bytes": 4512,
+      "sha256": "9b3e6e771f22cf642cff352c74be2902af1d81be67e0ca6e0d452a92afd567bb"
+    },
+    {
+      "path": "prompts/03_validation_and_semantic_grounding.md",
+      "bytes": 4084,
+      "sha256": "cc08ee1e8567593d10d97cdfe3dc559f49e3438580dffd4896a55a0cbc0093be"
+    },
+    {
+      "path": "prompts/04_coordinator_versions_and_lineage.md",
+      "bytes": 3891,
+      "sha256": "cdb6668ae648ac061c5ece98241f3b5087999dda37b999c49f9c5dd6bff06617"
+    },
+    {
+      "path": "prompts/05_budgets_retries_and_accounting.md",
+      "bytes": 5261,
+      "sha256": "1c3b9253354a1d1b58f3a8db1a0a1bffa9736e05d2998089a1f3d92f818879fb"
+    },
+    {
+      "path": "prompts/06_discovery_briefs_and_hooks.md",
+      "bytes": 4370,
+      "sha256": "85d60859d6a7ab2f6eabcd5d6388f31c5523964ea9e02441a9d68c2eef897dd3"
+    },
+    {
+      "path": "prompts/07_script_generation_quality.md",
+      "bytes": 4523,
+      "sha256": "7b1e93606902193ec16c38e39cd7159647688e0330bc7d081b32dc7f60ec85ef"
+    },
+    {
+      "path": "prompts/08_storyboard_and_image_prompt_quality.md",
+      "bytes": 4430,
+      "sha256": "538d81ce71673da2690b693e92de5852456ee4668704dc48434db88e84c9c665"
+    },
+    {
+      "path": "prompts/09_reviewers_and_calibration.md",
+      "bytes": 4488,
+      "sha256": "087b27490c1931d91e1b57556c80eeadacfc3a8acd989347572dbe7252aba4f2"
+    },
+    {
+      "path": "prompts/10_targeted_revision_loop.md",
+      "bytes": 4217,
+      "sha256": "87767b993fbac55d8fa1e8a1a16c0920cd8fbd230d2d57b58a269909f3e4a475"
+    },
+    {
+      "path": "prompts/11_batch_exports_and_offline_acceptance.md",
+      "bytes": 4431,
+      "sha256": "87038640adaf3bb63b4b8372c0bb5806fcdb90d73ac66658e5fbc828aeb3e1d4"
+    },
+    {
+      "path": "prompts/12_controlled_live_verification.md",
+      "bytes": 6285,
+      "sha256": "7f2bef71ed1833793acf36ed447e110e3344206ba05a065a1165945e03dcffea"
+    },
+    {
+      "path": "reference/BATCH_DEEP_AUDIT.md",
+      "bytes": 31442,
+      "sha256": "6e604427a8ded1579f160ef96fbb1ded88c2296878e19ce55a5c27744f990a2d"
+    },
+    {
+      "path": "reference/audit_findings.json",
+      "bytes": 163613,
+      "sha256": "0be04d3369845c9a88d7658be1c3dbfba14186c26bd02e80bf3c780411f1de7c"
+    },
+    {
+      "path": "reference/batch_20260924_180345_680936.zip",
+      "bytes": 272798,
+      "sha256": "b9c42f5fd1f6ba56c1d4ed0a4a2d683c9ae4344fb1a6653bce204258f9b0b7c1"
+    },
+    {
+      "path": "reference/package_inventory.csv",
+      "bytes": 3974,
+      "sha256": "cc6e7bfa52d1b61fd5bad69c0d9d569953d102769493c2b3cd240834aff68c4b"
+    }
+  ]
+}

@@ -183,3 +183,68 @@ class ArtifactLineageTracker:
                 "current_versions": self.versions.to_dict(),
             }
         )
+
+
+class ArtifactDependencyGraph:
+    """Formal directed acyclic graph defining artifact invalidation relationships."""
+
+    # Downstream dependencies: modifying key invalidates all values in list
+    DEPENDENCIES: dict[str, list[str]] = {
+        "research": ["hook", "script", "storyboard", "review"],
+        "hook": ["script", "storyboard", "review"],
+        "script": ["storyboard", "review"],
+        "storyboard": ["review"],
+        "review": [],
+    }
+
+    @classmethod
+    def get_invalidation_closure(cls, artifact_type: str) -> list[str]:
+        """Compute transitive downstream invalidation closure for a given artifact type.
+
+        Example:
+            get_invalidation_closure("script") -> ["storyboard", "review"]
+            get_invalidation_closure("storyboard") -> ["review"]
+            get_invalidation_closure("research") -> ["hook", "script", "storyboard", "review"]
+        """
+        norm_type = (
+            artifact_type.replace("_v", "")
+            .replace("_version", "")
+            .replace("_result", "")
+            .replace("scene", "storyboard")
+            .lower()
+        )
+        if norm_type not in cls.DEPENDENCIES:
+            return []
+
+        visited: set[str] = set()
+        queue = list(cls.DEPENDENCIES[norm_type])
+
+        while queue:
+            current = queue.pop(0)
+            if current not in visited:
+                visited.add(current)
+                queue.extend(cls.DEPENDENCIES.get(current, []))
+
+        order = ["hook", "script", "storyboard", "review"]
+        return [node for node in order if node in visited]
+
+    @classmethod
+    def invalidate_state(
+        cls,
+        state: dict[str, Any],
+        modified_artifact: str,
+    ) -> tuple[dict[str, Any], list[str]]:
+        """Invalidate dependent review and downstream states while preserving unaffected completed artifacts.
+
+        Returns (updated_state, list_of_invalidated_artifacts).
+        """
+        closure = cls.get_invalidation_closure(modified_artifact)
+        updated = dict(state)
+
+        # Any content modification invalidates reviews
+        if "review" in closure:
+            updated["structural_validation"] = None
+            updated["claim_audit"] = None
+            updated["quality_assessment"] = None
+
+        return updated, closure

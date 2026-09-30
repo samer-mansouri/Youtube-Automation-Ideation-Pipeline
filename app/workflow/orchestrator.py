@@ -330,7 +330,16 @@ class WorkflowOrchestrator:
         try:
             if hasattr(research_svc, "conduct_research"):
                 res = research_svc.conduct_research(candidate, run_id=run_id)
-                research_packet = res[0] if isinstance(res, tuple) else res
+                if isinstance(res, tuple):
+                    research_packet = res[0]
+                    if (
+                        not getattr(research_packet, "source_documents", None)
+                        and len(res) > 1
+                        and res[1]
+                    ):
+                        research_packet.source_documents = list(res[1])
+                else:
+                    research_packet = res
             elif hasattr(research_svc, "research_topic"):
                 research_packet = research_svc.research_topic(candidate, run_id=run_id)
             else:
@@ -502,6 +511,27 @@ class WorkflowOrchestrator:
             )
 
         chosen_variant = script_result.chosen_variant
+        if not chosen_variant:
+            if script_result.variants and self.settings.MAX_REWRITE_ATTEMPTS > 0:
+                chosen_variant = script_result.variants[0]
+            else:
+                manifest = self._build_manifest(project_id, candidate.id, [], False)
+                self._record_run_stage(
+                    run_id, stage="scripts", status="failed", candidate_id=candidate.id
+                )
+                return self._export_diagnostics_if_configured(
+                    WorkflowResult(
+                        status=WorkflowStatus.FAILED,
+                        project_id=project_id,
+                        candidate=candidate,
+                        research_packet=research_packet,
+                        hooks_result=hooks_result,
+                        script_result=script_result,
+                        manifest=manifest,
+                        failure_reason=script_result.selection_reason
+                        or "Script generation failed to produce a valid variant.",
+                    )
+                )
 
         storyboard_ctx = StoryboardGenerationContext(
             run_id=run_id,
@@ -1040,9 +1070,19 @@ class WorkflowOrchestrator:
         )
         uncertainties_text = "\n".join(f"- {u}" for u in brief.uncertainties) or "- None stated"
 
+        qualifier_guidance = ""
+        if any(i.code == "ERR_MISSING_QUALIFIER" for i in issues):
+            qualifier_guidance = (
+                "QUALIFICATION RULE: If a beat cites a qualified claim with a required caveat/qualification "
+                "(e.g. preprint, preliminary, simulation), the spoken narration of THAT specific beat must "
+                "explicitly mention the caveat words. If the beat does not state the caveat, DO NOT cite "
+                "that qualified claim on that beat (leave claim_references empty or cite an unqualified claim).\n\n"
+            )
+
         repair_prompt = (
             f"The previous script draft for '{brief.topic_title}' failed editorial validation:\n"
             f"{issues_summary}\n\n"
+            f"{qualifier_guidance}"
             f'Opening Hook (Beat 1 MUST match verbatim):\n"{brief.selected_hook_text}"\n\n'
             f'Previous Narration:\n"{variant.full_script_continuous}"\n\n'
             f"Supported Scientific Claims:\n{claims_text}\n\n"

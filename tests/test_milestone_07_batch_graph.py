@@ -49,9 +49,7 @@ def test_batch_graph_orchestration_target_14(tmp_path: Path) -> None:
 
     # Validate every single exported package through authoritative validator
     batch_dir = output_dir / (
-        summary.batch_id
-        if summary.batch_id.startswith("batch_")
-        else f"batch_{summary.batch_id}"
+        summary.batch_id if summary.batch_id.startswith("batch_") else f"batch_{summary.batch_id}"
     )
     for proj_item in summary.accepted_projects:
         proj_id = proj_item["project_id"]

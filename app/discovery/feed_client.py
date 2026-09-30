@@ -49,12 +49,16 @@ class FeedFetchResult:
 
 
 def clean_html_markup(raw_html: str | None) -> str:
-    """Strip HTML tags and unescape entities, leaving clean readable text."""
+    """Strip HTML tags and unescape entities, leaving clean readable text while preserving math inequalities."""
     if not raw_html:
         return ""
-    unescaped = html.unescape(raw_html)
-    stripped = re.sub(r"<[^>]+>", " ", unescaped)
-    return re.sub(r"\s+", " ", stripped).strip()
+    # Strip HTML tags first using a tag-specific pattern so that math inequalities like
+    # 'Q < 1' or 'z > 6' are never misidentified as HTML tags.
+    stripped = re.sub(
+        r"<!--.*?-->|</?[a-zA-Z][a-zA-Z0-9]*(?:\s+[^>]*?)?>", " ", raw_html, flags=re.DOTALL
+    )
+    unescaped = html.unescape(stripped)
+    return re.sub(r"\s+", " ", unescaped).strip()
 
 
 def extract_entry_link(entry: Any) -> str:
@@ -285,6 +289,8 @@ class FeedClient:
             # Capture raw entry metadata (excluding enclosures or image binary links)
             raw_meta: dict[str, Any] = {
                 "id": entry_id,
+                "raw_title": item.get("title", ""),
+                "raw_summary": item.get("summary") or item.get("description") or "",
                 "tags": [
                     t.get("term")
                     for t in item.get("tags", [])

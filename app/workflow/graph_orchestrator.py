@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 
 from app.models.candidate import Candidate, OriginMode
-from app.models.diagnostics import QualityAssessment
+from app.models.diagnostics import QualityAssessment, RunManifest, UsageRecord
 from app.models.hook import HookGenerationResult
 from app.models.payload import IdeationPayload
 from app.models.research import ResearchPacket
@@ -69,7 +69,7 @@ class LangGraphOrchestrator:
             "project_id": project_id,
             "run_id": run_id,
             "budget_ledger_id": run_id,
-            "candidate_data": candidate.model_dump(),
+            "candidate_data": candidate.model_dump(mode="json"),
             "research_packet": None,
             "hook_result": None,
             "script_result": None,
@@ -96,11 +96,28 @@ class LangGraphOrchestrator:
             "action_history": [],
         }
 
-        # 4. Inject runtime services into RunnableConfig
+        # 4. Resolve and inject runtime services into RunnableConfig
+        research_svc = self.ctx.research_service
+        if research_svc is None:
+            from app.research.retrieval import OfflineFetcher, SafeSourceFetcher
+            from app.research.service import ResearchService
+
+            fetcher = (
+                SafeSourceFetcher(settings=self.settings)
+                if not self.ctx.is_fixture_demo
+                else OfflineFetcher()
+            )
+            research_svc = ResearchService(
+                fetcher=fetcher,
+                llm_gateway=self.ctx.llm_gateway,
+                db_manager=self.ctx.db_manager,
+                settings=self.settings,
+            )
+
         config = {
             "configurable": {
                 "llm_gateway": self.ctx.llm_gateway,
-                "research_service": self.ctx.research_service,
+                "research_service": research_svc,
                 "db_manager": self.ctx.db_manager,
                 "budget_service": self.ctx.budget_service,
                 "settings": self.settings,
@@ -151,16 +168,32 @@ class LangGraphOrchestrator:
             )
 
             from app.models.base import utc_now
-            from app.models.diagnostics import RunManifest
+
+            usage_records: list[UsageRecord] = []
+            if hasattr(self.ctx.llm_gateway, "get_usage_records"):
+                usage_records = self.ctx.llm_gateway.get_usage_records(self.ctx.run_id)
+            elif hasattr(self.ctx.llm_gateway, "usage_records"):
+                usage_records = [
+                    u
+                    for u in self.ctx.llm_gateway.usage_records
+                    if getattr(u, "run_id", None) in (None, self.ctx.run_id)
+                ]
+            elif final_state.get("usage_records"):
+                usage_records = [
+                    UsageRecord.model_validate(u) if isinstance(u, dict) else u
+                    for u in final_state["usage_records"]
+                ]
 
             manifest = RunManifest(
                 project_id=project_id,
                 candidate_id=candidate.id,
+                source_variant_id=payload.source_variant_id
+                or getattr(script_res.chosen_variant, "source_variant_id", None),
                 completed_at=utc_now(),
                 validation_issues=[],
                 ready_for_review=True,
                 is_fixture_demo=self.ctx.is_fixture_demo,
-                usage_summary=[],
+                usage_summary=usage_records,
                 rewrite_history=final_state.get("lineage_history", []),
                 routing_mode=self.routing_mode,
                 coordinator_traces=final_state.get("coordinator_traces", []),
@@ -198,7 +231,38 @@ class LangGraphOrchestrator:
             return wf_result
 
         else:
-            return WorkflowResult(
+            from app.models.base import utc_now
+
+            fail_usage: list[UsageRecord] = []
+            if hasattr(self.ctx.llm_gateway, "get_usage_records"):
+                fail_usage = self.ctx.llm_gateway.get_usage_records(self.ctx.run_id)
+            elif hasattr(self.ctx.llm_gateway, "usage_records"):
+                fail_usage = [
+                    u
+                    for u in self.ctx.llm_gateway.usage_records
+                    if getattr(u, "run_id", None) in (None, self.ctx.run_id)
+                ]
+
+            fail_manifest = RunManifest(
+                project_id=project_id,
+                candidate_id=candidate.id,
+                completed_at=utc_now(),
+                validation_issues=[],
+                ready_for_review=False,
+                is_fixture_demo=self.ctx.is_fixture_demo,
+                usage_summary=fail_usage,
+                rewrite_history=final_state.get("lineage_history", []),
+                routing_mode=self.routing_mode,
+                coordinator_traces=final_state.get("coordinator_traces", []),
+                settings_snapshot={
+                    "target_duration": self.settings.TARGET_DURATION_SECONDS,
+                    "target_wpm": self.settings.TARGET_WPM,
+                    "creative_model": self.settings.CREATIVE_MODEL,
+                    "extraction_model": self.settings.EXTRACTION_MODEL,
+                },
+            )
+
+            res = WorkflowResult(
                 status=(
                     WorkflowStatus.FAILED
                     if stage_outcome != "DUPLICATE"
@@ -209,5 +273,19 @@ class LangGraphOrchestrator:
                 failure_reason=final_state.get(
                     "termination_reason", f"Graph outcome: {stage_outcome}"
                 ),
+                manifest=fail_manifest,
                 rewrite_count=final_state.get("revision_counters", {}).get("content_rewrites", 0),
             )
+            if self.ctx.output_directory:
+                from app.export.exporter import export_failure_diagnostics
+
+                try:
+                    export_failure_diagnostics(
+                        result=res,
+                        base_output_dir=self.ctx.output_directory,
+                        is_demo=self.ctx.is_fixture_demo,
+                    )
+                except Exception as exc:
+                    logger.warning("Failed to export failure diagnostics: %s", exc)
+
+            return res

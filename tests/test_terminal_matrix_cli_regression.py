@@ -70,6 +70,9 @@ def test_terminal_matrix_degraded_404_run(demo_package: Path):
             "publisher": "Unknown",
         }
     ]
+    for c in res_data.get("claim_ledger", []):
+        for ref in c.get("evidence_references", []):
+            ref["source_document_id"] = "src_404"
     res_file.write_text(json.dumps(res_data, indent=2), encoding="utf-8")
 
     sources_file = demo_package / "sources.md"

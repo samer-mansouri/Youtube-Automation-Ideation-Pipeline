@@ -25,6 +25,8 @@ class AcademicFilterResult:
     reason: str
     config_version: str
     mode: str
+    visual_fit_assessment: dict[str, Any] | None = None
+    triage_action: str = "keep"  # "promote", "keep", "defer", "reject"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -62,11 +64,13 @@ def clean_text_for_matching(text: str | None) -> str:
     if not text:
         return ""
 
-    # Unescape HTML entities
-    cleaned = html.unescape(text)
+    # Strip HTML tags first using valid tag pattern, preserving math inequalities
+    cleaned = re.sub(
+        r"<!--.*?-->|</?[a-zA-Z][a-zA-Z0-9]*(?:\s+[^>]*?)?>", " ", text, flags=re.DOTALL
+    )
 
-    # Strip HTML tags
-    cleaned = re.sub(r"<[^>]+>", " ", cleaned)
+    # Unescape HTML entities after tag stripping
+    cleaned = html.unescape(cleaned)
 
     # Strip display and inline LaTeX math expressions
     cleaned = re.sub(r"\$\$.*?\$\$", " ", cleaned, flags=re.DOTALL)
@@ -152,6 +156,104 @@ class AcademicFilter:
                 matched_neg.append(term)
 
         return matched_pos, matched_neg
+
+    def assess_explainability_and_visual_fit(
+        self,
+        title: str,
+        summary: str | None,
+        matched_neg: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Assess explainability, concrete physical mechanism, and visual fit for flagged or low-information topics.
+
+        Preserves mathematical expressions and inspects whether flagged words like 'parameter' or 'spectral'
+        occur within genuine observational or physical contexts.
+        """
+        combined = f"{title or ''} {summary or ''}".lower()
+
+        # Check for observational / experimental physical context
+        observational_markers = [
+            "telescope",
+            "jwst",
+            "hubble",
+            "observatory",
+            "spectroscopic",
+            "spectroscopy",
+            "spectrum",
+            "transmission",
+            "absorption",
+            "emission",
+            "transit",
+            "light curve",
+            "photometry",
+            "detector",
+            "instrument",
+            "measured",
+            "detection",
+            "wavelength",
+            "exoplanet",
+            "atmosphere",
+            "star",
+            "galaxy",
+            "black hole",
+            "nebula",
+            "pulsar",
+        ]
+        has_observational = any(m in combined for m in observational_markers)
+
+        # Check for concrete physical mechanism
+        mechanism_markers = [
+            "eject",
+            "vent",
+            "collapse",
+            "fuse",
+            "fusion",
+            "cool",
+            "heat",
+            "accelerate",
+            "orbit",
+            "collision",
+            "collide",
+            "plasma",
+            "shockwave",
+            "accretion",
+            "pressure",
+            "magnetic field",
+            "flare",
+            "erupt",
+            "vaporiz",
+            "crystalliz",
+        ]
+        has_mechanism = any(m in combined for m in mechanism_markers)
+
+        # Check for mathematical text / inequalities preservation (Prompt 02)
+        has_math = bool(re.search(r"[\$><=±\d]+", f"{title or ''} {summary or ''}"))
+
+        is_viable = has_observational or has_mechanism
+
+        term_justification = ""
+        contextual_terms = []
+        if matched_neg:
+            for term in matched_neg:
+                if term in (
+                    "parameter",
+                    "spectral analysis",
+                    "spectral",
+                    "numerical simulation",
+                ) and (has_observational or has_mechanism):
+                    contextual_terms.append(term)
+            if contextual_terms:
+                term_justification = (
+                    f"Terms ({', '.join(contextual_terms)}) occur within observational/physical science context "
+                    f"rather than pure abstract mathematics."
+                )
+
+        return {
+            "is_visually_viable": is_viable,
+            "has_physical_mechanism": has_mechanism,
+            "has_observational_anchor": has_observational,
+            "preserves_math": has_math,
+            "contextual_justification": term_justification,
+        }
 
     def evaluate(
         self,
@@ -241,13 +343,20 @@ class AcademicFilter:
                 reason=reason,
                 config_version=self.version,
                 mode=self.mode,
+                triage_action="promote",
             )
 
         if matched_pos and matched_neg:
             score_mod = self.positive_boost - self.negative_penalty
+            visual_fit = self.assess_explainability_and_visual_fit(title, summary, matched_neg)
+            extra_reason = (
+                f" {visual_fit['contextual_justification']}"
+                if visual_fit["contextual_justification"]
+                else ""
+            )
             reason = (
                 f"Needs review (mixed signals): positive visual signals ({', '.join(matched_pos)}) "
-                f"present alongside abstract terms ({', '.join(matched_neg)})."
+                f"present alongside abstract terms ({', '.join(matched_neg)}).{extra_reason}"
             )
             return AcademicFilterResult(
                 decision="needs_review",
@@ -258,9 +367,12 @@ class AcademicFilter:
                 reason=reason,
                 config_version=self.version,
                 mode=self.mode,
+                visual_fit_assessment=visual_fit,
+                triage_action="keep",
             )
 
         if matched_neg and not matched_pos:
+            visual_fit = self.assess_explainability_and_visual_fit(title, summary, matched_neg)
             reason = (
                 f"Needs review: abstract/theoretical signals ({', '.join(matched_neg)}) "
                 f"without matching visual keywords."
@@ -274,13 +386,25 @@ class AcademicFilter:
                 reason=reason,
                 config_version=self.version,
                 mode=self.mode,
+                visual_fit_assessment=visual_fit,
+                triage_action="defer" if not visual_fit["is_visually_viable"] else "keep",
             )
 
         # Neither positive nor negative matches
         if not has_summary:
-            reason = "Low information: abstract is missing; flagged for editorial review."
+            reason = (
+                "Low information: abstract is missing; deferred pending primary source ingestion."
+            )
+            triage_action = "defer"
+            visual_fit = {"is_visually_viable": False, "reason": "missing_abstract"}
         else:
-            reason = "Low information: no positive visual signals found in title or abstract; flagged for review."
+            visual_fit = self.assess_explainability_and_visual_fit(title, summary)
+            if visual_fit["has_physical_mechanism"]:
+                reason = "Low information: abstract present with minimal keywords but viable physical mechanism; accepted for editorial assessment."
+                triage_action = "keep"
+            else:
+                reason = "Low information: abstract lacks concrete visual signals and tangible mechanism; deferred."
+                triage_action = "defer"
 
         return AcademicFilterResult(
             decision="low_information",
@@ -291,4 +415,6 @@ class AcademicFilter:
             reason=reason,
             config_version=self.version,
             mode=self.mode,
+            visual_fit_assessment=visual_fit,
+            triage_action=triage_action,
         )

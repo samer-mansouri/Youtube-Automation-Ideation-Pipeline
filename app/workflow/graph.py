@@ -31,7 +31,7 @@ from app.workflow.state import CandidateWorkflowState
 logger = logging.getLogger(__name__)
 
 # Max content rewrite attempts per candidate
-MAX_CONTENT_REWRITES = 2
+MAX_CONTENT_REWRITES = 3
 
 
 # --- Conditional Edge Routers ---
@@ -70,8 +70,10 @@ def route_after_hook(
 
 def route_after_script(
     state: CandidateWorkflowState,
-) -> Literal["storyboard", "coordinator"]:
+) -> Literal["storyboard", "coordinator", "diagnostic_termination"]:
     """Route after script generation."""
+    if state.get("stage_outcome") in ("SCRIPT_FAILED", "FAILED"):
+        return "diagnostic_termination"
     if state.get("routing_mode") == "agent":
         return "coordinator"
     return "storyboard"
@@ -98,13 +100,66 @@ def route_after_reviews(
     counters = state.get("revision_counters", {})
     content_rewrites = counters.get("content_rewrites", 0)
 
-    unsupported_claims = claim_audit.get("unsupported_claims", [])
-    struct_issues = struct_val.get("issues", [])
+    claim_passed = (
+        claim_audit.get("passed", True)
+        if isinstance(claim_audit, dict)
+        else getattr(claim_audit, "passed", True)
+    )
+    unsupported_detected = (
+        claim_audit.get("unsupported_claims_detected", False)
+        if isinstance(claim_audit, dict)
+        else getattr(claim_audit, "unsupported_claims_detected", False)
+    )
+    findings = (
+        claim_audit.get("findings", [])
+        if isinstance(claim_audit, dict)
+        else getattr(claim_audit, "findings", [])
+    )
+    unsupported_claims = (
+        claim_audit.get("unsupported_claims", [])
+        if isinstance(claim_audit, dict)
+        else getattr(claim_audit, "unsupported_claims", [])
+    )
+    audit_findings = (
+        claim_audit.get("audit_findings", [])
+        if isinstance(claim_audit, dict)
+        else getattr(claim_audit, "audit_findings", [])
+    )
 
-    has_actionable_findings = bool(unsupported_claims or struct_issues)
+    has_claim_findings = (
+        not claim_passed
+        or unsupported_detected
+        or bool(findings)
+        or (bool(audit_findings) and not claim_passed)
+        or bool(unsupported_claims)
+    )
+
+    raw_struct_issues = struct_val.get("issues", [])
+    struct_errors = [
+        iss
+        for iss in raw_struct_issues
+        if (
+            (isinstance(iss, dict) and "error" in str(iss.get("severity", "")).lower())
+            or (hasattr(iss, "severity") and "error" in str(getattr(iss, "severity", "")).lower())
+        )
+    ]
+
+    artifact_versions = state.get("artifact_versions", {})
+    script_v = artifact_versions.get("script", artifact_versions.get("script_v", 1))
+    storyboard_v = artifact_versions.get("storyboard", artifact_versions.get("storyboard_v", 1))
+    hook_v = artifact_versions.get("hook", artifact_versions.get("hook_v", 1))
+    max_content_v = max(script_v, storyboard_v, hook_v)
+    review_v = artifact_versions.get("review", artifact_versions.get("review_v", 0))
+    is_stale_review = review_v < max_content_v
+
+    has_actionable_findings = bool(has_claim_findings or struct_errors or is_stale_review)
 
     if not has_actionable_findings:
         return "export"
+
+    no_progress_rounds = counters.get("no_progress_rounds", 0)
+    if no_progress_rounds >= 2:
+        return "diagnostic_termination"
 
     if content_rewrites < MAX_CONTENT_REWRITES:
         return "targeted_revision"
@@ -143,9 +198,15 @@ def route_after_coordinator(
         return "diagnostic_termination"
 
     last_trace = coord_traces[-1]
-    proposed = last_trace.get("proposed_action", {})
-    act_type = proposed.get("action_type")
-    target = proposed.get("target_artifact_type")
+    executed = last_trace.get("executed_action") or last_trace.get("proposed_action") or {}
+    if hasattr(executed, "action_type"):
+        act_type = executed.action_type
+        target = executed.target_artifact_type
+    elif isinstance(executed, dict):
+        act_type = executed.get("action_type")
+        target = executed.get("target_artifact_type")
+    else:
+        act_type, target = None, None
 
     if act_type == "FOCUSED_RESEARCH":
         return "research"
@@ -225,6 +286,7 @@ def build_candidate_graph(
         {
             "storyboard": "storyboard",
             "coordinator": "coordinator",
+            "diagnostic_termination": "diagnostic_termination",
         },
     )
 

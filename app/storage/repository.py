@@ -401,8 +401,19 @@ class CandidateRepository:
             max_exported_provenance=20,
         )
 
-        # Bound exported provenance array to maximum of 20 items
-        bounded_provenance = sightings[:20]
+        # Bound exported provenance array to maximum of 20 items, ensuring uniqueness
+        seen_pkeys: set[tuple] = set()
+        unique_sightings: list[CandidateProvenance] = []
+        for s in sightings:
+            pkey = (
+                s.provider_name,
+                s.provider_item_id,
+                s.discovery_run_id if s.discovery_run_id else s.retrieved_at,
+            )
+            if pkey not in seen_pkeys:
+                seen_pkeys.add(pkey)
+                unique_sightings.append(s)
+        bounded_provenance = unique_sightings[:20]
 
         return Candidate(
             id=model.id,
@@ -1058,6 +1069,7 @@ class BatchRepository:
             is_live=checkpoint.is_live,
             engine=getattr(checkpoint, "engine", "legacy"),
             routing_mode=getattr(checkpoint, "routing_mode", "fixed"),
+            campaign_id=getattr(checkpoint, "campaign_id", None),
             frozen_pool_json=json.dumps(
                 [
                     f.model_dump(mode="json") if hasattr(f, "model_dump") else f

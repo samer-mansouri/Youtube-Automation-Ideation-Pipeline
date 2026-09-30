@@ -53,6 +53,8 @@ class BatchBudgetLimits(BaseModel):
     max_openai_calls: int | None = None
     max_tavily_calls: int | None = None
     max_youtube_units: int | None = None
+    max_youtube_searches: int | None = None
+    max_tavily_credits: int | None = None
 
 
 class BatchCheckpoint(BaseModel):
@@ -66,6 +68,7 @@ class BatchCheckpoint(BaseModel):
     is_live: bool = False
     engine: str = "legacy"
     routing_mode: str = "fixed"
+    campaign_id: str | None = None
     frozen_pool: list[FrozenCandidateEntry] = Field(default_factory=list)
     attempted_candidate_ids: list[str] = Field(default_factory=list)
     accepted_project_ids: list[str] = Field(default_factory=list)
@@ -90,6 +93,7 @@ class BatchSummary(BaseModel):
     provider_retry_count: int
     engine: str = "legacy"
     routing_mode: str = "fixed"
+    campaign_id: str | None = None
     accepted_projects: list[dict[str, Any]] = Field(default_factory=list)
     degraded_accepted_projects: list[dict[str, Any]] = Field(default_factory=list)
     rejected_candidates: list[dict[str, Any]] = Field(default_factory=list)
@@ -99,3 +103,9 @@ class BatchSummary(BaseModel):
     target_reached: bool
     requires_human_review: bool = True
     production_approved: str = "NO"
+    # Self-describing fields added in M11 (batch output completeness)
+    frozen_pool_size: int = 0
+    attempted_candidate_ids: list[str] = Field(default_factory=list)
+    rejected_candidate_ids: list[str] = Field(default_factory=list)
+    accepted_package_paths: list[str] = Field(default_factory=list)
+    stop_state_reason: str | None = None

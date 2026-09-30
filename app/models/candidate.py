@@ -99,6 +99,14 @@ class CandidateScore(DomainBaseModel):
     scientific_depth: float | None = Field(default=None, ge=0.0, le=100.0)
     feasibility: float | None = Field(default=None, ge=0.0, le=100.0)
     public_curiosity: float | None = Field(default=None, ge=0.0, le=100.0)
+    editorial_suitability: float | None = Field(default=None, ge=0.0, le=100.0)
+    mechanism_clarity: float | None = Field(default=None, ge=0.0, le=100.0)
+    demand: float | None = Field(default=None, ge=0.0, le=100.0)
+    competition: float | None = Field(default=None, ge=0.0, le=100.0)
+    enrichment_status: str = Field(
+        default="NOT_CHECKED",
+        description="Enrichment state: NOT_CHECKED, ENRICHED, or FAILED",
+    )
     composite_score: float | None = Field(default=None, ge=0.0, le=100.0)
     score_explanations: dict[str, str] = Field(
         default_factory=dict,

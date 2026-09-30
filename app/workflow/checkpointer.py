@@ -23,6 +23,23 @@ from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 CURRENT_GRAPH_SCHEMA_VERSION = "1.0.0"
 
 
+def _make_json_safe(obj: Any) -> Any:
+    """Recursively sanitize complex or non-msgpack-serializable types into primitives."""
+    if isinstance(obj, dict):
+        return {k: _make_json_safe(v) for k, v in obj.items()}
+    elif isinstance(obj, (list, tuple)):
+        return [_make_json_safe(v) for v in obj]
+    elif hasattr(obj, "unicode_string"):
+        return str(obj)
+    elif hasattr(obj, "__fspath__"):
+        return str(obj)
+    elif hasattr(obj, "model_dump"):
+        return _make_json_safe(obj.model_dump(mode="json"))
+    elif hasattr(obj, "value") and not isinstance(obj, (int, float, bool)):
+        return obj.value
+    return obj
+
+
 class SQLiteGraphCheckpointer(BaseCheckpointSaver):
     """SQLite-backed persistent checkpointer for LangGraph state machines."""
 
@@ -252,8 +269,10 @@ class SQLiteGraphCheckpointer(BaseCheckpointSaver):
         checkpoint_id = checkpoint["id"]
         parent_checkpoint_id = configurable.get("checkpoint_id")
 
-        type_str, ckpt_bytes = self.serde.dumps_typed(checkpoint)
-        meta_type, meta_bytes = self.serde.dumps_typed(metadata)
+        safe_ckpt = _make_json_safe(checkpoint)
+        safe_meta = _make_json_safe(metadata)
+        type_str, ckpt_bytes = self.serde.dumps_typed(safe_ckpt)
+        meta_type, meta_bytes = self.serde.dumps_typed(safe_meta)
 
         with self._lock, self._get_connection() as conn:
             conn.execute(
@@ -301,7 +320,8 @@ class SQLiteGraphCheckpointer(BaseCheckpointSaver):
 
         with self._lock, self._get_connection() as conn:
             for idx, (channel, value) in enumerate(writes):
-                w_type, w_bytes = self.serde.dumps_typed(value)
+                safe_val = _make_json_safe(value)
+                w_type, w_bytes = self.serde.dumps_typed(safe_val)
                 conn.execute(
                     """
                     INSERT OR REPLACE INTO langgraph_writes

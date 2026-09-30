@@ -50,6 +50,8 @@ class BatchBudgetTracker:
         initial_youtube_searches: int = 0,
         initial_tavily_credits: int = 0,
         parent_tracker: BatchBudgetTracker | None = None,
+        campaign_service: Any | None = None,
+        campaign_id: str | None = None,
     ) -> None:
         self.max_openai_calls = max_openai_calls
         self.max_tavily_calls = max_tavily_calls
@@ -57,6 +59,8 @@ class BatchBudgetTracker:
         self.max_youtube_searches = max_youtube_searches
         self.max_tavily_credits = max_tavily_credits
         self.parent_tracker = parent_tracker
+        self.campaign_service = campaign_service
+        self.campaign_id = campaign_id
 
         self._openai_calls = initial_openai_calls
         self._tavily_calls = initial_tavily_calls
@@ -116,6 +120,9 @@ class BatchBudgetTracker:
             if self.parent_tracker is not None:
                 self.parent_tracker.consume_openai_call(prompt_tokens=prompt_tokens)
 
+            if self.campaign_service is not None and self.campaign_id is not None:
+                self.campaign_service.reserve(self.campaign_id, provider="openai", amount=1)
+
             self._openai_calls += 1
             req_id = f"req_openai_{self._openai_calls}"
             self._request_outcomes.append(
@@ -152,6 +159,12 @@ class BatchBudgetTracker:
             if self.parent_tracker is not None:
                 self.parent_tracker.consume_tavily_call(search_depth=search_depth)
 
+            if self.campaign_service is not None and self.campaign_id is not None:
+                self.campaign_service.reserve(self.campaign_id, provider="tavily", amount=1)
+                self.campaign_service.reserve(
+                    self.campaign_id, provider="tavily_credits", amount=credits_cost
+                )
+
             self._tavily_calls += 1
             if search_depth == "advanced":
                 self._tavily_advanced_calls += 1
@@ -184,16 +197,6 @@ class BatchBudgetTracker:
         is_search = "search" in str(method).lower()
         with self._lock:
             if (
-                self.max_youtube_units is not None
-                and (self._youtube_units + cost) > self.max_youtube_units
-            ):
-                raise BatchBudgetExhaustedError(
-                    provider="youtube",
-                    limit=self.max_youtube_units,
-                    current=self._youtube_units,
-                    attempted_units=cost,
-                )
-            if (
                 is_search
                 and self.max_youtube_searches is not None
                 and self._youtube_search_requests >= self.max_youtube_searches
@@ -204,9 +207,26 @@ class BatchBudgetTracker:
                     current=self._youtube_search_requests,
                     attempted_units=1,
                 )
+            if (
+                self.max_youtube_units is not None
+                and (self._youtube_units + cost) > self.max_youtube_units
+            ):
+                raise BatchBudgetExhaustedError(
+                    provider="youtube",
+                    limit=self.max_youtube_units,
+                    current=self._youtube_units,
+                    attempted_units=cost,
+                )
 
             if self.parent_tracker is not None:
                 self.parent_tracker.consume_youtube_units(cost=cost, method=method)
+
+            if self.campaign_service is not None and self.campaign_id is not None:
+                self.campaign_service.reserve(self.campaign_id, provider="youtube", amount=cost)
+                if is_search:
+                    self.campaign_service.reserve(
+                        self.campaign_id, provider="youtube_searches", amount=1
+                    )
 
             self._youtube_units += cost
             if is_search:
@@ -230,13 +250,46 @@ class BatchBudgetTracker:
         """Update request outcome status (SUCCEEDED, FAILED, OUTCOME_UNKNOWN)."""
         status_val = status.value if isinstance(status, RequestStatus) else status
         with self._lock:
+            target_item = None
             for item in self._request_outcomes:
                 if item["request_id"] == request_id:
                     item["status"] = status_val
+                    target_item = item
                     break
+
+            if target_item and self.campaign_service is not None and self.campaign_id is not None:
+                prov = target_item.get("provider", "")
+                if status_val == RequestStatus.SUCCEEDED.value:
+                    amt = target_item.get("cost", target_item.get("credits", 1))
+                    self.campaign_service.confirm(self.campaign_id, provider=prov, amount=amt)
+                elif status_val == RequestStatus.OUTCOME_UNKNOWN.value:
+                    amt = target_item.get("cost", target_item.get("credits", 1))
+                    self.campaign_service.mark_outcome_unknown(
+                        self.campaign_id, provider=prov, amount=amt
+                    )
+                elif status_val == RequestStatus.FAILED.value:
+                    amt = target_item.get("cost", target_item.get("credits", 1))
+                    if hasattr(self.campaign_service, "release"):
+                        self.campaign_service.release(self.campaign_id, provider=prov, amount=amt)
 
     def get_usage_summary(self) -> dict[str, Any]:
         with self._lock:
+            reserved_count = sum(
+                1 for r in self._request_outcomes if r.get("status") == RequestStatus.RESERVED.value
+            )
+            succeeded_count = sum(
+                1
+                for r in self._request_outcomes
+                if r.get("status") == RequestStatus.SUCCEEDED.value
+            )
+            failed_count = sum(
+                1 for r in self._request_outcomes if r.get("status") == RequestStatus.FAILED.value
+            )
+            unknown_count = sum(
+                1
+                for r in self._request_outcomes
+                if r.get("status") == RequestStatus.OUTCOME_UNKNOWN.value
+            )
             return {
                 "openai_calls": self._openai_calls,
                 "tavily_calls": self._tavily_calls,
@@ -246,6 +299,10 @@ class BatchBudgetTracker:
                 "youtube_units": self._youtube_units,
                 "youtube_search_requests": self._youtube_search_requests,
                 "youtube_metadata_requests": self._youtube_metadata_requests,
+                "reserved_dispatches": reserved_count,
+                "succeeded_dispatches": succeeded_count,
+                "failed_dispatches": failed_count,
+                "unknown_outcome_dispatches": unknown_count,
                 "request_outcomes": list(self._request_outcomes),
             }
 

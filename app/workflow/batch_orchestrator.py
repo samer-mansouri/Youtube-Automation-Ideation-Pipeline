@@ -91,6 +91,7 @@ class BatchOrchestrator:
         max_youtube_units: int | None = None,
         engine: str | None = None,
         routing_mode: str | None = None,
+        campaign_id: str | None = None,
     ) -> tuple[BatchSummary, int]:
         """Execute or resume a batch generation run.
 
@@ -99,6 +100,7 @@ class BatchOrchestrator:
         """
         checkpoint: BatchCheckpoint
         batch_folder: Path
+        effective_campaign_id = campaign_id
 
         # 1. Resume or Initialize Checkpoint
         if resume_batch_id:
@@ -125,6 +127,19 @@ class BatchOrchestrator:
             if max_youtube_units is not None:
                 conflicts.append(f"max_youtube_units={max_youtube_units}")
 
+            db_model = self._get_batch(resume_batch_id)
+            if not db_model:
+                raise BatchConfigurationError(
+                    f"FAILED_CONFIGURATION: Batch checkpoint '{resume_batch_id}' not found."
+                )
+
+            stored_limits_dict = json.loads(db_model.budget_limits_json)
+            stored_campaign_id = getattr(db_model, "campaign_id", None) or stored_limits_dict.get(
+                "campaign_id"
+            )
+            if campaign_id is not None and stored_campaign_id and campaign_id != stored_campaign_id:
+                conflicts.append(f"campaign_id={campaign_id}")
+
             if conflicts:
                 raise BatchConfigurationError(
                     f"FAILED_CONFIGURATION: Cannot override configuration options when resuming batch '{resume_batch_id}'. "
@@ -132,11 +147,7 @@ class BatchOrchestrator:
                     f"Resume restores stored configuration automatically. Omit configuration flags when resuming."
                 )
 
-            db_model = self._get_batch(resume_batch_id)
-            if not db_model:
-                raise BatchConfigurationError(
-                    f"FAILED_CONFIGURATION: Batch checkpoint '{resume_batch_id}' not found."
-                )
+            effective_campaign_id = stored_campaign_id or campaign_id
 
             # Reconstruct checkpoint strictly from stored database model
             frozen_list = [FrozenCandidateEntry(**f) for f in json.loads(db_model.frozen_pool_json)]
@@ -152,6 +163,7 @@ class BatchOrchestrator:
                 is_live=db_model.is_live,
                 engine=getattr(db_model, "engine", "legacy"),
                 routing_mode=getattr(db_model, "routing_mode", "fixed"),
+                campaign_id=effective_campaign_id,
                 frozen_pool=frozen_list,
                 attempted_candidate_ids=json.loads(db_model.attempted_candidate_ids_json),
                 accepted_project_ids=json.loads(db_model.accepted_project_ids_json),
@@ -224,6 +236,7 @@ class BatchOrchestrator:
                 is_live=is_live,
                 engine=engine if engine is not None else "legacy",
                 routing_mode=routing_mode if routing_mode is not None else "fixed",
+                campaign_id=effective_campaign_id,
                 budget_limits=budget_limits,
             )
             # Discover and freeze candidate pool
@@ -279,10 +292,33 @@ class BatchOrchestrator:
         try:
             # Instantiate budget tracker and restore consumed usage
             limits = checkpoint.budget_limits
+            campaign_svc = None
+            if effective_campaign_id:
+                from app.storage.campaign import CampaignLedgerService
+
+                campaign_svc = CampaignLedgerService(self.db_manager)
+                camp_limits = {}
+                if limits and limits.max_openai_calls is not None:
+                    camp_limits["max_openai_calls"] = limits.max_openai_calls
+                if limits and limits.max_tavily_calls is not None:
+                    camp_limits["max_tavily_calls"] = limits.max_tavily_calls
+                if limits and limits.max_youtube_units is not None:
+                    camp_limits["max_youtube_units"] = limits.max_youtube_units
+                campaign_svc.get_or_create_campaign(
+                    effective_campaign_id, limits=camp_limits or None
+                )
+                campaign_svc.register_run(
+                    effective_campaign_id,
+                    run_id=checkpoint.batch_id,
+                    batch_id=checkpoint.batch_id,
+                )
+
             tracker = BatchBudgetTracker(
                 max_openai_calls=limits.max_openai_calls if limits else None,
                 max_tavily_calls=limits.max_tavily_calls if limits else None,
                 max_youtube_units=limits.max_youtube_units if limits else None,
+                campaign_service=campaign_svc,
+                campaign_id=effective_campaign_id,
             )
             tracker.restore_usage(checkpoint.usage_summary)
 
@@ -294,7 +330,7 @@ class BatchOrchestrator:
                     )
                 llm_gateway = OpenAITextGateway(settings=self.settings, budget_tracker=tracker)
             else:
-                llm_gateway = FixtureLLMProvider(settings=self.settings)
+                llm_gateway = FixtureLLMProvider(settings=self.settings, budget_tracker=tracker)
 
             # 3. Main Sequential Execution Loop
             for entry in checkpoint.frozen_pool:
@@ -327,6 +363,38 @@ class BatchOrchestrator:
                 # Skip candidate if already attempted in checkpoint
                 if entry.candidate_id in checkpoint.attempted_candidate_ids:
                     continue
+
+                # Idempotent crash-gap check: verify if candidate was already accepted in database or cleanly exported on disk
+                with self.db_manager.session() as session:
+                    repo = BatchRepository(session)
+                    if repo.is_candidate_accepted(checkpoint.batch_id, entry.candidate_id):
+                        if entry.candidate_id not in checkpoint.attempted_candidate_ids:
+                            checkpoint.attempted_candidate_ids.append(entry.candidate_id)
+                        continue
+
+                existing_packages = list(batch_folder.glob(f"proj_{entry.candidate_id}_*"))
+                if existing_packages:
+                    candidate_recovered = False
+                    for exp_pkg in existing_packages:
+                        if exp_pkg.is_dir() and (exp_pkg / "manifest.json").exists():
+                            is_val, _, _ = validate_exported_package(exp_pkg, return_layers=True)
+                            if is_val:
+                                proj_id = exp_pkg.name
+                                if proj_id not in checkpoint.accepted_project_ids:
+                                    checkpoint.accepted_project_ids.append(proj_id)
+                                if entry.candidate_id not in checkpoint.attempted_candidate_ids:
+                                    checkpoint.attempted_candidate_ids.append(entry.candidate_id)
+                                try:
+                                    self._record_candidate_acceptance(
+                                        checkpoint.batch_id, entry.candidate_id, proj_id
+                                    )
+                                except Exception:
+                                    pass
+                                self._save_checkpoint(checkpoint)
+                                candidate_recovered = True
+                                break
+                    if candidate_recovered:
+                        continue
 
                 # Pre-call Budget Verification (Requirement 7)
                 if self._is_budget_exhausted(checkpoint):
@@ -387,11 +455,28 @@ class BatchOrchestrator:
 
                 # Run Single Candidate Workflow
                 project_id = f"proj_{entry.candidate_id}_{_utcnow().strftime('%Y%m%d_%H%M%S')}"
+
+                from app.research.retrieval import OfflineFetcher, SafeSourceFetcher
+                from app.research.service import ResearchService
+
+                fetcher = (
+                    SafeSourceFetcher(settings=self.settings)
+                    if checkpoint.is_live
+                    else OfflineFetcher()
+                )
+                research_svc = ResearchService(
+                    fetcher=fetcher,
+                    llm_gateway=llm_gateway,
+                    db_manager=self.db_manager,
+                    settings=self.settings,
+                )
+
                 ctx = WorkflowContext(
                     run_id=f"run_{project_id}",
                     project_id=project_id,
                     llm_gateway=llm_gateway,
                     db_manager=self.db_manager,
+                    research_service=research_svc,
                     output_directory=batch_folder,
                     is_fixture_demo=not checkpoint.is_live,
                 )
@@ -590,6 +675,29 @@ class BatchOrchestrator:
         )
         target_reached = tot_accepted >= checkpoint.target
 
+        # Derive self-describing fields
+        rejected_cand_ids = list(dict.fromkeys(r.candidate_id for r in checkpoint.rejected_records))
+        all_accepted_pids = list(checkpoint.accepted_project_ids) + list(
+            checkpoint.degraded_project_ids
+        )
+        accepted_pkg_paths = [str(batch_folder / pid) for pid in all_accepted_pids]
+
+        # Determine stop state reason from terminal_state
+        _stop_reason_map = {
+            "TARGET_REACHED": "Target count of accepted candidates reached.",
+            "CANDIDATE_POOL_EXHAUSTED": "All frozen pool candidates attempted; target not met.",
+            "MAX_ATTEMPTS_REACHED": "Maximum attempt limit reached before target met.",
+            "BUDGET_EXHAUSTED": "Provider budget ceiling exhausted before target met.",
+            "INTERRUPTED": "Batch was interrupted (SIGINT/SIGTERM); checkpoint saved.",
+            "FAILED_CONFIGURATION": "Batch terminated due to invalid configuration.",
+        }
+        ts_val = (
+            checkpoint.terminal_state.value
+            if hasattr(checkpoint.terminal_state, "value")
+            else str(checkpoint.terminal_state)
+        )
+        stop_state_reason = _stop_reason_map.get(ts_val)
+
         summary = BatchSummary(
             batch_id=checkpoint.batch_id,
             target=checkpoint.target,
@@ -599,6 +707,7 @@ class BatchOrchestrator:
             provider_retry_count=sum(checkpoint.provider_retries.values()),
             engine=checkpoint.engine,
             routing_mode=checkpoint.routing_mode,
+            campaign_id=checkpoint.campaign_id,
             accepted_projects=accepted_proj_info,
             degraded_accepted_projects=degraded_proj_info,
             rejected_candidates=rejected_info,
@@ -606,12 +715,16 @@ class BatchOrchestrator:
                 0, len(checkpoint.frozen_pool) - len(checkpoint.attempted_candidate_ids)
             ),
             usage_summary=checkpoint.usage_summary,
-            terminal_state=checkpoint.terminal_state.value
-            if hasattr(checkpoint.terminal_state, "value")
-            else str(checkpoint.terminal_state),
+            terminal_state=ts_val,
             target_reached=target_reached,
             requires_human_review=True,
             production_approved="NO",
+            # M11 self-describing fields
+            frozen_pool_size=len(checkpoint.frozen_pool),
+            attempted_candidate_ids=list(checkpoint.attempted_candidate_ids),
+            rejected_candidate_ids=rejected_cand_ids,
+            accepted_package_paths=accepted_pkg_paths,
+            stop_state_reason=stop_state_reason,
         )
 
         # Atomic file writing

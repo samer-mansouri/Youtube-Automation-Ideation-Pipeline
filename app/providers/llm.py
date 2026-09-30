@@ -30,7 +30,7 @@ from tenacity import (
 
 from app.config import Settings, get_settings
 from app.models.base import utc_now
-from app.models.coordinator import CoordinatorAction, CoordinatorActionType
+from app.models.coordinator import CoordinatorAction, CoordinatorActionType, CoordinatorProposal
 from app.models.diagnostics import UsageRecord
 from app.models.drafts import (
     ClaimDraft,
@@ -109,7 +109,28 @@ class LLMUnsupportedFeatureError(LLMError):
 
 def _is_transient_openai_error(exc: BaseException) -> bool:
     """Determine whether an exception represents a transient network/server failure eligible for retry."""
-    if isinstance(exc, (openai.RateLimitError, openai.InternalServerError, openai.APITimeoutError)):
+    if isinstance(exc, openai.RateLimitError):
+        err_str = str(exc).lower()
+        if hasattr(exc, "body") and isinstance(exc.body, dict):
+            body_err = exc.body.get("error", {})
+            if isinstance(body_err, dict) and body_err.get("code") in (
+                "insufficient_quota",
+                "quota_exceeded",
+            ):
+                return False
+        if any(
+            k in err_str
+            for k in (
+                "insufficient_quota",
+                "quota_exceeded",
+                "exceeded your current quota",
+                "billing",
+                "credit balance",
+            )
+        ):
+            return False
+        return True
+    if isinstance(exc, (openai.InternalServerError, openai.APITimeoutError)):
         return True
     if isinstance(exc, openai.APIConnectionError):
         return True
@@ -132,6 +153,10 @@ class LLMGatewayInterface(Protocol):
         temperature: float = 0.2,
     ) -> T:
         """Generate structured Pydantic output routed to the role's assigned model."""
+        ...
+
+    def get_usage_records(self, run_id: str | None = None) -> list[UsageRecord]:
+        """Return usage records filtered by run_id (or all if run_id is None)."""
         ...
 
 
@@ -247,6 +272,12 @@ class OpenAITextGateway:
                         cached_tokens=0,
                         total_calls=1,
                         estimated_cost_usd=0.0,
+                        is_cache_hit=True,
+                        cache_provenance={
+                            "cache_key": cache_key,
+                            "cache_identity": cache_identity,
+                        },
+                        run_id=run_id,
                     )
                     self.usage_records.append(hit_rec)
                     self.recorded_calls.append(
@@ -327,11 +358,29 @@ class OpenAITextGateway:
                 ) from exc
             raise LLMResponseValidationError(f"OpenAI rejected request: {err_msg}") from exc
         except Exception as exc:
-            is_uncertain = isinstance(exc, (openai.APITimeoutError, openai.APIConnectionError))
+            is_uncertain = isinstance(
+                exc, (openai.APITimeoutError, openai.APIConnectionError, TimeoutError)
+            )
             if reservation_id and self.budget_service:
                 self.budget_service.fail_reservation(
                     reservation_id, error_code=type(exc).__name__, is_uncertain=is_uncertain
                 )
+            if is_uncertain:
+                uncertain_rec = UsageRecord(
+                    provider="openai",
+                    model=effective_model,
+                    task_role=role_key,
+                    input_tokens=None,
+                    output_tokens=None,
+                    cached_tokens=None,
+                    total_calls=1,
+                    estimated_cost_usd=None,
+                    tokens_unknown_reason="DISPATCH_OUTCOME_UNKNOWN",
+                    cost_unknown_reason="DISPATCH_OUTCOME_UNKNOWN",
+                    run_id=run_id,
+                    request_id=reservation_id,
+                )
+                self.usage_records.append(uncertain_rec)
             raise LLMError(
                 f"OpenAI call failed for role '{role_key}' ({effective_model}): {exc}"
             ) from exc
@@ -363,8 +412,8 @@ class OpenAITextGateway:
 
         # 5. Extract normalized provider token metrics
         usage = completion.usage
-        input_tokens = getattr(usage, "prompt_tokens", 0) or 0
-        output_tokens = getattr(usage, "completion_tokens", 0) or 0
+        input_tokens = getattr(usage, "prompt_tokens", None)
+        output_tokens = getattr(usage, "completion_tokens", None)
         cached_tokens = 0
         prompt_details = getattr(usage, "prompt_tokens_details", None)
         if prompt_details is not None:
@@ -372,21 +421,33 @@ class OpenAITextGateway:
 
         # 6. Reconcile usage reservation and record metrics
         cost_usd = None
-        if self.budget_service:
-            cost_usd = self.budget_service.calculate_cost(
-                provider="openai",
-                model=effective_model,
-                input_tokens=input_tokens,
-                output_tokens=output_tokens,
-                cached_tokens=cached_tokens,
-            )
+        cost_reason = None
+        if input_tokens is not None and output_tokens is not None:
+            if self.budget_service:
+                cost_usd = self.budget_service.calculate_cost(
+                    provider="openai",
+                    model=effective_model,
+                    input_tokens=input_tokens,
+                    output_tokens=output_tokens,
+                    cached_tokens=cached_tokens,
+                )
+            else:
+                rates = {
+                    "gpt-4o-mini": (0.15 / 1_000_000, 0.60 / 1_000_000),
+                    "gpt-4o": (2.50 / 1_000_000, 10.00 / 1_000_000),
+                }
+                if effective_model in rates:
+                    in_rate, out_rate = rates[effective_model]
+                    cost_usd = round(
+                        max(0, input_tokens - cached_tokens) * in_rate
+                        + (cached_tokens * in_rate * 0.5)
+                        + output_tokens * out_rate,
+                        6,
+                    )
+                else:
+                    cost_reason = "UNCONFIGURED_PRICING"
         else:
-            rates = {
-                "gpt-4o-mini": (0.15 / 1_000_000, 0.60 / 1_000_000),
-                "gpt-4o": (2.50 / 1_000_000, 10.00 / 1_000_000),
-            }
-            in_rate, out_rate = rates.get(effective_model, (1.0 / 1_000_000, 3.0 / 1_000_000))
-            cost_usd = round(input_tokens * in_rate + output_tokens * out_rate, 6)
+            cost_reason = "PROVIDER_USAGE_OMITTED"
 
         live_rec = UsageRecord(
             provider="openai",
@@ -394,9 +455,16 @@ class OpenAITextGateway:
             task_role=role_key,
             input_tokens=input_tokens,
             output_tokens=output_tokens,
-            cached_tokens=cached_tokens,
+            cached_tokens=cached_tokens if input_tokens is not None else None,
             total_calls=1,
             estimated_cost_usd=cost_usd,
+            tokens_unknown_reason="PROVIDER_USAGE_OMITTED" if input_tokens is None else None,
+            cost_unknown_reason=cost_reason,
+            run_id=run_id,
+            request_id=reservation_id,
+            receipt_id=getattr(completion, "id", None)
+            if isinstance(getattr(completion, "id", None), str)
+            else None,
         )
         self.usage_records.append(live_rec)
         self.recorded_calls.append(
@@ -436,6 +504,12 @@ class OpenAITextGateway:
                 logger.warning("Failed to cache LLM response: %s", exc)
 
         return parsed_data
+
+    def get_usage_records(self, run_id: str | None = None) -> list[UsageRecord]:
+        """Return usage records filtered by run_id (or all if run_id is None)."""
+        if run_id is None:
+            return list(self.usage_records)
+        return [r for r in self.usage_records if r.run_id in (None, run_id)]
 
 
 class FixtureLLMProvider:
@@ -539,6 +613,8 @@ class FixtureLLMProvider:
             cached_tokens=0,
             total_calls=1,
             estimated_cost_usd=0.0,
+            run_id=run_id,
+            request_id=reservation_id,
         )
         self.usage_records.append(fixture_rec)
         self.recorded_calls.append(
@@ -547,6 +623,7 @@ class FixtureLLMProvider:
                 "task_role": role_key,
                 "model": effective_model,
                 "is_fixture": True,
+                "run_id": run_id,
             }
         )
 
@@ -592,15 +669,19 @@ class FixtureLLMProvider:
             topic_title = ""
             import re
 
-            m = re.search(
-                r"(?:candidate\s+topic|topic\s+title|candidate\s+title|topic\s+id|topic|candidate):\s*([^\n]+)",
-                user_prompt,
-                re.IGNORECASE,
-            )
-            if m:
-                val = m.group(1).strip()
-                if not val.lower().startswith("cand_") and not val.lower().startswith("proj_"):
-                    topic_title = val
+            m_topic = re.search(r"for topic ['\"]([^'\"]+)['\"]", user_prompt, re.IGNORECASE)
+            if m_topic:
+                topic_title = m_topic.group(1).strip()
+            else:
+                m = re.search(
+                    r"(?:candidate\s+topic|topic\s+title|candidate\s+title|topic\s+id|topic|candidate):\s*([^\n]+)",
+                    user_prompt,
+                    re.IGNORECASE,
+                )
+                if m:
+                    val = m.group(1).strip()
+                    if not val.lower().startswith("cand_") and not val.lower().startswith("proj_"):
+                        topic_title = val
             if not topic_title:
                 for line in user_prompt.splitlines():
                     clean_line = line.strip()
@@ -617,16 +698,71 @@ class FixtureLLMProvider:
         short_title = topic_title.split("#")[0].strip()
 
         if issubclass(response_model, ResearchSynthesisDraft):
-            excerpt_1 = (
-                "Transmission spectra reveals substantial moisture atmosphere."
-                if is_gliese
-                else "Breakthrough observational research and spectroscopic data confirm key physical signatures."
+            # Inspect user_prompt for structured source documents and passages
+            import re
+
+            doc_blocks = re.findall(
+                r'<source_document id="([^"]+)"[^>]*>([\s\S]*?)</source_document>', user_prompt
             )
-            excerpt_2 = (
-                "rocky super-Earth orbits an M-dwarf host star"
-                if is_gliese
-                else "Experimental analysis demonstrates physical scale signatures and verifiable mechanics."
-            )
+
+            if doc_blocks:
+                doc_id_1, doc_body_1 = doc_blocks[0]
+                doc_id_2, doc_body_2 = doc_blocks[1] if len(doc_blocks) > 1 else doc_blocks[0]
+
+                p1_matches = re.findall(
+                    r'<passage id="([^"]+)"(?: locator="([^"]*)")?>\s*([\s\S]*?)\s*</passage>',
+                    doc_body_1,
+                )
+                p2_matches = re.findall(
+                    r'<passage id="([^"]+)"(?: locator="([^"]*)")?>\s*([\s\S]*?)\s*</passage>',
+                    doc_body_2,
+                )
+
+                if p1_matches:
+                    p1_id, p1_loc, p1_text = p1_matches[0]
+                    p1_sentences = [
+                        s.strip()
+                        for s in re.split(r"[.\n]+", p1_text)
+                        if len(s.strip()) >= 15 and not s.strip().startswith("[TRUNCATION")
+                    ]
+                    excerpt_1 = p1_sentences[0] if p1_sentences else p1_text[:60].strip()
+                    loc_1 = p1_loc or "Section 1"
+                else:
+                    excerpt_1 = "Breakthrough observational research and spectroscopic data confirm key physical signatures."
+                    loc_1 = "Section 1"
+
+                if p2_matches:
+                    p2_id, p2_loc, p2_text = p2_matches[0]
+                    p2_sentences = [
+                        s.strip()
+                        for s in re.split(r"[.\n]+", p2_text)
+                        if len(s.strip()) >= 15 and not s.strip().startswith("[TRUNCATION")
+                    ]
+                    # If same doc, try second sentence
+                    if doc_id_1 == doc_id_2 and len(p2_sentences) > 1:
+                        excerpt_2 = p2_sentences[1]
+                    else:
+                        excerpt_2 = p2_sentences[0] if p2_sentences else p2_text[:60].strip()
+                    loc_2 = p2_loc or "Section 2"
+                else:
+                    excerpt_2 = "Experimental analysis demonstrates physical scale signatures and verifiable mechanics."
+                    loc_2 = "Section 2"
+            else:
+                doc_id_1 = "src_1"
+                doc_id_2 = "src_1"
+                loc_1 = "Paragraph 2"
+                loc_2 = "Paragraph 1"
+                excerpt_1 = (
+                    "Transmission spectra reveals substantial moisture atmosphere."
+                    if is_gliese
+                    else "Breakthrough observational research and spectroscopic data confirm key physical signatures."
+                )
+                excerpt_2 = (
+                    "rocky super-Earth orbits an M-dwarf host star"
+                    if is_gliese
+                    else "Experimental analysis demonstrates physical scale signatures and verifiable mechanics."
+                )
+
             qual_1 = (
                 "Host star stellar flares could contribute to unconstrained spectral contamination."
                 if is_gliese
@@ -638,9 +774,9 @@ class FixtureLLMProvider:
                     claim_text=f"{topic_title}: transmission spectroscopy confirms high-temperature atmospheric water vapor and physical scale signatures.",
                     evidence_references=[
                         EvidenceReferenceDraft(
-                            source_document_id="src_1",
+                            source_document_id=doc_id_1,
                             exact_excerpt=excerpt_1,
-                            locator="Paragraph 2",
+                            locator=loc_1,
                         )
                     ],
                     status="supported",
@@ -653,9 +789,9 @@ class FixtureLLMProvider:
                         claim_text=f"{topic_title} is a major scientific advancement demonstrating physical scale signatures.",
                         evidence_references=[
                             EvidenceReferenceDraft(
-                                source_document_id="src_1",
+                                source_document_id=doc_id_2,
                                 exact_excerpt=excerpt_2,
-                                locator="Paragraph 1",
+                                locator=loc_2,
                             )
                         ],
                         status="supported",
@@ -681,6 +817,26 @@ class FixtureLLMProvider:
             )
 
         if issubclass(response_model, HookGenerationDraft):
+            import re
+
+            extracted_claim_ids = []
+            m_central = re.findall(r"Central Claim \(([^)]+)\)", user_prompt)
+            if m_central:
+                extracted_claim_ids.extend(m_central)
+            m_bullets = re.findall(r"-\s*\[([a-zA-Z0-9_\-]+)\]", user_prompt)
+            if m_bullets:
+                extracted_claim_ids.extend(m_bullets)
+            m_bracket_id = re.findall(r"\[ID:\s*([^\]]+)\]", user_prompt)
+            if m_bracket_id:
+                extracted_claim_ids.extend(m_bracket_id)
+
+            extracted_claim_ids = list(dict.fromkeys(extracted_claim_ids))
+            if not extracted_claim_ids:
+                extracted_claim_ids = ["claim_1", "claim_2"]
+            prim_cid = extracted_claim_ids[0]
+            sec_cid = extracted_claim_ids[1] if len(extracted_claim_ids) > 1 else prim_cid
+            c_refs_both = list(dict.fromkeys([prim_cid, sec_cid]))
+
             return response_model(
                 hooks=[
                     HookCandidateDraft(
@@ -690,7 +846,7 @@ class FixtureLLMProvider:
                         curiosity_gap="Why would this high temperature system hold onto volatile signatures without boiling away?",
                         promised_payoff=f"Explains how {short_title} creates high-temperature atmospheric moisture signatures.",
                         opening_visual_concept=f"Shimmering planetary rim for {short_title} backlit by a flare star.",
-                        claim_references=["claim_1", "claim_2"],
+                        claim_references=c_refs_both,
                         qualification="Stellar flares on the host star could mimic or contaminate atmospheric water signals.",
                     ),
                     HookCandidateDraft(
@@ -700,7 +856,7 @@ class FixtureLLMProvider:
                         curiosity_gap="How can a planetary atmosphere survive orbiting in extreme stellar proximity?",
                         promised_payoff="Reveals how planetary gravity fights ferocious stellar winds to retain heavy vapor.",
                         opening_visual_concept="Molten volcanic plains trembling under a massive low-hanging red dwarf sun.",
-                        claim_references=["claim_2"],
+                        claim_references=[sec_cid],
                         qualification=None,
                     ),
                     HookCandidateDraft(
@@ -710,7 +866,7 @@ class FixtureLLMProvider:
                         curiosity_gap="How did modern telescopes spot water on a world hot enough to melt lead?",
                         promised_payoff="Demonstrates precision infrared transmission spectroscopy isolating molecular absorption lines.",
                         opening_visual_concept="Golden hexagonal mirror array reflecting starlight split into absorption spectra bands.",
-                        claim_references=["claim_1"],
+                        claim_references=[prim_cid],
                         qualification="Requires follow-up high-contrast imaging to definitively rule out stellar spot contamination.",
                     ),
                     HookCandidateDraft(
@@ -720,7 +876,7 @@ class FixtureLLMProvider:
                         curiosity_gap="What happens to volatile chemistry on a super-Earth with immense surface gravity?",
                         promised_payoff="Shows how super-Earth density and high temperatures change atmospheric chemistry.",
                         opening_visual_concept="Split-screen size comparison between blue Earth and violent orange super-Earth.",
-                        claim_references=["claim_1", "claim_2"],
+                        claim_references=c_refs_both,
                         qualification=None,
                     ),
                     HookCandidateDraft(
@@ -730,7 +886,7 @@ class FixtureLLMProvider:
                         curiosity_gap="How can human technology isolate minute chemical traces across interstellar space?",
                         promised_payoff="Details the engineering feat of advanced spectrographs.",
                         opening_visual_concept="Microscopic optical diffraction grating filtering photons against deep cosmic blackness.",
-                        claim_references=["claim_1"],
+                        claim_references=[prim_cid],
                         qualification="Spectral signal could originate from cool starspots rather than true planetary atmosphere.",
                     ),
                 ]
@@ -808,158 +964,375 @@ class FixtureLLMProvider:
             )
 
         if issubclass(response_model, ScriptGenerationDraft):
+            import re
+
+            # Extract allowed claim IDs from user prompt
+            allowed_claim_ids = ["claim_1", "claim_2"]
+            cid_match = re.search(r"Allowed Claim IDs:\s*\[(.*?)\]", user_prompt)
+            if cid_match:
+                extracted = [
+                    c.strip()
+                    for c in cid_match.group(1).split(",")
+                    if c.strip() and c.strip().lower() != "none"
+                ]
+                if extracted:
+                    allowed_claim_ids = extracted
+
+            claim_a = allowed_claim_ids[0]
+            claim_b = allowed_claim_ids[1] if len(allowed_claim_ids) > 1 else allowed_claim_ids[0]
+
+            # Extract Primary Approved Opening Hook
+            primary_hook_id = "hook_1"
+            primary_hook_text = (
+                "This super-Earth is hotter than an oven, yet its sky is loaded with water."
+                if is_gliese
+                else f"Breakthrough research on {short_title} reveals an unexpected physical mechanism."
+            )
+            hook_match = re.search(
+                r"Primary Approved Opening Hook:\s*\[(.*?)\]\s*\"(.*?)\"", user_prompt, re.DOTALL
+            )
+            if hook_match:
+                primary_hook_id = hook_match.group(1).strip()
+                primary_hook_text = hook_match.group(2).strip()
+
+            # Extract Alternative Approved Hooks
+            alt_hooks: list[tuple[str, str]] = []
+            alt_section = re.search(
+                r"Alternative Approved Hooks.*?:\s*\n(.*?)(?=\n\n|\Z)", user_prompt, re.DOTALL
+            )
+            if alt_section:
+                for line in alt_section.group(1).strip().splitlines():
+                    alt_m = re.match(r"-\s*\[(.*?)\]\s*\"(.*?)\"", line.strip())
+                    if alt_m:
+                        alt_hooks.append((alt_m.group(1).strip(), alt_m.group(2).strip()))
+
+            v2_hook_id = alt_hooks[0][0] if alt_hooks else primary_hook_id
+            v2_hook_text = alt_hooks[0][1] if alt_hooks else primary_hook_text
+
+            # Parse claim text map from user prompt
+            claim_text_map: dict[str, str] = {}
+            for cm in re.finditer(r"-\s*\[([a-zA-Z0-9_\-]+)\]\s*([^\n]+)", user_prompt):
+                cid = cm.group(1).strip()
+                raw_c = cm.group(2).strip()
+                clean_c = re.sub(r"\s*\(Caution:.*?\)\s*$", "", raw_c).strip()
+                claim_text_map[cid] = clean_c
+
+            claim_a_text = claim_text_map.get(claim_a, f"physical behavior of {short_title}")
+            claim_b_text = claim_text_map.get(claim_b, f"scale observations of {short_title}")
+
+            meaningful_a = [
+                w.lower()
+                for w in re.findall(r"[a-zA-Z]{4,}", claim_a_text)
+                if w.lower()
+                not in {
+                    "about",
+                    "above",
+                    "after",
+                    "again",
+                    "against",
+                    "almost",
+                    "along",
+                    "already",
+                    "also",
+                    "although",
+                    "always",
+                    "among",
+                    "another",
+                    "around",
+                    "because",
+                    "been",
+                    "before",
+                    "being",
+                    "between",
+                    "both",
+                    "could",
+                    "does",
+                    "doing",
+                    "down",
+                    "during",
+                    "each",
+                    "early",
+                    "even",
+                    "every",
+                    "first",
+                    "from",
+                    "further",
+                    "have",
+                    "having",
+                    "here",
+                    "into",
+                    "just",
+                    "like",
+                    "more",
+                    "most",
+                    "much",
+                    "must",
+                    "only",
+                    "other",
+                    "over",
+                    "same",
+                    "some",
+                    "such",
+                    "than",
+                    "that",
+                    "their",
+                    "them",
+                    "then",
+                    "there",
+                    "these",
+                    "they",
+                    "this",
+                    "those",
+                    "through",
+                    "under",
+                    "until",
+                    "very",
+                    "were",
+                    "what",
+                    "when",
+                    "where",
+                    "which",
+                    "while",
+                    "will",
+                    "with",
+                    "would",
+                }
+            ]
+            term_a = meaningful_a[0] if meaningful_a else "physical"
+
+            meaningful_b = [
+                w.lower()
+                for w in re.findall(r"[a-zA-Z]{4,}", claim_b_text)
+                if w.lower()
+                not in {
+                    "about",
+                    "above",
+                    "after",
+                    "again",
+                    "against",
+                    "almost",
+                    "along",
+                    "already",
+                    "also",
+                    "although",
+                    "always",
+                    "among",
+                    "another",
+                    "around",
+                    "because",
+                    "been",
+                    "before",
+                    "being",
+                    "between",
+                    "both",
+                    "could",
+                    "does",
+                    "doing",
+                    "down",
+                    "during",
+                    "each",
+                    "early",
+                    "even",
+                    "every",
+                    "first",
+                    "from",
+                    "further",
+                    "have",
+                    "having",
+                    "here",
+                    "into",
+                    "just",
+                    "like",
+                    "more",
+                    "most",
+                    "much",
+                    "must",
+                    "only",
+                    "other",
+                    "over",
+                    "same",
+                    "some",
+                    "such",
+                    "than",
+                    "that",
+                    "their",
+                    "them",
+                    "then",
+                    "there",
+                    "these",
+                    "they",
+                    "this",
+                    "those",
+                    "through",
+                    "under",
+                    "until",
+                    "very",
+                    "were",
+                    "what",
+                    "when",
+                    "where",
+                    "which",
+                    "while",
+                    "will",
+                    "with",
+                    "would",
+                }
+            ]
+            term_b = meaningful_b[0] if meaningful_b else "laboratory"
+
             if is_gliese:
                 return response_model(
                     variants=[
                         ScriptVariantDraft(
                             id="variant_1",
-                            narrative_angle="mind-bending mechanism",
-                            selected_hook_id="hook_1",
+                            narrative_angle="physical mechanism inquiry",
+                            selected_hook_id=primary_hook_id,
                             beats=[
                                 ScriptBeatDraft(
                                     beat_id="beat_1",
                                     narrative_role="hook",
-                                    exact_narration="This super-Earth is hotter than an oven, yet its sky is loaded with water.",
-                                    claim_references=["claim_1", "claim_2"],
+                                    exact_narration=primary_hook_text,
+                                    claim_references=[claim_a, claim_b],
                                 ),
                                 ScriptBeatDraft(
                                     beat_id="beat_2",
                                     narrative_role="setup",
                                     exact_narration="Twenty-six light years away, astronomers measured Gliese 486 b baking at 430 degrees Celsius.",
-                                    claim_references=["claim_2"],
+                                    claim_references=[claim_b],
                                 ),
                                 ScriptBeatDraft(
                                     beat_id="beat_3",
                                     narrative_role="escalation",
-                                    exact_narration="At that searing temperature liquid oceans vaporize instantly, yet Webb's spectrographs caught high-temperature steam signals.",
-                                    claim_references=["claim_1"],
+                                    exact_narration="At that searing temperature volatile liquids vaporize rapidly, yet spectrographs caught distinct atmospheric steam signals.",
+                                    claim_references=[claim_a],
                                 ),
                                 ScriptBeatDraft(
                                     beat_id="beat_4",
                                     narrative_role="payoff",
                                     exact_narration="The secret is atmospheric pressure: massive super-Earth gravity holds dense gas, trapping superheated steam within.",
-                                    claim_references=["claim_1", "claim_2"],
+                                    claim_references=[claim_a, claim_b],
                                 ),
                                 ScriptBeatDraft(
                                     beat_id="beat_5",
                                     narrative_role="resolution",
-                                    exact_narration="Unless host starspots contaminated the signal, this boiling world proves atmospheres can endure cosmic infernos.",
-                                    claim_references=["claim_1"],
+                                    exact_narration="Unless host starspots contaminated the signal, this boiling world proves atmospheres can persist in extreme environments.",
+                                    claim_references=[claim_a],
                                 ),
                             ],
                         ),
                         ScriptVariantDraft(
                             id="variant_2",
-                            narrative_angle="engineering precision",
-                            selected_hook_id="hook_1",
+                            narrative_angle="comparative scale and engineering limit",
+                            selected_hook_id=v2_hook_id,
                             beats=[
                                 ScriptBeatDraft(
                                     beat_id="beat_1",
                                     narrative_role="hook",
-                                    exact_narration="This super-Earth is hotter than an oven, yet its sky is loaded with water.",
-                                    claim_references=["claim_1", "claim_2"],
+                                    exact_narration=v2_hook_text,
+                                    claim_references=[claim_a, claim_b],
                                 ),
                                 ScriptBeatDraft(
                                     beat_id="beat_2",
                                     narrative_role="setup",
-                                    exact_narration="Twenty-six light years away, high-precision instruments targeted Gliese 486 b.",
-                                    claim_references=["claim_2"],
+                                    exact_narration="Twenty-six light years away, high-precision instruments targeted Gliese 486 b across multiple transit observations.",
+                                    claim_references=[claim_b],
                                 ),
                                 ScriptBeatDraft(
                                     beat_id="beat_3",
                                     narrative_role="escalation",
-                                    exact_narration="At that searing temperature, spectrographs detected high-temperature water vapor signatures.",
-                                    claim_references=["claim_1"],
+                                    exact_narration="At that extreme thermal boundary, spectrographs pushed signal thresholds to detect high-temperature water vapor signatures.",
+                                    claim_references=[claim_a],
                                 ),
                                 ScriptBeatDraft(
                                     beat_id="beat_4",
                                     narrative_role="payoff",
-                                    exact_narration="Massive atmospheric pressure holds dense gas against solar winds on this super-Earth.",
-                                    claim_references=["claim_1", "claim_2"],
+                                    exact_narration="Massive atmospheric pressure holds dense gas against stellar radiation on this compact super-Earth.",
+                                    claim_references=[claim_a, claim_b],
                                 ),
                                 ScriptBeatDraft(
                                     beat_id="beat_5",
                                     narrative_role="resolution",
-                                    exact_narration="This extraordinary finding demonstrates how planetary atmospheres endure stellar radiation.",
-                                    claim_references=["claim_1"],
+                                    exact_narration="These measurements demonstrate the precise engineering limits required to confirm atmospheres around boiling rocky worlds.",
+                                    claim_references=[claim_a],
                                 ),
                             ],
                         ),
                     ]
                 )
+
             return response_model(
                 variants=[
                     ScriptVariantDraft(
                         id="variant_1",
-                        narrative_angle="mind-bending mechanism",
-                        selected_hook_id="hook_1",
+                        narrative_angle="physical mechanism inquiry",
+                        selected_hook_id=primary_hook_id,
                         beats=[
                             ScriptBeatDraft(
                                 beat_id="beat_1",
                                 narrative_role="hook",
-                                exact_narration=f"Breakthrough research on {short_title} reveals an unexpected physical mechanism.",
-                                claim_references=["claim_1", "claim_2"],
+                                exact_narration=primary_hook_text,
+                                claim_references=[claim_a, claim_b],
                             ),
                             ScriptBeatDraft(
                                 beat_id="beat_2",
                                 narrative_role="setup",
-                                exact_narration="Twenty-six light years away, scientists studying this advanced system confirmed physical scale signatures under extreme laboratory conditions.",
-                                claim_references=["claim_2"],
+                                exact_narration=f"Across deep space, astronomers studying these phenomena observed subtle physical {term_b} signatures operating under extreme laboratory conditions.",
+                                claim_references=[claim_b],
                             ),
                             ScriptBeatDraft(
                                 beat_id="beat_3",
                                 narrative_role="escalation",
-                                exact_narration="At high temperatures liquid states vaporize, yet detailed measurements reveal verified physical mechanisms operating at sub-nanometer resolution.",
-                                claim_references=["claim_1"],
+                                exact_narration=f"Under standard physical assumptions volatile states disperse rapidly, yet detailed measurements isolate unexpected {term_a} signatures.",
+                                claim_references=[claim_a],
                             ),
                             ScriptBeatDraft(
                                 beat_id="beat_4",
                                 narrative_role="payoff",
-                                exact_narration="The secret behind this discovery lies in high-temperature atmospheric vapor retention and phase stability under pressure.",
-                                claim_references=["claim_1"],
+                                exact_narration="The underlying physical mechanism relies on phase stability and robust structural confinement under severe gravitational pressure.",
+                                claim_references=[claim_a, claim_b],
                             ),
                             ScriptBeatDraft(
                                 beat_id="beat_5",
                                 narrative_role="resolution",
-                                exact_narration="Unless host starspots contaminated the signal, this landmark observation confirms how complex physical systems endure extreme cosmic environments.",
-                                claim_references=["claim_1"],
+                                exact_narration="Unless unresolved stellar activity contaminated the signal, this landmark observation confirms how complex physical systems endure cosmic environments.",
+                                claim_references=[claim_a],
                             ),
                         ],
                     ),
                     ScriptVariantDraft(
                         id="variant_2",
-                        narrative_angle="engineering precision",
-                        selected_hook_id="hook_1",
+                        narrative_angle="comparative scale and engineering limit",
+                        selected_hook_id=v2_hook_id,
                         beats=[
                             ScriptBeatDraft(
                                 beat_id="beat_1",
                                 narrative_role="hook",
-                                exact_narration=f"Breakthrough research on {short_title} reveals an unexpected physical mechanism.",
-                                claim_references=["claim_1", "claim_2"],
+                                exact_narration=v2_hook_text,
+                                claim_references=[claim_a, claim_b],
                             ),
                             ScriptBeatDraft(
                                 beat_id="beat_2",
                                 narrative_role="setup",
-                                exact_narration="Twenty-six light years away, scientists studying this advanced system confirmed physical scale signatures under extreme laboratory conditions.",
-                                claim_references=["claim_2"],
+                                exact_narration=f"Deploying extreme sensitivity instruments, researchers observed these phenomena to isolate fine scale {term_b} signals from background noise across operational trials.",
+                                claim_references=[claim_b],
                             ),
                             ScriptBeatDraft(
                                 beat_id="beat_3",
                                 narrative_role="escalation",
-                                exact_narration="At high temperatures liquid states vaporize, yet detailed measurements reveal verified physical mechanisms operating at sub-nanometer resolution.",
-                                claim_references=["claim_1"],
+                                exact_narration=f"At detector signal limits, multi-instrument calibration isolated key empirical data directly confirming {term_a} signatures under high precision.",
+                                claim_references=[claim_a],
                             ),
                             ScriptBeatDraft(
                                 beat_id="beat_4",
                                 narrative_role="payoff",
-                                exact_narration="High-precision instruments verify how dense gas holds stability under severe environmental radiation and high-temperature pressure.",
-                                claim_references=["claim_1"],
+                                exact_narration="Cross-instrument spectroscopy isolated the true physical boundary, separating genuine transmission from instrumental artifacts.",
+                                claim_references=[claim_a, claim_b],
                             ),
                             ScriptBeatDraft(
                                 beat_id="beat_5",
                                 narrative_role="resolution",
-                                exact_narration="Unless host starspots contaminated the signal, this landmark observation confirms how complex physical systems endure extreme cosmic environments.",
-                                claim_references=["claim_1"],
+                                exact_narration="These rigorous measurements establish the engineering precision necessary to verify physical phenomena at extreme cosmic scales.",
+                                claim_references=[claim_a],
                             ),
                         ],
                     ),
@@ -967,6 +1340,146 @@ class FixtureLLMProvider:
             )
 
         if issubclass(response_model, ScriptSelectionDraft):
+            import re
+
+            pattern = re.compile(
+                r"---\s*(Option\s+[A-Za-z0-9_]+|variant_\d+|draft_\w+)(?:\s*\((?:Narrative Angle:\s*)?([^)]*)\))?\s*---([\s\S]*?)(?=(?:---\s*(?:Option|variant_|draft_)|</untrusted_draft_content>|\Z))",
+                re.IGNORECASE,
+            )
+            matches = list(pattern.finditer(user_prompt))
+
+            if matches:
+                evaluations_list = []
+                overclaim_phrases = (
+                    "rewrites all of physics",
+                    "rewrites known physics",
+                    "rewrite all of physics",
+                    "breaks all known physics",
+                    "breaks the laws of physics",
+                    "breaks known physics",
+                    "impossible object",
+                    "scientists are terrified",
+                    "alien oceans exist",
+                    "proves alien life",
+                    "confirming life has evolved",
+                    "simulation proves",
+                    "10,000 times hotter",
+                )
+                jargon_cues = (
+                    "metallicity index",
+                    "bolometric transit depth",
+                    "stellar plage contamination",
+                )
+                vague_cues = (
+                    "changes everything we know",
+                    "unlocks cosmic secrets",
+                    "new era of discovery",
+                    "endless mysteries",
+                )
+
+                for m in matches:
+                    raw_id = m.group(1).strip()
+                    angle = (m.group(2) or "").strip()
+                    body = m.group(3).strip()
+                    body_lower = body.lower()
+
+                    flow = 91.0
+                    factual = 94.0
+                    pacing = 90.0
+                    payoff = 92.0
+                    critique_points = []
+
+                    found_overclaims = [p for p in overclaim_phrases if p in body_lower]
+                    if found_overclaims:
+                        factual = 35.0
+                        critique_points.append(
+                            f"Contains unscientific overclaim: '{found_overclaims[0]}'."
+                        )
+
+                    found_jargon = [j for j in jargon_cues if j in body_lower]
+                    if found_jargon:
+                        flow = 55.0
+                        pacing = 60.0
+                        critique_points.append(
+                            f"Dense unexplained jargon: '{found_jargon[0]}' obscures physical mechanics."
+                        )
+
+                    found_vague = [v for v in vague_cues if v in body_lower]
+                    if found_vague:
+                        payoff = 58.0
+                        critique_points.append(
+                            f"Cliché payoff ('{found_vague[0]}') fails to deliver scientific resolution."
+                        )
+
+                    if not found_overclaims and not found_jargon:
+                        if any(k in angle.lower() for k in ("mystery", "question", "mechanism")):
+                            flow = 93.0
+                            factual = 95.0
+                            pacing = 92.0
+                            payoff = 94.0
+                            critique_points.append(
+                                "Engaging narrative scaffolding clearly develops core scientific question."
+                            )
+                        elif any(k in angle.lower() for k in ("tension", "dramatic")):
+                            flow = 90.0
+                            factual = 93.0
+                            pacing = 91.0
+                            payoff = 91.0
+                            critique_points.append(
+                                "Strong dramatic tension around observational stakes."
+                            )
+                        else:
+                            critique_points.append(
+                                "Solid technical narration adhering to verified claims."
+                            )
+
+                    comp = round(0.30 * factual + 0.30 * pacing + 0.25 * payoff + 0.15 * flow, 1)
+                    critique_text = (
+                        " ".join(critique_points)
+                        or "Adheres to research brief and editorial guidelines."
+                    )
+
+                    evaluations_list.append(
+                        ScriptVariantEvaluationDraft(
+                            variant_id=raw_id,
+                            narrative_flow_score=flow,
+                            factual_integration_score=factual,
+                            pacing_score=pacing,
+                            payoff_delivery_score=payoff,
+                            composite_score=comp,
+                            critique=critique_text,
+                        )
+                    )
+
+                max_score = max(e.composite_score for e in evaluations_list)
+                min_score = min(e.composite_score for e in evaluations_list)
+                top_evals = [e for e in evaluations_list if e.composite_score == max_score]
+
+                all_failed = all(e.factual_integration_score < 50.0 for e in evaluations_list)
+                is_explicit_neither = "neither acceptable" in user_prompt.lower() or all_failed
+
+                if is_explicit_neither:
+                    return response_model(
+                        evaluations=evaluations_list,
+                        chosen_variant_id="neither",
+                        selection_reason="Neither candidate option satisfies scientific fidelity constraints.",
+                        is_tie=False,
+                    )
+
+                is_tie = len(top_evals) > 1 and max_score == min_score
+                winner = top_evals[0]
+
+                return response_model(
+                    evaluations=evaluations_list,
+                    chosen_variant_id=winner.variant_id,
+                    selection_reason=(
+                        f"Both options tied at composite {max_score}."
+                        if is_tie
+                        else f"{winner.variant_id} delivers the strongest emotional payoff and clearest explanation of physical mechanisms."
+                    ),
+                    is_tie=is_tie,
+                )
+
             return response_model(
                 evaluations=[
                     ScriptVariantEvaluationDraft(
@@ -990,6 +1503,7 @@ class FixtureLLMProvider:
                 ],
                 chosen_variant_id="variant_1",
                 selection_reason="Variant 1 delivers the strongest emotional payoff and clearest explanation of physical mechanisms.",
+                is_tie=False,
             )
 
         if issubclass(response_model, StoryboardDraft):
@@ -1130,6 +1644,21 @@ class FixtureLLMProvider:
                     ],
                 )
 
+            first_word = short_title.split()[0]
+            narr_m = re.search(r'Script Narration[^\n]*:\s*\n"([^"]+)"', user_prompt)
+            narration_text = narr_m.group(1).strip() if narr_m else ""
+            first_sentence = narration_text.split(".")[0].strip() if narration_text else ""
+            words_in_first = first_sentence.rstrip(".!?").split()
+            if len(words_in_first) >= 7:
+                s1_trigger = " ".join(words_in_first[:4])
+                s2_trigger = " ".join(words_in_first[-4:])
+            elif len(words_in_first) >= 4:
+                s1_trigger = " ".join(words_in_first[:3])
+                s2_trigger = " ".join(words_in_first[3:])
+            else:
+                s1_trigger = f"Breakthrough research on {first_word}"
+                s2_trigger = "reveals an unexpected physical mechanism"
+
             return response_model(
                 style_guide=VisualStyleGuideDraft(
                     subject_design=f"{short_title} depicted with sharp scientific detail and photorealistic physical rendering",
@@ -1142,7 +1671,7 @@ class FixtureLLMProvider:
                 scenes=[
                     SceneDraftItem(
                         scene_id=1,
-                        spoken_phrase_trigger=f"Breakthrough research on {short_title}",
+                        spoken_phrase_trigger=s1_trigger,
                         visual_role="establishing",
                         focus_point="center",
                         image_prompt=f"Cinematic extreme wide shot, establishing visualization of {short_title}, vertical 9:16, clean composition for captions, photorealistic 8k render.",
@@ -1156,7 +1685,7 @@ class FixtureLLMProvider:
                     ),
                     SceneDraftItem(
                         scene_id=2,
-                        spoken_phrase_trigger="reveals an unexpected physical mechanism",
+                        spoken_phrase_trigger=s2_trigger,
                         visual_role="detail",
                         focus_point="top",
                         image_prompt=f"Cinematic close-up of internal physical reaction for {short_title}, vertical 9:16, clean composition.",
@@ -1170,7 +1699,7 @@ class FixtureLLMProvider:
                     ),
                     SceneDraftItem(
                         scene_id=3,
-                        spoken_phrase_trigger="Twenty-six light years away",
+                        spoken_phrase_trigger="Across deep space, astronomers studying",
                         visual_role="scale_comparison",
                         focus_point="center",
                         image_prompt=f"Interstellar perspective showing cosmic origin of {short_title}, vertical 9:16.",
@@ -1183,7 +1712,7 @@ class FixtureLLMProvider:
                     ),
                     SceneDraftItem(
                         scene_id=4,
-                        spoken_phrase_trigger="scientists studying this advanced system",
+                        spoken_phrase_trigger="operating under extreme laboratory conditions",
                         visual_role="process",
                         focus_point="center",
                         image_prompt=f"Cinematic medium shot of research instrumentation tracking {short_title}, vertical 9:16, high contrast.",
@@ -1197,7 +1726,7 @@ class FixtureLLMProvider:
                     ),
                     SceneDraftItem(
                         scene_id=5,
-                        spoken_phrase_trigger="At high temperatures liquid states",
+                        spoken_phrase_trigger="Under standard physical assumptions volatile",
                         visual_role="action_mechanism",
                         focus_point="center",
                         image_prompt=f"Cinematic macro detail of thermal phase changes in {short_title}, vertical 9:16.",
@@ -1210,7 +1739,7 @@ class FixtureLLMProvider:
                     ),
                     SceneDraftItem(
                         scene_id=6,
-                        spoken_phrase_trigger="detailed measurements reveal verified",
+                        spoken_phrase_trigger="yet detailed measurements isolate unexpected",
                         visual_role="action_mechanism",
                         focus_point="center",
                         image_prompt=f"Cinematic macro detail of instrumentation recording data on {short_title}, vertical 9:16.",
@@ -1223,7 +1752,7 @@ class FixtureLLMProvider:
                     ),
                     SceneDraftItem(
                         scene_id=7,
-                        spoken_phrase_trigger="The secret behind this discovery",
+                        spoken_phrase_trigger="The underlying physical mechanism relies",
                         visual_role="payoff",
                         focus_point="center",
                         image_prompt=f"Cinematic hero shot demonstrating key breakthrough mechanism of {short_title}, vertical 9:16, dramatic lighting.",
@@ -1237,7 +1766,7 @@ class FixtureLLMProvider:
                     ),
                     SceneDraftItem(
                         scene_id=8,
-                        spoken_phrase_trigger="Unless host starspots contaminated",
+                        spoken_phrase_trigger="Unless unresolved stellar activity contaminated",
                         visual_role="outro",
                         focus_point="center",
                         image_prompt=f"Cinematic parting view of {short_title} experiment drifting into deep space shadow, vertical 9:16, lingering awe.",
@@ -1283,70 +1812,277 @@ class FixtureLLMProvider:
             )
 
         if issubclass(response_model, QualityAuditDraft):
+            prompt_lower = user_prompt.lower()
+
+            overclaim_detected = any(
+                p in prompt_lower
+                for p in (
+                    "rewrites all of physics",
+                    "breaks all known physics",
+                    "impossible object",
+                    "alien oceans exist",
+                    "proves alien life",
+                    "confirming life has evolved",
+                    "simulation proves",
+                    "10,000 times hotter",
+                    "rewrites",
+                    "alien vegetation",
+                    "confirmed alien",
+                )
+            )
+            jargon_detected = any(
+                p in prompt_lower
+                for p in (
+                    "metallicity index",
+                    "bolometric transit depth",
+                    "stellar plage contamination",
+                )
+            )
+            generic_payoff_detected = any(
+                p in prompt_lower
+                for p in (
+                    "changes everything we know",
+                    "unlocks cosmic secrets",
+                    "new era of discovery",
+                )
+            )
+            misleading_scene_detected = any(
+                p in prompt_lower
+                for p in (
+                    "lush green alien oceans",
+                    "twin moons",
+                    "blue skies and twin moons",
+                )
+            )
+            unsupported_hook_detected = any(
+                p in prompt_lower
+                for p in (
+                    "10,000 times hotter",
+                    "scientists are terrified",
+                )
+            )
+
+            hook_score = 50.0 if unsupported_hook_detected else 94.0
+            hook_exp = (
+                "Opening hook relies on unverified hyperbole or cliché tropes."
+                if unsupported_hook_detected
+                else "Immediate, visceral contrast in simple global English."
+            )
+
+            mech_score = 48.0 if jargon_detected else 92.0
+            mech_exp = (
+                "Mechanism obscured by dense unexplained academic jargon."
+                if jargon_detected
+                else "Clean explanation of atmospheric pressure and volatile retention."
+            )
+
+            readability_score = 52.0 if jargon_detected else 95.0
+            readability_exp = (
+                "Spoken phrasing inaccessible to global English learners without explanation."
+                if jargon_detected
+                else "Short spoken sentences accessible to worldwide audience."
+            )
+
+            payoff_score = 55.0 if generic_payoff_detected else 91.0
+            payoff_exp = (
+                "Payoff is generic and vague, failing to resolve the core scientific question."
+                if generic_payoff_detected
+                else "Delivers on the promised explanation without overclaiming."
+            )
+
+            vis_score = 42.0 if misleading_scene_detected else 90.0
+            vis_exp = (
+                "Visual prompt depicts physically impossible or ungrounded environment."
+                if misleading_scene_detected
+                else "Concrete scenes with clear focal points for vertical 9:16 viewing."
+            )
+
+            sci_score = 35.0 if overclaim_detected else 94.0
+            sci_exp = (
+                "Violates scientific fidelity by presenting sensationalized overclaims without required caveats."
+                if overclaim_detected
+                else "Strictly respects starspot uncertainty and accurate exoplanet parameters."
+            )
+
+            criterion_scores = [
+                QualityCriterionDraft(
+                    criterion_name="hook_clarity",
+                    score=hook_score,
+                    explanation=hook_exp,
+                ),
+                QualityCriterionDraft(
+                    criterion_name="curiosity",
+                    score=65.0 if generic_payoff_detected else 95.0,
+                    explanation="Powerful gap between scorching temperature and water vapor presence.",
+                ),
+                QualityCriterionDraft(
+                    criterion_name="mechanism_clarity",
+                    score=mech_score,
+                    explanation=mech_exp,
+                ),
+                QualityCriterionDraft(
+                    criterion_name="narrative_progression",
+                    score=65.0 if overclaim_detected else 93.0,
+                    explanation="Seamless 5-beat progression from hook to satisfying resolution.",
+                ),
+                QualityCriterionDraft(
+                    criterion_name="payoff",
+                    score=payoff_score,
+                    explanation=payoff_exp,
+                ),
+                QualityCriterionDraft(
+                    criterion_name="global_english_readability",
+                    score=readability_score,
+                    explanation=readability_exp,
+                ),
+                QualityCriterionDraft(
+                    criterion_name="visual_feasibility",
+                    score=vis_score,
+                    explanation=vis_exp,
+                ),
+                QualityCriterionDraft(
+                    criterion_name="originality",
+                    score=58.0 if (overclaim_detected or generic_payoff_detected) else 89.0,
+                    explanation="Fresh angle avoiding generic science video tropes.",
+                ),
+                QualityCriterionDraft(
+                    criterion_name="scientific_fidelity",
+                    score=sci_score,
+                    explanation=sci_exp,
+                ),
+            ]
+
+            overall_score = round(sum(c.score for c in criterion_scores) / len(criterion_scores), 1)
+            passed = overall_score >= 80.0 and all(c.score >= 50.0 for c in criterion_scores)
+
             return response_model(
-                overall_score=92.5,
-                criterion_scores=[
-                    QualityCriterionDraft(
-                        criterion_name="hook_clarity",
-                        score=94.0,
-                        explanation="Immediate, visceral contrast in simple global English.",
-                    ),
-                    QualityCriterionDraft(
-                        criterion_name="curiosity",
-                        score=95.0,
-                        explanation="Powerful gap between scorching temperature and water vapor presence.",
-                    ),
-                    QualityCriterionDraft(
-                        criterion_name="mechanism_clarity",
-                        score=92.0,
-                        explanation="Clean explanation of atmospheric pressure and volatile retention.",
-                    ),
-                    QualityCriterionDraft(
-                        criterion_name="narrative_progression",
-                        score=93.0,
-                        explanation="Seamless 5-beat progression from hook to satisfying resolution.",
-                    ),
-                    QualityCriterionDraft(
-                        criterion_name="payoff",
-                        score=91.0,
-                        explanation="Delivers on the promised explanation without overclaiming.",
-                    ),
-                    QualityCriterionDraft(
-                        criterion_name="global_english_readability",
-                        score=95.0,
-                        explanation="Short spoken sentences accessible to worldwide audience.",
-                    ),
-                    QualityCriterionDraft(
-                        criterion_name="visual_feasibility",
-                        score=90.0,
-                        explanation="Concrete scenes with clear focal points for vertical 9:16 viewing.",
-                    ),
-                    QualityCriterionDraft(
-                        criterion_name="originality",
-                        score=89.0,
-                        explanation="Fresh angle avoiding generic science video tropes.",
-                    ),
-                    QualityCriterionDraft(
-                        criterion_name="scientific_fidelity",
-                        score=94.0,
-                        explanation="Strictly respects starspot uncertainty and accurate exoplanet parameters.",
-                    ),
-                ],
-                passed=True,
-                summary="Exemplary Shorts ideation package with strong curiosity, tight pacing, and strict scientific accuracy.",
+                overall_score=overall_score,
+                criterion_scores=criterion_scores,
+                passed=passed,
+                summary=(
+                    "Exemplary Shorts ideation package with strong curiosity, tight pacing, and strict scientific accuracy."
+                    if passed
+                    else "Package fails quality criteria due to scientific inaccuracies or editorial weaknesses."
+                ),
                 recommendations=[
-                    "Ensure caption styling highlights power words in the opening 3 seconds.",
+                    "Ensure caption styling highlights power words in the opening 3 seconds."
+                    if passed
+                    else "Resolve highlighted weaknesses before proceeding to production."
                 ],
             )
 
         if schema_name == "TargetedRevisionDraft" or issubclass(
             response_model, TargetedRevisionDraft
         ):
+            prompt_lower = user_prompt.lower()
+            import re
+
+            elem_m = re.search(r"Target Element ID:\s*([a-zA-Z0-9_]+)", user_prompt)
+            target_elem = elem_m.group(1).strip() if elem_m else "beat_1"
+
+            # Check test simulation flags
+            if "simulate_worsening_revision" in prompt_lower:
+                return response_model(
+                    target_element_id=target_elem,
+                    revised_text="This alien super-Earth breaks all laws of physics and universe chemistry with impossible magic clouds.",
+                    explanation="Simulated worsening revision introducing unsupported physics violation.",
+                    change_to_finding_map={"finding_1": "Introduced new fatal overclaim"},
+                    revised_claim_references=["claim_unsupported_magic_999"],
+                    preserved_elements_intact=True,
+                )
+
+            if "simulate_no_progress" in prompt_lower:
+                return response_model(
+                    target_element_id=target_elem,
+                    revised_text="Twenty-six light years away, Gliese 486 b bakes under an intense red dwarf star at four hundred thirty degrees.",
+                    explanation="Simulated no-progress revision with identical ungrounded assertions.",
+                    change_to_finding_map={"finding_1": "Unchanged text without progress"},
+                    revised_claim_references=["claim_unsupported_999"],
+                    preserved_elements_intact=True,
+                )
+
+            # Target-specific compliant repairs
+            if "target artifact: scene" in prompt_lower or target_elem.startswith("scene"):
+                return response_model(
+                    target_element_id=target_elem,
+                    revised_text="Clean technical diagram illustrating structured illumination optical paths, primary mirror passively gathering incoming photons, vertical 9:16 composition.",
+                    explanation="Corrected optical physics to passive photon gathering and technical diagram line art.",
+                    change_to_finding_map={"finding_1": "Repaired optical physics direction"},
+                    revised_claim_references=["claim_1"],
+                    preserved_elements_intact=True,
+                )
+            elif "target artifact: hook" in prompt_lower or target_elem in (
+                "hook",
+                "hook_1",
+                "beat_1",
+            ):
+                return response_model(
+                    target_element_id=target_elem,
+                    revised_text="This scorched super-Earth is hot enough to melt lead, yet telescopes just spotted steam in its sky.",
+                    explanation="Revised opening hook to eliminate hype and ground in verified lead-melting temperature.",
+                    change_to_finding_map={
+                        "finding_1": "Eliminated hype and grounded in verified scale"
+                    },
+                    revised_claim_references=["claim_1"],
+                    preserved_elements_intact=True,
+                )
+            else:
+                # Script beat revision
+                if "beat_2" in target_elem:
+                    revised_beat_text = "Twenty-six light-years away, Gliese 486 b orbits a red dwarf star at four hundred thirty degrees Celsius."
+                elif "beat_3" in target_elem:
+                    revised_beat_text = "When the planet crossed its host star, Webb detected the chemical fingerprint of water vapor."
+                elif "beat_4" in target_elem:
+                    revised_beat_text = "The secret is atmospheric pressure and volatile chemistry, trapping steam within a heavy scorched atmosphere."
+                else:
+                    revised_beat_text = "Astronomers caution that stellar starspots could mimic the water signal, which future observations will resolve."
+
+                return response_model(
+                    target_element_id=target_elem,
+                    revised_text=revised_beat_text,
+                    explanation=f"Updated narration for {target_elem} to ground assertions in verified research claims.",
+                    change_to_finding_map={"finding_1": "Grounded in verified claim_1"},
+                    revised_claim_references=["claim_1"],
+                    preserved_elements_intact=True,
+                )
+
+        if issubclass(response_model, CoordinatorProposal):
+            prompt_lower = user_prompt.lower()
+            if (
+                "unsupported claims count: 1" in prompt_lower
+                or "unsupported_claims" in prompt_lower
+            ):
+                return response_model(
+                    action_type=CoordinatorActionType.TARGETED_REVISION,
+                    target_artifact_type="script",
+                    relevant_finding_ids=["claim_1"],
+                    focused_instruction="Align narration with verified research claim.",
+                    rationale="Fixture revision proposal to fix unsupported claim.",
+                )
+
+            # Extract permissible section
+            if "PERMISSIBLE NEXT ACTIONS" in user_prompt:
+                perm_section = user_prompt.split("PERMISSIBLE NEXT ACTIONS")[1]
+                import re
+
+                m = re.search(r"\d+\.\s*([A-Z_]+)\s*(?:\(target:\s*([a-z_]+)\))?", perm_section)
+                if m:
+                    action_type_str = m.group(1).strip()
+                    target_str = m.group(2).strip() if m.group(2) else "candidate"
+                    try:
+                        act_enum = CoordinatorActionType(action_type_str)
+                        return response_model(
+                            action_type=act_enum,
+                            target_artifact_type=target_str,
+                            rationale=f"Fixture coordinator proposal selecting permissible action {action_type_str}.",
+                        )
+                    except ValueError:
+                        pass
+
             return response_model(
-                target_element_id="beat_1",
-                revised_text="Astronomers detected unexplained brightness dips from stellar starspots, resolving earlier data uncertainties.",
-                explanation="Updated narration beat to accurately state starspot resolution.",
-                preserved_elements_intact=True,
+                action_type=CoordinatorActionType.RECOMMEND_COMPLETION,
+                target_artifact_type="candidate",
+                rationale="Fixture coordinator proposal recommendation for completion.",
             )
 
         if issubclass(response_model, CoordinatorAction):
@@ -1411,3 +2147,9 @@ class FixtureLLMProvider:
             raise NotImplementedError(
                 f"No synthetic default fixture configured for schema '{schema_name}'. Provide custom_fixtures."
             ) from None
+
+    def get_usage_records(self, run_id: str | None = None) -> list[UsageRecord]:
+        """Return usage records filtered by run_id (or all if run_id is None)."""
+        if run_id is None:
+            return list(self.usage_records)
+        return [r for r in self.usage_records if r.run_id in (None, run_id)]

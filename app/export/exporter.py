@@ -29,6 +29,7 @@ import logging
 import re
 import shutil
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -38,6 +39,7 @@ from app.models.diagnostics import (
     ValidationSeverity,
 )
 from app.models.payload import IdeationPayload
+from app.models.scene import DepictionType, resolve_canonical_negative_prompt
 
 if TYPE_CHECKING:
     from app.workflow.orchestrator import WorkflowResult
@@ -762,6 +764,47 @@ def validate_exported_package(
                 issues.append(err)
                 layer_issues["cross_file_checks"].append(err)
 
+            # Unique assets count check
+            ua_match = re.search(r"-\s+\*\*Unique Assets:\*\*\s+(\d+)", prompts_text)
+            if ua_match:
+                ua_count = int(ua_match.group(1))
+                expected_ua = sum(1 for s in payload.scenes if not s.is_reused)
+                if ua_count != expected_ua:
+                    err = (
+                        f"image_prompts.md: unique asset count ({ua_count}) does not match "
+                        f"payload scenes unique asset count ({expected_ua})."
+                    )
+                    issues.append(err)
+                    layer_issues["cross_file_checks"].append(err)
+
+            # Negative prompt parity check across scenes
+            neg_matches = re.findall(r"-\s+\*\*Negative Prompt:\*\*\s*(.*)", prompts_text)
+            if len(neg_matches) == len(payload.scenes):
+                for idx, s in enumerate(payload.scenes):
+                    md_neg = neg_matches[idx].strip()
+                    payload_neg = (s.negative_prompt or "").strip()
+                    if md_neg != payload_neg:
+                        err = (
+                            f"image_prompts.md: Scene {s.scene_id} negative prompt does not match "
+                            f"payload.json: '{md_neg}' != '{payload_neg}'"
+                        )
+                        issues.append(err)
+                        layer_issues["cross_file_checks"].append(err)
+
+                    dt_val = (
+                        s.depiction_type.value
+                        if hasattr(s.depiction_type, "value")
+                        else str(s.depiction_type)
+                    )
+                    if dt_val == DepictionType.TECHNICAL_DIAGRAM.value:
+                        if "2d illustration" in payload_neg.lower():
+                            err = (
+                                f"payload.json: Scene {s.scene_id} is a technical_diagram but "
+                                f"negative_prompt bans 2D illustration."
+                            )
+                            issues.append(err)
+                            layer_issues["cross_file_checks"].append(err)
+
         # Chosen script variant vs payload narration check
         if script_variants_dict:
             chosen_v = script_variants_dict.get("chosen_variant")
@@ -910,31 +953,60 @@ def validate_exported_package(
         )
     else:
         claim_ledger = research_dict.get("claim_ledger", [])
-        if not claim_ledger:
-            err = "research.json: claim_ledger is empty; empty claim collections cannot pass vacuously."
+        source_documents = research_dict.get("source_documents", [])
+        total_evidence_refs = sum(
+            len(claim.get("evidence_references", []))
+            for claim in claim_ledger
+            if isinstance(claim, dict)
+        )
+        known_doc_ids = {
+            d.get("id") for d in source_documents if isinstance(d, dict) and d.get("id")
+        }
+
+        if not source_documents:
+            err = "research.json: source_documents is empty; research without source documents cannot provide verified evidence (ERR_EMPTY_SOURCE_DOCUMENTS)."
             issues.append(err)
             layer_issues["evidence_excerpts"].append(err)
+
+        if not claim_ledger or total_evidence_refs == 0:
+            err = "research.json: claim_ledger contains 0 evidence references; empty evidence references cannot pass vacuously (ERR_EMPTY_EVIDENCE_LEDGER)."
+            issues.append(err)
+            layer_issues["evidence_excerpts"].append(err)
+
+        for claim in claim_ledger:
+            if isinstance(claim, dict):
+                cid = claim.get("claim_id", "unknown")
+                c_status = claim.get("status", "unsupported")
+                ev_refs = claim.get("evidence_references", [])
+
+                if c_status in ("supported", "qualified") and len(ev_refs) == 0:
+                    err = f"research.json: claim '{cid}' marked as '{c_status}' has 0 evidence references (ERR_UNSUPPORTED_ASSERTION)."
+                    issues.append(err)
+                    layer_issues["evidence_excerpts"].append(err)
+
+                if claim.get("has_fuzzy_only_excerpt"):
+                    err = f"research.json: claim '{cid}' is flagged with has_fuzzy_only_excerpt=True; fuzzy excerpts cannot support claims."
+                    issues.append(err)
+                    layer_issues["evidence_excerpts"].append(err)
+
+                for ev_ref in ev_refs:
+                    if isinstance(ev_ref, dict):
+                        sdid = ev_ref.get("source_document_id")
+                        if sdid and sdid not in known_doc_ids:
+                            err = f"research.json: claim '{cid}' evidence reference cites unknown source_document_id '{sdid}' (ERR_UNKNOWN_SOURCE_DOCUMENT)."
+                            issues.append(err)
+                            layer_issues["evidence_excerpts"].append(err)
+
+                        mc = ev_ref.get("match_classification")
+                        if mc in ("fuzzy_candidate", "not_found"):
+                            err = f"research.json: claim '{cid}' evidence reference has invalid match classification: '{mc}' (only EXACT and NORMALIZED_EXACT are valid)."
+                            issues.append(err)
+                            layer_issues["evidence_excerpts"].append(err)
+
+        if layer_issues["evidence_excerpts"]:
             layer_statuses["evidence_excerpts"] = ValidationLayerStatus.FAIL
         else:
-            for claim in claim_ledger:
-                if isinstance(claim, dict):
-                    cid = claim.get("claim_id", "unknown")
-                    if claim.get("has_fuzzy_only_excerpt"):
-                        err = f"research.json: claim '{cid}' is flagged with has_fuzzy_only_excerpt=True; fuzzy excerpts cannot support claims."
-                        issues.append(err)
-                        layer_issues["evidence_excerpts"].append(err)
-                    for ev_ref in claim.get("evidence_references", []):
-                        if isinstance(ev_ref, dict):
-                            mc = ev_ref.get("match_classification")
-                            if mc in ("fuzzy_candidate", "not_found"):
-                                err = f"research.json: claim '{cid}' evidence reference has invalid match classification: '{mc}' (only EXACT and NORMALIZED_EXACT are valid)."
-                                issues.append(err)
-                                layer_issues["evidence_excerpts"].append(err)
-
-            if layer_issues["evidence_excerpts"]:
-                layer_statuses["evidence_excerpts"] = ValidationLayerStatus.FAIL
-            else:
-                layer_statuses["evidence_excerpts"] = ValidationLayerStatus.PASS
+            layer_statuses["evidence_excerpts"] = ValidationLayerStatus.PASS
 
     # Layer 7: Factual Audit
     claim_audit_codes = {
@@ -953,6 +1025,12 @@ def validate_exported_package(
         "ERR_MISSING_NEGATION",
         "ERR_UNVERIFIED_EXCERPT",
         "ERR_FUZZY_EVIDENCE_ONLY",
+        "ERR_EMPTY_EVIDENCE_LEDGER",
+        "ERR_EMPTY_SOURCE_DOCUMENTS",
+        "ERR_UNKNOWN_SOURCE_DOCUMENT",
+        "ERR_UNSUPPORTED_CAUSAL_CLAIM",
+        "ERR_CLAIM_SOURCE_MISMATCH",
+        "ERR_PHYSICS_DIRECTION_REVERSED",
     }
     if "validation.json" not in json_data and not diag_text:
         layer_statuses["factual_audit"] = ValidationLayerStatus.BLOCKED
@@ -1040,10 +1118,32 @@ def validate_exported_package(
             except Exception as e:
                 logger.debug("Storyboard factual audit in validation skipped: %s", e)
 
+        # Check review freshness against artifact revisions
+        art_versions = (
+            manifest_dict.get("metadata", {}).get("artifact_versions")
+            or validation_dict.get("artifact_versions")
+            or {}
+        )
+        if isinstance(art_versions, dict):
+            s_ver = art_versions.get("script_v", 0)
+            r_ver = art_versions.get("review_v", 0)
+            if s_ver > r_ver and r_ver > 0:
+                err = f"Stale review detected: script_v ({s_ver}) > review_v ({r_ver}); revisions must be re-reviewed."
+                issues.append(err)
+                layer_issues["factual_audit"].append(err)
+                found_audit_error = True
+
         # Categorize factual audit status
         fact_status = validation_dict.get("factual_audit_status")
         if found_audit_error:
             layer_statuses["factual_audit"] = ValidationLayerStatus.FAIL
+        elif layer_statuses.get("evidence_excerpts") != ValidationLayerStatus.PASS:
+            layer_statuses["factual_audit"] = ValidationLayerStatus.BLOCKED
+            err = "Blocked: prerequisite evidence_excerpts layer did not pass; factual audit cannot certify ungrounded evidence."
+            if err not in issues:
+                issues.append(err)
+            if err not in layer_issues["factual_audit"]:
+                layer_issues["factual_audit"].append(err)
         elif not fact_status:
             pkg_status = validation_dict.get("status")
             if pkg_status in ("needs_review", "failed", "rejected") or pdir.name.startswith(
@@ -1065,6 +1165,8 @@ def validate_exported_package(
             if fact_status in ("PASS", "SIMULATED"):
                 if validation_dict.get("claim_audit_passed") is False:
                     layer_statuses["factual_audit"] = ValidationLayerStatus.FAIL
+                elif layer_statuses.get("evidence_excerpts") != ValidationLayerStatus.PASS:
+                    layer_statuses["factual_audit"] = ValidationLayerStatus.BLOCKED
                 else:
                     layer_statuses["factual_audit"] = ValidationLayerStatus.PASS
             elif fact_status == "INCONCLUSIVE":
@@ -1495,6 +1597,48 @@ def _assemble_layer_report(
     }
 
 
+def revalidate_historical_package(
+    package_dir: Path | str,
+    report_output_dir: Path | str | None = None,
+) -> dict[str, Any]:
+    """Revalidate an existing exported package without modifying any package files.
+
+    Performs full 10-layer validation and produces an independent revalidation report
+    JSON documenting pass/fail/blocked status, legacy indicators, and specific findings.
+
+    Args:
+        package_dir: Path to directory containing the package to revalidate.
+        report_output_dir: Optional directory where the revalidation report JSON will be written.
+
+    Returns:
+        Dictionary containing the full revalidation report.
+    """
+    pdir = Path(package_dir).resolve()
+    is_valid, issues, layers = validate_exported_package(pdir, return_layers=True)
+    overall_status = layers.get("overall_status", "INVALID" if not is_valid else "VALID")
+
+    report = {
+        "revalidation_timestamp": datetime.now(UTC).isoformat(),
+        "package_path": str(pdir),
+        "package_name": pdir.name,
+        "is_valid": is_valid,
+        "overall_status": overall_status,
+        "total_issues": len(issues),
+        "issues": issues,
+        "layers": layers,
+        "revalidation_contract": "PROMPT_03_INDEPENDENT_EVIDENCE_GATED",
+    }
+
+    if report_output_dir:
+        out_path = Path(report_output_dir).resolve()
+        out_path.mkdir(parents=True, exist_ok=True)
+        report_file = out_path / f"revalidation_report_{pdir.name}.json"
+        report_file.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        report["saved_report_path"] = str(report_file)
+
+    return report
+
+
 # ---------------------------------------------------------------------------
 # Markdown & Serialization Helpers
 # ---------------------------------------------------------------------------
@@ -1571,16 +1715,14 @@ def _build_image_prompts_markdown(result: WorkflowResult, is_demo: bool = False)
 
     # Scene prompts
     scenes_md: list[str] = []
+    unique_assets = sum(1 for s in payload.scenes if not s.is_reused)
     for scene in payload.scenes:
         reuse_str = (
             f"Reused from Scene {scene.reused_from_scene_id} (crop/zoom/reframe)"
             if scene.is_reused
             else "New generation"
         )
-        neg_str = (
-            scene.negative_prompt
-            or "text, watermark, labels, blur, distorted anatomy, cartoonish, 2D illustration"
-        )
+        neg_str = scene.negative_prompt or resolve_canonical_negative_prompt(scene.depiction_type)
         cautions_str = ", ".join(scene.scientific_cautions) if scene.scientific_cautions else "None"
         scenes_md.append(
             f"### Scene {scene.scene_id}\n\n"
@@ -1599,6 +1741,10 @@ def _build_image_prompts_markdown(result: WorkflowResult, is_demo: bool = False)
         "> [!IMPORTANT]\n"
         "> **Notice:** This document contains text production prompts only. "
         "No image binaries or external generator API calls were made.\n"
+        "> **Pre-Audio Timing Limitation:** Token/word duration estimates are pre-production approximations. "
+        "Final scene cut pacing must be aligned to recorded voiceover audio.\n"
+        "> **Pre-Render Review Limitation:** Text-based prompt review cannot guarantee external "
+        "generative model compliance; generated visual assets require manual human review.\n"
     )
 
     return (
@@ -1606,6 +1752,7 @@ def _build_image_prompts_markdown(result: WorkflowResult, is_demo: bool = False)
         f"{banner}"
         f"- **Project ID:** `{payload.project_id}`\n"
         f"- **Total Scenes:** {len(payload.scenes)}\n"
+        f"- **Unique Assets:** {unique_assets}\n"
         f"- **Aspect Ratio:** `9:16` (Vertical Cinematic Shorts)\n\n"
         f"---\n\n"
         f"{style_section}"
@@ -1667,7 +1814,7 @@ def _build_sources_markdown(result: WorkflowResult, is_demo: bool = False) -> st
             )
     else:
         source_rows.append(
-            f"| 1 | `src_primary` | Primary Candidate URL | {candidate.source} | [{candidate.canonical_url}]({candidate.canonical_url}) | OK | N/A |"
+            f"| - | *None* | Primary Candidate URL | {candidate.source or 'unknown'} | [{candidate.canonical_url}]({candidate.canonical_url}) | NOT RETRIEVED | None |"
         )
 
     sources_table = (
@@ -1752,6 +1899,12 @@ def _build_validation_json(result: WorkflowResult, is_demo: bool = False) -> dic
         "ERR_MISSING_NEGATION",
         "ERR_UNVERIFIED_EXCERPT",
         "ERR_FUZZY_EVIDENCE_ONLY",
+        "ERR_EMPTY_EVIDENCE_LEDGER",
+        "ERR_EMPTY_SOURCE_DOCUMENTS",
+        "ERR_UNKNOWN_SOURCE_DOCUMENT",
+        "ERR_UNSUPPORTED_CAUSAL_CLAIM",
+        "ERR_CLAIM_SOURCE_MISMATCH",
+        "ERR_PHYSICS_DIRECTION_REVERSED",
     }
     claim_audit_errors = [
         i for i in errors if i.code in claim_audit_codes or i.code.startswith("ERR_CLAIM_AUDIT")
@@ -1771,6 +1924,12 @@ def _build_validation_json(result: WorkflowResult, is_demo: bool = False) -> dic
 
     # Evidence excerpts check
     has_fuzzy_only_evidence = False
+    has_sources = bool(result.research_packet and result.research_packet.source_documents)
+    total_evidence_refs = sum(
+        len(getattr(c, "evidence_references", []))
+        for c in (result.research_packet.claim_ledger if result.research_packet else [])
+    )
+    has_empty_evidence = not has_sources or total_evidence_refs == 0
     if result.research_packet:
         for claim in result.research_packet.claim_ledger:
             if getattr(claim, "has_fuzzy_only_excerpt", False):
@@ -1780,14 +1939,30 @@ def _build_validation_json(result: WorkflowResult, is_demo: bool = False) -> dic
                 if mc and getattr(mc, "value", str(mc)) in ("fuzzy_candidate", "not_found"):
                     has_fuzzy_only_evidence = True
 
-    evidence_passed = not has_fuzzy_only_evidence and not any(
-        i.code in ("ERR_UNVERIFIED_EXCERPT", "ERR_FUZZY_EVIDENCE_ONLY") for i in errors
+    evidence_passed = (
+        not has_empty_evidence
+        and not has_fuzzy_only_evidence
+        and not any(
+            i.code
+            in (
+                "ERR_UNVERIFIED_EXCERPT",
+                "ERR_FUZZY_EVIDENCE_ONLY",
+                "ERR_EMPTY_EVIDENCE_LEDGER",
+                "ERR_EMPTY_SOURCE_DOCUMENTS",
+            )
+            for i in errors
+        )
     )
 
-    factual_audit_passed = len(claim_audit_errors) == 0 and semantic_status_str in (
-        "PASS",
-        "SIMULATED",
-    )
+    if not evidence_passed:
+        factual_audit_passed = False
+        if semantic_status_str == "PASS":
+            semantic_status_str = ValidationLayerStatus.BLOCKED.value
+    else:
+        factual_audit_passed = len(claim_audit_errors) == 0 and semantic_status_str in (
+            "PASS",
+            "SIMULATED",
+        )
 
     score = result.quality_assessment.overall_score if result.quality_assessment else None
     score_str = f"{score:.1f}/100" if score is not None else "N/A"
@@ -1847,29 +2022,61 @@ def _build_validation_json(result: WorkflowResult, is_demo: bool = False) -> dic
             "summary": (
                 "All citations verified as EXACT or NORMALIZED_EXACT"
                 if evidence_passed
-                else "Evidence excerpts contain fuzzy-only or unverified passages"
+                else (
+                    "Evidence collection is empty or contains 0 citations (ERR_EMPTY_EVIDENCE_LEDGER)"
+                    if has_empty_evidence
+                    else "Evidence excerpts contain fuzzy-only or unverified passages"
+                )
             ),
             "issues": [
                 e.message
                 for e in errors
-                if e.code in ("ERR_UNVERIFIED_EXCERPT", "ERR_FUZZY_EVIDENCE_ONLY")
-            ],
+                if e.code
+                in (
+                    "ERR_UNVERIFIED_EXCERPT",
+                    "ERR_FUZZY_EVIDENCE_ONLY",
+                    "ERR_EMPTY_EVIDENCE_LEDGER",
+                    "ERR_EMPTY_SOURCE_DOCUMENTS",
+                )
+            ]
+            + (
+                ["research.json: empty evidence ledger or zero source documents"]
+                if has_empty_evidence
+                and not any(
+                    e.code in ("ERR_EMPTY_EVIDENCE_LEDGER", "ERR_EMPTY_SOURCE_DOCUMENTS")
+                    for e in errors
+                )
+                else []
+            ),
         },
         "factual_audit": {
             "name": "Factual Audit",
             "status": (
                 ValidationLayerStatus.PASS.value
                 if factual_audit_passed
-                else ValidationLayerStatus.FAIL.value
+                else (
+                    ValidationLayerStatus.BLOCKED.value
+                    if not evidence_passed
+                    else ValidationLayerStatus.FAIL.value
+                )
             ),
             "passed": factual_audit_passed,
             "semantic_status": semantic_status_str,
             "summary": (
                 f"Source-grounded claim audit verified without dropped uncertainties (status: {semantic_status_str})"
                 if factual_audit_passed
-                else f"Claim audit failed with semantic status: {semantic_status_str}"
+                else (
+                    "Blocked: prerequisite evidence excerpts layer did not pass"
+                    if not evidence_passed
+                    else f"Claim audit failed with semantic status: {semantic_status_str}"
+                )
             ),
-            "issues": [e.message for e in claim_audit_errors],
+            "issues": [e.message for e in claim_audit_errors]
+            + (
+                ["Blocked: prerequisite evidence excerpts layer did not pass"]
+                if not evidence_passed and not claim_audit_errors
+                else []
+            ),
         },
         "editorial_assessment": {
             "name": "Editorial Assessment",
@@ -1990,11 +2197,19 @@ def _enrich_manifest_data(result: WorkflowResult, is_demo: bool = False) -> dict
     ext_model = settings_snap.get("extraction_model", "gpt-4o-mini")
     creat_model = settings_snap.get("creative_model", "gpt-4o")
 
-    # Aggregate token usage across records
-    total_in = sum(u.input_tokens for u in manifest.usage_summary)
-    total_out = sum(u.output_tokens for u in manifest.usage_summary)
-    total_cached = sum(u.cached_tokens for u in manifest.usage_summary)
-    total_calls = sum(u.total_calls for u in manifest.usage_summary)
+    # Aggregate token usage across records safely handling nullable tokens
+    has_any_records = bool(manifest.usage_summary)
+    all_input_none = has_any_records and all(u.input_tokens is None for u in manifest.usage_summary)
+    all_output_none = has_any_records and all(
+        u.output_tokens is None for u in manifest.usage_summary
+    )
+
+    total_in = None if all_input_none else sum(u.input_tokens or 0 for u in manifest.usage_summary)
+    total_out = (
+        None if all_output_none else sum(u.output_tokens or 0 for u in manifest.usage_summary)
+    )
+    total_cached = sum(u.cached_tokens or 0 for u in manifest.usage_summary)
+    total_calls = sum(u.total_calls or 0 for u in manifest.usage_summary)
     total_cost = sum(u.estimated_cost_usd or 0.0 for u in manifest.usage_summary)
 
     recorded_calls = [
@@ -2007,6 +2222,12 @@ def _enrich_manifest_data(result: WorkflowResult, is_demo: bool = False) -> dict
             "cached_tokens": u.cached_tokens,
             "total_calls": u.total_calls,
             "estimated_cost_usd": u.estimated_cost_usd,
+            "is_cache_hit": getattr(u, "is_cache_hit", False),
+            "cache_provenance": getattr(u, "cache_provenance", None),
+            "tokens_unknown_reason": getattr(u, "tokens_unknown_reason", None),
+            "cost_unknown_reason": getattr(u, "cost_unknown_reason", None),
+            "request_id": getattr(u, "request_id", None),
+            "run_id": getattr(u, "run_id", None),
         }
         for u in manifest.usage_summary
     ]
@@ -2062,6 +2283,20 @@ def _enrich_manifest_data(result: WorkflowResult, is_demo: bool = False) -> dict
             "scoring_version": "1.0",
         },
     }
+
+    source_variant_id = None
+    if result.payload and getattr(result.payload, "source_variant_id", None):
+        source_variant_id = result.payload.source_variant_id
+    elif result.script_result and getattr(
+        result.script_result.chosen_variant, "source_variant_id", None
+    ):
+        source_variant_id = result.script_result.chosen_variant.source_variant_id
+    elif manifest and getattr(manifest, "source_variant_id", None):
+        source_variant_id = manifest.source_variant_id
+
+    if source_variant_id:
+        m_dict["source_variant_id"] = source_variant_id
+        enriched_metadata["source_variant_id"] = source_variant_id
 
     m_dict["metadata"] = enriched_metadata
     m_dict["is_fixture_demo"] = is_demo

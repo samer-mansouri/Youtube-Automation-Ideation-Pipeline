@@ -1,0 +1,21 @@
+**Prompt 06 — Improve topic selection, creative briefs, and hooks**
+
+Read the shared contract, `QUALITY_STANDARD.md`, current progress, and audit finding 9 plus the package reviews. Improve the existing discovery-to-creative-brief path without adding a provider dependency or silently paying for research on every RSS item. No live requests.
+
+Keep inexpensive ingestion and heuristic triage before expensive research. Candidate ranking should represent a preliminary editorial hypothesis; after actual research, the creative brief and eligible claims must be updated from that evidence. Do not score a title/RSS summary as scientifically verified. Keep stages and score provenance explicit rather than storing every heuristic as measured audience demand.
+
+For each shortlisted topic identify a concrete subject, a viewer-understandable question, what is surprising, an explainable mechanism/measurement inference, a specific payoff, feasible visuals, uncertainty risk, and overlap with the known channel catalog. Mark unavailable YouTube enrichment as not checked; do not substitute zero competition. Keep the full pool independent of enrichment limits and preserve top-N quota control.
+
+Use arXiv filtering as transparent triage, not crude word-based censorship. Words such as “parameter” or “spectral” can occur in visually strong work. Preserve mathematical text from Prompt 02, route flagged candidates through an explainability/visual-fit assessment, and record why a low-information item was accepted or deferred. Do not force a source quota or misclassify a galaxy story as extreme engineering to manufacture diversity. Report actual source/topic concentration and prefer diversity when eligible alternatives exist.
+
+Implement a typed creative brief populated from approved research: central question; core claim IDs; evidence type; mechanism chain; intended payoff; plain-language explanations; required caveats; forbidden implications; supported visual facts/references; audience; duration constraints; and production limitations. Reject or defer a topic that cannot support a coherent short. A dataset or review article needs a tangible problem before being promoted for the general audience.
+
+Update the actual hook-generation and hook-selection prompts. Generate a small configurable set of genuinely different openings, such as a concrete contrast, scale with a defined metric, a causal surprise, or a visual question. Do not force every archetype, identical counts, “secrets,” or a threat angle. Each opening must name its promised payoff, supporting claims, mandatory qualifiers, and feasible first image. Python computes lengths; the model does not certify counts or truth.
+
+The opening must remain accurate on its own and compatible with the planned ending. A future mission cannot sound operational; an LRD model cannot become a demonstrated lifespan; a measured gas property cannot become a claim about stellar chemistry. A hype-free hook can still be intriguing. Score specificity, comprehension, supported curiosity, deliverable payoff, and visual purpose with the quality anchors, not just keyword novelty.
+
+Selection must evaluate the actual evidence and avoid arbitrary preference for option position. Keep unselected alternatives and reasons, but do not allow a high hook score to override unsupported claims. Multiple later script angles may select different already-approved hooks; do not lock every variant to a faulty shared opening.
+
+**Tests:** a strong concrete mechanism can outrank a technically dense abstract on editorial suitability without a fabricated audience metric; missing enrichment stays unknown; the candidate pool exceeds five; a source-diverse pool stays diverse when equally eligible; abstract-only data cannot enter verified briefs; mission/simulation qualifiers survive hook generation; hype with an unsupported comparison is rejected; and the final selected hook carries the required claim/caveat mapping. Use mocked models for contracts and save the actual prompts for later live quality assessment.
+
+**Completion evidence:** show before/after briefs and several hook alternatives for contrasting audited topics, labeled as fixture-based examples. Explain why weak database topics are reframed or deferred. Report changed prompt versions, ranking provenance, tests, and remaining live calibration needs.

@@ -33,6 +33,10 @@ class ScriptBeat(DomainBaseModel):
         default_factory=list, description="IDs of claims grounding the facts in this beat"
     )
     script_version_id: str = Field(default="v1", description="Explicit script lineage version ID")
+    source_variant_id: str | None = Field(
+        default=None,
+        description="Explicit source variant ID linking this beat to its parent variant",
+    )
 
 
 class ScriptVariant(DomainBaseModel):
@@ -41,6 +45,10 @@ class ScriptVariant(DomainBaseModel):
     id: str = Field(..., min_length=1, description="Variant identifier, e.g. variant_1")
     script_version_id: str = Field(
         default="v1", description="Explicit script lineage version ID shared across artifacts"
+    )
+    source_variant_id: str | None = Field(
+        default=None,
+        description="Explicit parent/source variant ID (e.g. variant_1) linking to final script",
     )
     narrative_angle: str = Field(
         ..., min_length=1, description="Conceptual storytelling angle or perspective"
@@ -70,6 +78,7 @@ class ScriptVariant(DomainBaseModel):
         beats: list[ScriptBeat],
         target_wpm: int = 155,
         script_version_id: str | None = None,
+        source_variant_id: str | None = None,
     ) -> ScriptVariant:
         """Construct a ScriptVariant, deriving continuous text and timing metrics in Python."""
         if not beats:
@@ -79,14 +88,17 @@ class ScriptVariant(DomainBaseModel):
         wc = count_words(continuous)
         duration = calculate_estimated_duration(wc, target_wpm)
         version_id = script_version_id or variant_id
+        src_var_id = source_variant_id or variant_id
 
-        # Propagate script_version_id down to beats
+        # Propagate script_version_id and source_variant_id down to beats
         for b in beats:
             b.script_version_id = version_id
+            b.source_variant_id = src_var_id
 
         return cls(
             id=variant_id,
             script_version_id=version_id,
+            source_variant_id=src_var_id,
             narrative_angle=narrative_angle,
             selected_hook_id=selected_hook_id,
             beats=beats,
@@ -141,6 +153,70 @@ class CreativeBrief(DomainBaseModel):
         default=(20, 45), description="Hard allowed duration bounds in seconds"
     )
 
+    # Prompt 06 Typed Creative Brief Fields:
+    central_question: str = Field(
+        default="", description="Viewer-understandable central question anchoring the short"
+    )
+    core_claim_ids: list[str] = Field(
+        default_factory=list, description="Verified claim IDs grounding this brief"
+    )
+    evidence_type: str = Field(
+        default="observational",
+        description="Classification of underlying scientific evidence (observational, experimental, simulation, theoretical)",
+    )
+    mechanism_chain: list[str] = Field(
+        default_factory=list,
+        description="Step-by-step physical or observational cause-to-effect mechanism",
+    )
+    intended_payoff: str = Field(
+        default="", description="Precise payoff delivered by the resolution"
+    )
+    plain_language_explanations: list[str] = Field(
+        default_factory=list,
+        description="Accessible explanations converting technical jargon into physical clarity",
+    )
+    required_caveats: list[str] = Field(
+        default_factory=list, description="Mandatory qualifiers and scope boundaries"
+    )
+    forbidden_implications: list[str] = Field(
+        default_factory=list,
+        description="Disallowed sensational claims, inverted physics, or false certainties",
+    )
+    supported_visual_references: list[str] = Field(
+        default_factory=list,
+        description="Verified visual references, instrument depictions, and observable cues",
+    )
+    duration_constraints: dict[str, Any] = Field(
+        default_factory=lambda: {"min_seconds": 20, "max_seconds": 45, "target_seconds": 35},
+        description="Hard and soft duration constraints for production",
+    )
+    production_limitations: list[str] = Field(
+        default_factory=list,
+        description="Explicit production limitations (e.g. no outbound searchlight beams from sensors, still-frame hold ceilings)",
+    )
+    is_deferrable: bool = Field(
+        default=False,
+        description="Whether this topic cannot support a coherent short and must be deferred",
+    )
+    deferral_reason: str | None = Field(
+        default=None, description="Explicit reason if deferred or rejected from brief construction"
+    )
+    alternative_hooks: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Available approved hook alternatives that script variants may adopt",
+    )
+
+    def get_hook_text(self, hook_id: str) -> str | None:
+        """Resolve hook text for a given hook ID (primary or alternative)."""
+        if hook_id == self.selected_hook_id:
+            return self.selected_hook_text
+        for alt in self.alternative_hooks:
+            if isinstance(alt, dict) and alt.get("id") == hook_id:
+                return alt.get("text")
+            elif hasattr(alt, "id") and alt.id == hook_id:
+                return getattr(alt, "text", None)
+        return None
+
 
 class ScriptVariantEvaluation(DomainBaseModel):
     """Editorial rubric evaluation of a single script variant."""
@@ -169,14 +245,43 @@ class ScriptSelectionResult(DomainBaseModel):
 
     creative_brief: CreativeBrief = Field(..., description="Creative brief used for generation")
     variants: list[ScriptVariant] = Field(
-        ..., min_length=1, description="Generated script variants"
+        default_factory=list, description="Generated script variants"
     )
-    chosen_variant: ScriptVariant = Field(
-        ..., description="Selected script variant for storyboard generation"
+    chosen_variant: ScriptVariant | None = Field(
+        default=None, description="Selected script variant for storyboard generation"
     )
     evaluations: list[ScriptVariantEvaluation] = Field(
-        ..., description="Rubric evaluations for all variants"
+        default_factory=list, description="Rubric evaluations for all variants"
     )
     selection_reason: str = Field(
-        ..., min_length=1, description="Rationale for choosing the winning variant"
+        default="", description="Rationale for choosing the winning variant"
+    )
+    status: str = Field(
+        default="success", description="Outcome status: 'success', 'needs_revision', or 'failed'"
+    )
+    findings: list[str] = Field(
+        default_factory=list, description="Structured failure, revision, or audit findings"
+    )
+    selection_mode: str = Field(
+        default="critic_llm", description="Selection mode: 'critic_llm' or 'deterministic_fallback'"
+    )
+    order_permutation: list[str] = Field(
+        default_factory=list, description="Order of variant IDs presented to critic"
+    )
+    anonymous_mapping: dict[str, str] = Field(
+        default_factory=dict, description="Mapping from anonymous prompt label to real variant ID"
+    )
+    input_hash: str | None = Field(
+        default=None, description="SHA-256 hash of critic input prompt for provenance tracking"
+    )
+    critic_model: str | None = Field(default=None, description="Model used for editorial critique")
+    critic_prompt_version: str = Field(
+        default="2.1", description="Version of the critic selection prompt"
+    )
+    has_identical_scorecards: bool = Field(
+        default=False,
+        description="Flag indicating variants received identical scores across all dimensions",
+    )
+    is_tie: bool = Field(
+        default=False, description="Flag indicating top options evaluated as an editorial tie"
     )

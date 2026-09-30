@@ -206,6 +206,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Perform optional live HTTP rechecking of source document endpoints.",
     )
     validate_parser.add_argument(
+        "--report-out",
+        type=str,
+        default=None,
+        help="Directory to save an independent revalidation report JSON without modifying the package.",
+    )
+    validate_parser.add_argument(
         "--json", action="store_true", help="Output validation report in JSON format."
     )
 
@@ -301,6 +307,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Graph routing mode: fixed or agent (default: fixed).",
     )
     batch_parser.add_argument(
+        "--campaign-id",
+        type=str,
+        default=None,
+        help="Verification-campaign identifier to share durable budget limits and counters across CLI runs.",
+    )
+    batch_parser.add_argument(
         "--json", action="store_true", help="Output batch summary in JSON format."
     )
     batch_parser.add_argument(
@@ -308,6 +320,48 @@ def build_parser() -> argparse.ArgumentParser:
         type=str,
         default=None,
         help="Path to the SQLite database file (default: configured DATABASE_URL).",
+    )
+
+    # 9. Campaign
+    campaign_parser = subparsers.add_parser(
+        "campaign",
+        parents=[parent_parser],
+        help="Inspect or manage persistent live-verification campaign ledgers across CLI invocations.",
+    )
+    campaign_parser.add_argument(
+        "--campaign-id",
+        type=str,
+        default="default",
+        help="Target campaign identifier (default: default).",
+    )
+    campaign_parser.add_argument(
+        "--db",
+        type=str,
+        default=None,
+        help="Path to the SQLite database file (default: configured DATABASE_URL).",
+    )
+    campaign_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Output campaign report in machine-readable JSON format.",
+    )
+    campaign_parser.add_argument(
+        "--set-openai-limit",
+        type=int,
+        default=None,
+        help="Initial immutable limit for OpenAI API calls.",
+    )
+    campaign_parser.add_argument(
+        "--set-tavily-limit",
+        type=int,
+        default=None,
+        help="Initial immutable limit for Tavily search calls.",
+    )
+    campaign_parser.add_argument(
+        "--set-youtube-limit",
+        type=int,
+        default=None,
+        help="Initial immutable limit for YouTube API quota units.",
     )
 
     return parser
@@ -656,6 +710,7 @@ def handle_demo(args: argparse.Namespace) -> int:
         decision_reasons=[
             "Primary spectroscopy from authoritative agency confirms observable atmospheric signature."
         ],
+        source_documents=[demo_doc],
     )
 
     with demo_db.session() as session:
@@ -870,7 +925,8 @@ def handle_generate(args: argparse.Namespace) -> int:
     from app.storage.db import DatabaseManager
     from app.storage.repository import CandidateRepository, ShortlistRepository
 
-    db = DatabaseManager()
+    db_path = getattr(args, "db_path", None)
+    db = DatabaseManager(db_path) if db_path else DatabaseManager()
     db.initialize()
 
     selected_candidate_id: str | None = None
@@ -959,11 +1015,23 @@ def handle_generate(args: argparse.Namespace) -> int:
     engine = getattr(args, "engine", "legacy")
     routing_mode = getattr(args, "routing_mode", "fixed")
 
+    from app.research.retrieval import OfflineFetcher, SafeSourceFetcher
+    from app.research.service import ResearchService
+
+    fetcher = SafeSourceFetcher(settings=settings) if is_live else OfflineFetcher()
+    research_svc = ResearchService(
+        fetcher=fetcher,
+        llm_gateway=llm_gateway,
+        db_manager=db,
+        settings=settings,
+    )
+
     ctx = WorkflowContext(
         run_id=f"run_{project_id}",
         project_id=project_id,
         llm_gateway=llm_gateway,
         db_manager=db,
+        research_service=research_svc,
         output_directory=base_out,
         is_fixture_demo=not is_live,
     )
@@ -1099,6 +1167,14 @@ def handle_validate(args: argparse.Namespace) -> int:
 
     from app.export.exporter import validate_exported_package
 
+    report_out = getattr(args, "report_out", None)
+    saved_report_path = None
+    if report_out:
+        from app.export.exporter import revalidate_historical_package
+
+        rep = revalidate_historical_package(target_path, report_output_dir=report_out)
+        saved_report_path = rep.get("saved_report_path")
+
     is_valid, issues, layers = validate_exported_package(target_path, return_layers=True)
     overall_status_str = layers.get("overall_status", "VALID" if is_valid else "INVALID")
 
@@ -1110,9 +1186,13 @@ def handle_validate(args: argparse.Namespace) -> int:
             "issues": issues,
             "layers": layers,
         }
+        if saved_report_path:
+            report["saved_report_path"] = saved_report_path
         sys.stdout.write(json.dumps(report, indent=2) + "\n")
     else:
         sys.stdout.write(f"\n=== Package Validation Report: {target_path} ===\n")
+        if saved_report_path:
+            sys.stdout.write(f"Report Output:    {saved_report_path}\n")
         sys.stdout.write(f"STATUS: {overall_status_str}\n")
         sys.stdout.write("Production approved: NO\n\n")
         sys.stdout.write("Validation Layers:\n")
@@ -1333,6 +1413,76 @@ def handle_quarantine(args: argparse.Namespace) -> int:
     return 0
 
 
+def handle_campaign(args: argparse.Namespace) -> int:
+    """Inspect or initialize verification-campaign ledger without leaking secrets."""
+    campaign_id = getattr(args, "campaign_id", "default") or "default"
+    db_path = getattr(args, "db", None)
+    output_json = getattr(args, "json", False)
+
+    from app.storage.campaign import CampaignLedgerService
+    from app.storage.db import DatabaseManager
+
+    db = DatabaseManager(db_path) if db_path is not None else DatabaseManager()
+    db.initialize()
+
+    limits: dict[str, int] = {}
+    if getattr(args, "set_openai_limit", None) is not None:
+        limits["max_openai_calls"] = args.set_openai_limit
+    if getattr(args, "set_tavily_limit", None) is not None:
+        limits["max_tavily_calls"] = args.set_tavily_limit
+    if getattr(args, "set_youtube_limit", None) is not None:
+        limits["max_youtube_units"] = args.set_youtube_limit
+
+    with db.session() as session:
+        svc = CampaignLedgerService(session)
+        try:
+            svc.get_or_create_campaign(campaign_id, limits=limits or None)
+            summary = svc.get_summary(campaign_id)
+        except ValueError as exc:
+            sys.stderr.write(f"Error: {exc}\n")
+            return 1
+
+    if output_json:
+        sys.stdout.write(json.dumps(summary, indent=2) + "\n")
+    else:
+        sys.stdout.write("\n=== Future Science Shorts Engine — Campaign Ledger ===\n")
+        sys.stdout.write(f"Campaign ID:               {summary['campaign_id']}\n")
+        sys.stdout.write(f"Status:                    {summary['status']}\n")
+        sys.stdout.write("Effective Limits:\n")
+        if summary.get("limits"):
+            for k, v in summary["limits"].items():
+                sys.stdout.write(f"  - {k}: {v}\n")
+        else:
+            sys.stdout.write("  (No explicit caps set)\n")
+        sys.stdout.write("Consumed Usage:\n")
+        if summary.get("consumed"):
+            for k, v in summary["consumed"].items():
+                sys.stdout.write(f"  - {k}: {v}\n")
+        else:
+            sys.stdout.write("  (No usage consumed)\n")
+        sys.stdout.write("Reserved Usage:\n")
+        if summary.get("reserved"):
+            for k, v in summary["reserved"].items():
+                sys.stdout.write(f"  - {k}: {v}\n")
+        else:
+            sys.stdout.write("  (No usage reserved)\n")
+        sys.stdout.write("Remaining Headroom:\n")
+        if summary.get("headroom"):
+            for k, v in summary["headroom"].items():
+                sys.stdout.write(f"  - {k}: {v}\n")
+        else:
+            sys.stdout.write("  (Uncapped)\n")
+        sys.stdout.write("Basis:\n")
+        sys.stdout.write(
+            f"  - Participating Runs:    {len(summary.get('participating_runs', []))}\n"
+        )
+        sys.stdout.write(
+            f"  - Participating Batches: {len(summary.get('participating_batches', []))}\n\n"
+        )
+
+    return 0
+
+
 def handle_batch_generate(args: argparse.Namespace) -> int:
     """Execute or resume Batch Generation V1 run."""
     target = getattr(args, "target", 14)
@@ -1344,6 +1494,7 @@ def handle_batch_generate(args: argparse.Namespace) -> int:
     max_openai_calls = getattr(args, "max_openai_calls", None)
     max_tavily_calls = getattr(args, "max_tavily_calls", None)
     max_youtube_units = getattr(args, "max_youtube_units", None)
+    campaign_id = getattr(args, "campaign_id", None)
     output_dir = getattr(args, "output_dir", "output")
     output_json = getattr(args, "json", False)
 
@@ -1371,6 +1522,7 @@ def handle_batch_generate(args: argparse.Namespace) -> int:
             max_youtube_units=max_youtube_units,
             engine=engine,
             routing_mode=routing_mode,
+            campaign_id=campaign_id,
         )
     except BatchConfigurationError as exc:
         sys.stderr.write(f"Error: Invalid batch configuration: {exc}\n")
@@ -1452,6 +1604,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "batch-generate":
         return handle_batch_generate(args)
+
+    if args.command == "campaign":
+        return handle_campaign(args)
 
     parser.print_help()
     return 0

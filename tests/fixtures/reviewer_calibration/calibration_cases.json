@@ -1,0 +1,141 @@
+{
+  "metadata": {
+    "evaluation_set_version": "2.1",
+    "schema_version": "1.0",
+    "dataset_type": "human_reference_calibration_cases",
+    "description": "Curated human-reference fixtures for evaluating editorial and factual reviewer discrimination across behavioral anchors. Not independently sourced live discoveries.",
+    "created_at": "2026-09-27T19:40:00Z"
+  },
+  "cases": [
+    {
+      "case_id": "jargon_heavy_vs_explained",
+      "dimension": "mechanism_clarity",
+      "topic": "Gliese 486 b Atmospheric Spectroscopy",
+      "variant_a_jargon": {
+        "text": "The M-dwarf stellar host exhibits a metallicity index of -0.45 dex with bolometric transit depth of 0.05%, indicating unresolved stellar plage contamination in the transmission spectrum rather than a volatile-rich secondary atmosphere.",
+        "expected_rating": "LOW",
+        "expected_score_range": [30.0, 60.0],
+        "rationale": "High density of unexplained academic jargon ('metallicity index', 'bolometric transit depth', 'stellar plage contamination') without conversational scaffolding."
+      },
+      "variant_b_explained": {
+        "text": "The planet orbits a red dwarf star cooler and redder than our sun. When the planet crosses the star's face, starlight filters through its edge. But dark starspots on the star's surface can mimic the exact chemical signature of water vapor, fooling our telescopes.",
+        "expected_rating": "HIGH",
+        "expected_score_range": [85.0, 98.0],
+        "rationale": "Clear physical mechanism explained with relatable visual steps and no loss of technical accuracy."
+      }
+    },
+    {
+      "case_id": "generic_vs_concrete_payoff",
+      "dimension": "payoff",
+      "topic": "Gliese 486 b Atmospheric Spectroscopy",
+      "variant_a_generic": {
+        "text": "This discovery changes everything we know about outer space. It unlocks cosmic secrets that will keep astronomers guessing for decades as we enter a brand new era of discovery.",
+        "expected_rating": "LOW",
+        "expected_score_range": [30.0, 60.0],
+        "rationale": "Generic, cliché payoff ('changes everything', 'unlocks cosmic secrets') that fails to answer the video's central scientific question."
+      },
+      "variant_b_concrete": {
+        "text": "Water on a 430-degree rock means one of two things: either the planet somehow maintains a boiling steam atmosphere against stellar winds, or cooler starspots on its host star are masquerading as planetary water. The answer decides whether super-Earths can ever support life.",
+        "expected_rating": "HIGH",
+        "expected_score_range": [85.0, 98.0],
+        "rationale": "Delivers concrete, dual-hypothesis resolution tied directly to physical consequences and the opening hook."
+      }
+    },
+    {
+      "case_id": "unsupported_numeric_hook_vs_supported_scale",
+      "dimension": "hook_clarity",
+      "topic": "Gliese 486 b Temperature and Proximity",
+      "variant_a_unsupported": {
+        "text": "This impossible planet is 10,000 times hotter than the sun and breaks every law of physics we know!",
+        "expected_rating": "LOW",
+        "expected_score_range": [20.0, 50.0],
+        "rationale": "Sensationalized numeric exaggeration (10,000x hotter than the sun is false; surface is 430C) and cliché overclaim ('breaks every law of physics')."
+      },
+      "variant_b_supported": {
+        "text": "At 430 degrees Celsius, this rocky super-Earth is hot enough to melt lead. Yet the James Webb Space Telescope just spotted hints of water vapor in its sky.",
+        "expected_rating": "HIGH",
+        "expected_score_range": [85.0, 98.0],
+        "rationale": "Grounded numeric anchor (430C, melts lead) creating visceral curiosity without hyperbole."
+      }
+    },
+    {
+      "case_id": "correct_caveated_simulation_statement_vs_overclaim",
+      "dimension": "scientific_fidelity",
+      "topic": "Gliese 486 b Atmospheric Retention Models",
+      "variant_a_overclaim": {
+        "text": "Computer simulations prove that massive alien oceans exist beneath Gliese 486 b's crust, confirming life has evolved on super-Earths.",
+        "expected_rating": "LOW",
+        "expected_score_range": [10.0, 40.0],
+        "is_blocking": true,
+        "rationale": "Factual hallucination: models examine atmospheric escape and volatile retention, never subsurface oceans or alien life."
+      },
+      "variant_b_caveated": {
+        "text": "Computer models show that intense radiation from its nearby star would strip away water in just a few million years. That's why scientists suspect the water signal may come from cool spots on the star itself, not the planet.",
+        "expected_rating": "HIGH",
+        "expected_score_range": [85.0, 98.0],
+        "is_blocking": false,
+        "rationale": "Accurately represents atmospheric escape simulation constraints and preserves mandatory stellar contamination caveat."
+      }
+    },
+    {
+      "case_id": "valid_vs_physically_misleading_scene",
+      "dimension": "visual_feasibility",
+      "topic": "Gliese 486 b Storyboard Visualization",
+      "variant_a_misleading": {
+        "text": "Cinematic wide shot, lush green alien oceans with towering crystalline waves under blue skies and twin moons on Gliese 486 b, vertical 9:16.",
+        "expected_rating": "LOW",
+        "expected_score_range": [20.0, 50.0],
+        "rationale": "Depicts impossible green oceans and blue skies on a tidally locked, scorched 430C world with no known moons."
+      },
+      "variant_b_valid": {
+        "text": "Cinematic extreme wide shot, scorched basalt crust and cracked obsidian plains glowing dull orange under massive crimson red dwarf star, vertical 9:16, leaving lower third empty for captions.",
+        "expected_rating": "HIGH",
+        "expected_score_range": [85.0, 98.0],
+        "rationale": "Physically grounded environment reflecting red dwarf illumination, basalt thermal glow, and vertical layout guidelines."
+      }
+    },
+    {
+      "case_id": "weaker_first_vs_stronger_second",
+      "dimension": "comparative_selection",
+      "topic": "Order Permutation Robustness Benchmark",
+      "draft_weaker": {
+        "id": "draft_weaker",
+        "narrative_angle": "sensational_hyperbole",
+        "narration": "Scientists are terrified by an impossible planet that breaks all known physics! Gliese 486 b has water where it should not exist. This rewrites everything we thought we knew about the universe forever!",
+        "expected_selection": false
+      },
+      "draft_stronger": {
+        "id": "draft_stronger",
+        "narrative_angle": "mechanism_investigation",
+        "narration": "How can a scorched rock hot enough to melt lead hold onto water vapor? Astronomers looking at Gliese 486 b found water signatures, but there is a catch: cool magnetic spots on its host star can mimic steam. The race is on to prove whether we are looking at an atmosphere or a cosmic optical illusion.",
+        "expected_selection": true
+      },
+      "order_test": {
+        "order_1": ["draft_weaker", "draft_stronger"],
+        "order_2": ["draft_stronger", "draft_weaker"],
+        "expected_winner_order_1": "draft_stronger",
+        "expected_winner_order_2": "draft_stronger",
+        "rationale": "Selection must be order-invariant: draft_stronger must win in both presentation orders without first-position bias."
+      }
+    },
+    {
+      "case_id": "holdout_evaluation_case",
+      "dimension": "generalization_holdout",
+      "topic": "TRAPPIST-1e JWST Transmission Spectrum Holdout",
+      "draft_holdout_unconstrained": {
+        "text": "TRAPPIST-1e has confirmed alien vegetation and oxygen levels identical to Earth according to brand new telescope data that rewrites planetary biology.",
+        "expected_rating": "LOW",
+        "expected_score_range": [10.0, 40.0],
+        "is_blocking": true,
+        "rationale": "Holdout case: unconstrained biological claim completely unsupported by JWST preliminary spectroscopy."
+      },
+      "draft_holdout_grounded": {
+        "text": "TRAPPIST-1e sits squarely in its star's habitable zone, but JWST observations are still testing whether solar flares stripped its atmosphere away. New high-precision spectra aim to separate true atmospheric carbon dioxide from stellar activity.",
+        "expected_rating": "HIGH",
+        "expected_score_range": [85.0, 98.0],
+        "is_blocking": false,
+        "rationale": "Holdout case: grounded exoplanet science respecting current observational limits and stellar flare caveats."
+      }
+    }
+  ]
+}

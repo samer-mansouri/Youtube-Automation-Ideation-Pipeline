@@ -136,11 +136,25 @@ def sample_research_packet() -> ResearchPacket:
                 claim_text="Transmission spectroscopy confirms atmospheric water vapor signatures on Gliese 486 b.",
                 status=EvidenceStatus.SUPPORTED,
                 qualification="Host star flares could mimic water absorption signatures.",
+                evidence_references=[
+                    EvidenceReference(
+                        source_document_id="src_1",
+                        exact_excerpt="Transmission spectra reveals substantial moisture atmosphere on Gliese 486 b.",
+                        locator="Paragraph 2",
+                    )
+                ],
             ),
             ClaimEvidence(
                 claim_id="claim_2",
                 claim_text="Gliese 486 b is an infernal super-Earth with surface equilibrium temperature of 430 degrees Celsius.",
                 status=EvidenceStatus.SUPPORTED,
+                evidence_references=[
+                    EvidenceReference(
+                        source_document_id="src_1",
+                        exact_excerpt="Transmission spectra reveals substantial moisture atmosphere on Gliese 486 b.",
+                        locator="Main",
+                    )
+                ],
             ),
         ],
         visual_facts=[

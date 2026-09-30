@@ -37,6 +37,8 @@ class CandidateWorkflowState(TypedDict, total=False):
 
     # Revision & budget counters
     revision_counters: dict[str, int]
+    rewrite_history: list[dict[str, Any]]
+    best_eligible_snapshot: dict[str, Any] | None
 
     # Pipeline outcomes
     is_eligible: bool
@@ -49,3 +51,4 @@ class CandidateWorkflowState(TypedDict, total=False):
     routing_mode: str
     coordinator_traces: list[dict[str, Any]]
     action_history: list[dict[str, Any]]
+    usage_records: list[dict[str, Any]]

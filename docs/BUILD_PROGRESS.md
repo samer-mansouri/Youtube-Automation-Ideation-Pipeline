@@ -176,3 +176,241 @@ This tracker records the implementation status of all fifteen sequential build s
   - **Ruff Code Formatting & Quality**: Clean (`ruff check .`, `ruff format --check .`).
   - **Live Calls**: Application live calls = 0.
 - **Report Documentation**: `docs/milestones/07_batch_integration.md` published.
+
+---
+
+## Program B: Audit-Repair Milestone 1: Baseline Reproduction & Defect Inventory (2026-09-25)
+- **Status:** Complete.
+- **Key Deliverables & Findings:**
+  - **Archive & Filesystem Inventory**: Reconciled uploaded archive `batch_20260924_180345_680936.zip` (13 projects: 1 at root + 12 in subdirectories; candidate 1 in root `output/`; `batch_summary.json` in `batch_batch_*`). Confirmed "file lock" hypothesis is unconfirmed/speculative.
+  - **OpenAI Strict Mode Schema vs Coordinator Version Contract**: Verified schema fix (`TargetArtifactVersions`) is separate; coordinator version contract defect remains open (51/78 rejections reproduced).
+  - **Reproduction Test Suite**: `tests/test_audit_repair_m1_reproduction.py` (5 tests passing).
+  - **Regression Corpus**: `tests/fixtures/regression/regression_corpus.json` (10 cases).
+- **Offline Verification Summary:**
+  - **Pytest Suite**: 486 passed, 0 failed, 1 warning.
+  - **Ruff**: Clean.
+
+---
+
+## Program B: Audit-Repair Milestone 2: Research Retrieval & Source Extraction (2026-09-25)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **Eliminated Synthetic Placeholder Claims**: Removed `claim_1` (`"Research claim for <title>"`) fallback. Missing service, extraction failure, or unavailable source now truthfully produces `stage_outcome="RESEARCH_FAILED"`, `decision="needs_more_evidence"`, and `central_claim.status="unsupported"`.
+  - **Wired ResearchService Into LangGraph**: Instantiated and injected `ResearchService` into `WorkflowContext` across batch orchestrator, graph orchestrator, and CLI paths; aligned method contract to `conduct_research()`.
+  - **Preserved Mathematical Inequalities & Academic Text**: Updated regex in `feed_client.py`, `academic_filter.py`, and `normalization.py` to match tag-specific markup (`r"<!--.*?-->|</?[a-zA-Z][a-zA-Z0-9]*(?:\s+[^>]*?)?>"`), unescaping HTML entities strictly *after* tag stripping to preserve expressions like `Q < 1`, `z > 6`, `rho <= 0.5`, scientific notation, and units. Stored raw text in `raw_meta` and `raw_metadata`.
+  - **Strict Excerpt Boundary & Distinctions**: Implemented `_is_valid_excerpt_boundary()` enforcing distinctions for decimals (`0.5 != 5`), negative signs (`-5 != 5`), comparison operators, and preceding negations (`not`, `no`, `never`).
+  - **Lineage & Fixture Integrity**: HTTP 404 preserves canonical URL with `PrimarySourceStatus.DEGRADED_404`; corroborating fallbacks gate on keyword topic relevance; fixture documents strictly retain `OriginMode.FIXTURE`.
+  - **Prompt Upgrades**: System prompt upgraded to Version 2.1 with 12,000-character budget and explicit passage truncation notices.
+- **Offline Verification Summary:**
+  - **Pytest Suite**: 9 / 9 M2 tests PASSED (`tests/test_audit_repair_m2_research.py`); full suite: **495 passed, 0 failed, 1 warning** (100% pass rate).
+  - **Ruff Code Formatting & Quality**: Clean (`ruff check .`, `ruff format --check .`).
+  - **Live Calls**: Application live calls = 0.
+
+---
+
+## Program B: Audit-Repair Milestone 3: Validation Layer 7 Evidence Gating & Semantic Grounding (2026-09-25)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **Prerequisite Gating in Layer 7 (`app/export/exporter.py`)**: Layer 7 (`factual_audit`) checks for explicit recorded factual audit errors first, assigning `FAIL`. If no explicit errors are found and Layer 6 (`evidence_excerpts`) is not `PASS`, Layer 7 strictly evaluates to `BLOCKED`. Eliminates vacuous `PASS` on empty evidence ledgers or absent citations (`ERR_EMPTY_EVIDENCE_LEDGER`, `ERR_EMPTY_SOURCE_DOCUMENTS`).
+  - **Semantic Grounding Rejection (`app/validation/claim_audit.py`)**: Rejects plausible ungrounded natural-language assertions lacking source document references (`ERR_UNSUPPORTED_ASSERTION`). Rejects unknown or misattached source document IDs (`ERR_UNKNOWN_SOURCE_DOCUMENT`).
+  - **Distortion & Qualification Auditing (`app/validation/claim_audit.py`)**: Audits for numerical distortion (e.g. 0.5 nm distorted to 5 nm: `ERR_DISTORTED_NUMBERS`), dropped simulation qualifiers (`ERR_DROPPED_QUALIFICATION`), and unfulfilled payoffs.
+  - **Review Version Synchronization (`app/workflow/nodes.py`)**: Synchronized `review_v = max(review_v + 1, max_content_v)` in `review_node` to prevent reviews from lagging behind content revisions and triggering endless review cycles.
+  - **Structural Error Filtering (`app/workflow/nodes.py`)**: Filtered targeted revision triggers to only structural errors with `error` or `critical` severity, ignoring non-fatal warnings (e.g. `WARN_DURATION_TARGET_DEVIATION`).
+  - **Review Invalidation & Routing (`app/workflow/graph.py`, `app/workflow/coordinator.py`)**: When content versions outpace review versions (`script_v > review_v`), package validation flags stale reviews, LangGraph review router directs to revision instead of export, and the Coordinator mandates `REQUIRED_REVIEW`.
+  - **One-Source & Degraded-Source Preservation (`app/export/exporter.py`)**: Preserves valid single-source packages without arbitrary multi-source mandates; preserves explicit degraded-source policy (404 primary with verified corroborating fallbacks).
+  - **Independent Historical Revalidation (`app/export/exporter.py`, `app/cli.py`)**: Implemented `revalidate_historical_package(package_dir, report_output_dir)` and CLI `--report-out` flag to write independent validation reports with zero in-place mutation of historical files.
+- **Offline Verification Summary:**
+  - **Pytest Suite**: 11 / 11 M3 tests PASSED (`tests/test_audit_repair_m3_validation.py`); full repository suite: **506 passed, 0 failed, 1 warning** (100% pass rate).
+  - **Ruff Code Formatting & Quality**: Clean (`ruff check .`, `ruff format --check .` passed, 169 files inspected).
+  - **Secret Protection**: Verified `keys.txt` and `.env` remain untracked and gitignored.
+  - **Live Calls**: Application live calls = 0.
+
+---
+
+## Program B: Audit-Repair Milestone 4: Coordinator Contracts, Execution Traces & Version Lineage (2026-09-25)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **Eliminated Version Contract Rejections (`app/workflow/coordinator.py`, `app/models/coordinator.py`)**: Introduced `CoordinatorProposal` allowing the model to choose action type and target while Python deterministically binds immutable current artifact versions (`state.artifact_versions`). Eliminated all 51/78 recurring "expected 0, got 1" target-version contract rejections.
+  - **Strict Version Increments on Success Only (`app/workflow/nodes.py`)**: Enforced version-zero initial generation and single version increments strictly upon verified success. Failed node calls (e.g., research failure or generation error) do not advance artifact versions or mark artifacts complete.
+  - **Non-Overwriting Decision Traces (`app/models/coordinator.py`, `app/workflow/nodes.py`, `app/workflow/coordinator.py`)**: Enriched `CoordinatorDecisionTrace` to record separate `raw_proposed_action` (preserving model proposals with validation status) and `executed_action` (with fallback flags and reasons), ensuring rejected proposals and their fallback corrections never overwrite each other.
+  - **Stale Proposal Refusal & No-op Action Detection (`app/workflow/coordinator.py`)**: Refuses stale proposals whose version tokens mismatch current state, and detects redundant/no-op generation actions (`NOOP_ACTION_DETECTED`).
+  - **Fine-Grained Dependency Graph & Invalidation Closure (`app/workflow/lineage.py`, `app/workflow/nodes.py`)**: Implemented `ArtifactDependencyGraph` computing transitive invalidation closures. Script revisions invalidate storyboard and reviews while strictly preserving unaffected upstream research and hooks.
+  - **Storyboard Anchor Re-anchoring (`app/generation/revision.py`, `app/generation/storyboard.py`)**: Wire script revisions to `resolve_and_reanchor_triggers`, automatically repairing phrase triggers, token offsets, and character spans when narration text is rewritten.
+  - **Variant Lineage Export (`app/export/exporter.py`, `app/models/`)**: Added `source_variant_id` across `ScriptBeat`, `ScriptVariant`, `SceneDraft`, `IdeationPayload`, and `RunManifest`, ensuring explicit variant-to-v1 lineage survives atomic export into `payload.json`, `manifest.json`, and `script_variants.json`.
+  - **Durable Checkpointing & Process Resume (`app/workflow/checkpointer.py`)**: Sanitized custom Pydantic types (`_make_json_safe`) for msgpack serialization in `SQLiteGraphCheckpointer`, enabling reliable session resumption without repeating completed work.
+- **Offline Verification Summary:**
+  - **Pytest Suite**: 11 / 11 M4 tests PASSED (`tests/test_audit_repair_m4_coordinator.py`); full repository suite: **517 passed, 0 failed, 1 warning** (100% pass rate).
+  - **Ruff Code Formatting & Quality**: Clean (`ruff check app tests`, `ruff format --check app tests`).
+  - **Secret Protection**: Verified `keys.txt` and `.env` remain untracked and gitignored.
+  - **Live Calls**: Application live calls = 0.
+
+---
+
+## Program B: Audit-Repair Milestone 5: Budgets, Retries, and Accounting (2026-09-25)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **Eliminated Hardcoded Usage Drops (`app/workflow/graph_orchestrator.py`, `app/export/exporter.py`)**: Replaced `usage_summary=[]` in `LangGraphOrchestrator` with active gateway call telemetry via `get_usage_records(run_id)`. `RunManifest`, checkpoints, and `batch_summary.json` now persist real token usage, receipts, model identities, request IDs, and timestamps.
+  - **Truthful Unknown Token & Cost Accounting (`app/models/diagnostics.py`, `app/providers/llm.py`, `app/export/exporter.py`)**: Nullable `input_tokens`, `output_tokens`, `cached_tokens`, and `estimated_cost_usd` with explicit string reason codes (`tokens_unknown_reason`, `cost_unknown_reason`). Unmeasured tokens are never disguised as `0`.
+  - **Retry Policy & Circuit Breaking (`app/workflow/retry.py`, `app/providers/llm.py`)**: Enforced `RETRY_POLICY.md` ceilings: 3 total transport attempts (initial + 2 retries), 1 structured schema repair retry, 0 retries on quota-exhausted HTTP 429 (`ERR_HTTP_429_QUOTA_EXHAUSTED` / `FailureCategory.PERMANENT`), 0 retries on deterministic programming exceptions (`ERR_PROGRAMMING_EXCEPTION`), and deadline abort checks before executing retry sleeps.
+  - **Pre-Dispatch Budget Reservation & Ambiguous Timeout Handling (`app/workflow/budget_tracker.py`, `app/providers/llm.py`)**: Enforced durable reservations across candidate, run, batch, and campaign limits prior to network dispatch. When an ambiguous timeout occurs (`APITimeoutError`, `APIConnectionError`), reservations are preserved and a `UsageRecord` with `tokens_unknown_reason="DISPATCH_OUTCOME_UNKNOWN"` is emitted (zero refund on uncertainty).
+  - **Granular Provider Bucket Accounting (`app/workflow/budget_tracker.py`, `app/models/batch.py`, `app/storage/campaign.py`)**: Segregated YouTube search queries (100 units / `search.list`) from video metadata (1 unit / `videos.list`), and Tavily basic searches (1 credit) from advanced deep searches (2 credits).
+  - **Durable Multi-Process Campaign Ledger (`app/storage/campaign.py`, `app/cli.py`)**: Implemented persistent campaign limit tracking surviving across CLI invocations. Added `--campaign-id` flag to `batch-generate` and `python -m app campaign` command for auditing effective limits, consumed/reserved usage, remaining headroom, and basis without leaking secrets.
+  - **Idempotent Crash/Resume Gap Recovery (`app/workflow/batch_orchestrator.py`)**: Scans disk for existing valid exported package manifests and reconciles against SQLite database acceptance records, recovering the gap between completed file export and DB registration without repeating candidate runs.
+- **Offline Verification Summary:**
+  - **Pytest Suite**: 11 / 11 M5 tests PASSED (`tests/test_audit_repair_m5_budgets_and_accounting.py`); full repository suite: **528 passed, 0 failed, 1 warning** (100% pass rate).
+  - **Ruff Code Formatting & Quality**: Clean (`ruff check app tests`, `ruff format --check app tests` passed, 128 files clean).
+  - **Secret Protection**: Verified `keys.txt` and `.env` remain untracked and gitignored.
+  - **Live Calls**: Application live calls = 0.
+
+---
+
+## Program B: Audit-Repair Milestone 6: Discovery Briefs & Hooks Quality (2026-09-25)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **Editorial Suitability & Mechanism Clarity Ranking (`app/discovery/scoring.py`, `app/models/candidate.py`)**: Introduced `editorial_suitability` and `mechanism_clarity` components to preliminary candidate scoring. Applied concrete mechanism boost (`MECHANISM_BOOST_REGEX`) and dense abstract penalty (`DENSE_ABSTRACT_PENALTY_REGEX`), allowing candidates with clear physical mechanics to outrank dense mathematical abstracts without fabricated audience metrics.
+  - **Missing Enrichment Integrity (`app/discovery/scoring.py`, `app/models/candidate.py`)**: When YouTube competitor enrichment is unobserved, competition and demand are preserved as `None` with `enrichment_status="NOT_CHECKED"` and score explanations stating `"NOT_CHECKED"`, rather than defaulting to 0.0 or implying zero competition.
+  - **Quota-Controlled Candidate Diversity (`app/discovery/orchestrator.py`)**: Enabled candidate pool size to exceed 5 while preserving top-N quota controls via `select_diverse_shortlist`. Prevents source concentration without artificial topic misclassifications, and reports `source_concentration` and `topic_concentration` in `DiscoverySummary`.
+  - **Transparent arXiv Triage (`app/discovery/academic_filter.py`)**: Replaced crude word-based censorship with explainability and visual-fit assessment. Contextualized keywords like "parameter" and "spectral" when accompanied by observational/physical markers; preserved LaTeX math formatting (`preserves_math=True`); and recorded explicit reasons and triage actions (`defer` / `reject`) for low-information items.
+  - **Typed Creative Brief Schema & Deferral Logic (`app/models/script.py`, `app/generation/scripts.py`)**: Implemented typed `CreativeBrief` with `central_question`, `core_claim_ids`, `evidence_type`, `mechanism_chain`, `intended_payoff`, `plain_language_explanations`, `required_caveats`, `forbidden_implications`, `supported_visual_references`, `duration_constraints`, `production_limitations`, `is_deferrable`, and `deferral_reason`. Defers/rejects ungrounded abstract data and dataset/review dumps lacking concrete mechanisms.
+  - **Hook Generation & Quality Gating v2.1 (`app/generation/hooks.py`, `app/models/hook.py`, `app/validation/hooks.py`)**: Upgraded `HOOK_SYSTEM_PROMPT` to Prompt Version 2.1 to generate materially diverse openings across defined archetypes. Python computes word counts; deterministic validation enforces qualifier survival (preventing operational overstatement of simulation/proposal claims); rejects sensational hype and unsupported comparisons (`million times larger`, `defies physics`, `shatters science`); eliminates arbitrary first-option position bias in selection; and equips chosen hooks with explicit `claim_caveat_mapping`.
+- **Offline Verification Summary:**
+  - **Pytest Suite**: 9 / 9 M6 tests PASSED (`tests/test_audit_repair_m6_discovery_briefs_and_hooks.py`); full repository suite: **537 passed, 0 failed, 1 warning** (100% pass rate).
+  - **Ruff Code Formatting & Quality**: Clean (`ruff check app tests`, `ruff format --check app tests` passed, 129 files inspected).
+  - **Secret Protection**: Verified `keys.txt` and `.env` remain untracked and gitignored.
+  - **Live Calls**: Application live calls = 0.
+
+---
+
+## Program B: Audit-Repair Milestone 7: Script Generation Quality & Fidelity (2026-09-25)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **Substantive Script Variant Diversity (`app/generation/scripts.py`, `app/models/script.py`)**: Upgraded `SCRIPT_SYSTEM_PROMPT` to Version 2.1. Generation constructs two materially different narrative angles (e.g., physical mechanism inquiry vs comparative scale and engineering limits) rather than synonym swaps.
+  - **Alternative Approved Hook Propagation (`app/generation/scripts.py`, `app/workflow/nodes.py`)**: Enabled script variants to adopt distinct approved alternative hooks from the creative brief into Beat 1 verbatim, preventing both variants from being bottlenecked on a single hook.
+  - **Narration & Teleprompter Equality (`app/models/script.py`, `app/export/exporter.py`)**: Enforced exact continuous equality between joined beat narrations, domain models, and exported `script.md` teleprompter markdown, eliminating drifting narration text across representations.
+  - **Evidentiary Grounding & Sentence-Level Traceability (`app/generation/scripts.py`, `app/validation/claim_audit.py`)**: Every factual beat asserts claims supported by verified research packet entries. Added sentence-level attribution checks and stem topical overlap verification.
+  - **Rejected Claims Suppression (`app/generation/scripts.py`, `app/validation/claim_audit.py`)**: Script prompts and validation explicitly forbid citing or re-introducing claims marked as contradicted or explicitly rejected (`ERR_REJECTED_CLAIM_RESURFACED`).
+  - **Unicode & Number Normalization (`app/text.py`)**: Built `normalize_spoken_text` providing deterministic expansion of numbers, dates, physical units (AU, M☉, nm, km/s, GHz), and typographic characters to guarantee identical tokenization across script validation, storyboards, and export teleprompters.
+  - **Hook/Payoff Delivery & Cliché Resolution (`app/generation/scripts.py`, `app/validation/claim_audit.py`)**: Beat 4 explicitly resolves the curiosity gap promised by Beat 1's hook, and Beat 5 replaces generic filler ("a new era of discovery") with grounded scientific resolution and naturally integrated caveats. Incompatible payoffs produce structured validation findings.
+  - **No Generic Success Fallback (`app/generation/scripts.py`, `app/workflow/nodes.py`)**: When all generated script variants fail validation, the system emits `stage_outcome="SCRIPT_FAILED"` with explicit findings rather than defaulting to an ungrounded or failed variant.
+  - **Scientific Framing Distinctions (`app/validation/claim_audit.py`, `app/generation/scripts.py`)**: Deterministically enforces critical scientific boundaries: gas vs stellar metallicity, simulation vs observation, proposed missions vs operational hardware, and phase lifetimes vs object lifespans.
+- **Offline Verification Summary:**
+  - **Pytest Suite**: 9 / 9 M7 tests PASSED (`tests/test_audit_repair_m7_scripts_and_fidelity.py`); full repository suite: **546 passed, 0 failed, 1 warning** (100% pass rate).
+  - **Ruff Code Formatting & Quality**: Clean (`ruff check app tests`, `ruff format --check app tests` passed, 130 files inspected).
+  - **Secret Protection**: Verified `keys.txt` and `.env` remain untracked and gitignored.
+  - **Live Calls**: Application live calls = 0.
+
+---
+
+## Program B: Audit-Repair Milestone 8: Storyboard & Visual Prompt Parity (2026-09-27)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **Canonical JSON/Markdown Prompt Parity (`app/models/scene.py`, `app/export/exporter.py`)**: Resolved Finding 7 where `negative_prompt` was `null` in `payload.json` / `storyboard.json` but defaulted to a text string in `image_prompts.md`. Introduced `resolve_canonical_negative_prompt(depiction_type, custom_negative_prompt)` and populated `negative_prompt` directly at `SceneDraft` domain model instantiation. Added export validation verifying 100% string parity between exported JSON and Markdown.
+  - **Technical Diagram Negative Prompt Specialization (`app/models/scene.py`)**: `DepictionType.TECHNICAL_DIAGRAM` negative prompts no longer blanket-ban 2D illustration. They explicitly forbid photorealistic render, fake 3D clutter, text, watermarks, and labels, while allowing clean schematic 2D line art and infographics.
+  - **Visual Physics & Mechanism Audits (`app/validation/storyboard_audit.py`)**: Semantic validation detects and rejects physically impossible or misleading visual prompts:
+    - `ERR_PHYSICS_DIRECTION_REVERSED`: Telescopes/observatories depicted emitting lasers/searchlights into space rather than gathering incoming photons.
+    - `ERR_ALTERED_SPECIMEN_FRAMING`: Microscopy depicted as mutating or physically altering living specimens.
+    - `ERR_MISLEADING_LIGHT_CURVE_CRACKS`: Stellar light curve transit dips depicted as physical cracks/fractures on star surfaces.
+    - `ERR_CONFLATED_GAS_STAR_BRIGHTNESS`: Nebula gas excitation conflated with individual star luminosity.
+    - `ERR_UNSUPPORTED_EXPULSION_MECHANISM`: Superbubble gas clearance attributed to centrifugal force rather than stellar winds and radiation pressure.
+    - **Disclaimer Enforcement**: Disclaimers and scientific cautions cannot excuse or approve wrong physical mechanisms.
+  - **Authored Overlays vs. Generative Prompts (`app/validation/storyboard_audit.py`, `app/generation/storyboard.py`)**: Enforced separation of generative image prompts from exact numbers, axes, formulas, and labels (`ERR_AUTHORED_OVERLAY_IN_PROMPT`), routing verified data to `manual_overlay_notes`.
+  - **Dynamic Scene and Unique Asset Count Accounting (`app/models/scene.py`, `app/generation/storyboard.py`, `app/export/exporter.py`)**: `StoryboardResult` reports both `scene_count` and `unique_asset_count`. Asset reuse is tracked via `is_reused: bool` and `reused_from_scene_id: Optional[int]`, strictly enforcing backward references, compatible depiction types, and subject matching (`ERR_INVALID_ASSET_REUSE`).
+  - **Script Version Invalidation & Contiguous Spans (`app/generation/storyboard.py`)**: Narration triggers and token spans are strictly bound to `script_version_id`. `is_storyboard_valid_for_narration` invalidates storyboards upon script rewrites or version mismatches. Storyboard spans must achieve 100% contiguous coverage without gaps or overlaps.
+  - **Pre-Audio Timing and Pre-Render Disclaimers (`app/export/exporter.py`, `app/validation/storyboard_audit.py`)**: Recorded explicit export disclaimers and validation notices acknowledging that WPM durations are pre-audio approximations and semantic prompt review cannot guarantee generative model compliance.
+- **Offline Verification Summary:**
+  - **Pytest Suite**: 12 / 12 M8 tests PASSED (`tests/test_audit_repair_m8_storyboard_prompts.py`); full repository suite: **558 passed, 0 failed, 1 warning** (100% pass rate).
+  - **Ruff Code Formatting & Quality**: Clean (`ruff check app tests`, `ruff format --check app tests` passed, 131 files clean).
+  - **Secret Protection**: Verified `keys.txt` and `.env` remain untracked and gitignored.
+  - **Live Calls**: Application live calls = 0.
+
+---
+
+## Program B: Audit-Repair Milestone 9: Reviewers Calibration & Script Selection (2026-09-27)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **Behaviorally Anchored Quality Rubrics (`app/validation/quality.py`)**: Upgraded `QUALITY_ASSESSMENT_SYSTEM_PROMPT` to Version 2.1. Grounded all 9 dimensions (`hook_clarity`, `retention_structure`, `scientific_fidelity`, `payoff`, `flow`, `density`, `mechanisms_grounding`, `visual_feasibility`, `style_adherence`) in behavioral criteria from the quality standard.
+  - **Python Derived Arithmetic & Policy Enforcement (`app/validation/quality.py`)**: Python strictly derives composite scores, averages, and pass/fail thresholds (`composite >= 75.0` with no dimension `< 60.0`). Rejects missing, duplicate, or out-of-range dimensions, and prevents vacuous `all([])` passes.
+  - **Evidence-Aware Critic Inputs (`app/validation/quality.py`, `app/generation/scripts.py`)**: Critic requests include verified approved research claims, scientific caveats, central question, and promised payoffs. Untrusted script drafts are explicitly isolated within `<untrusted_draft_content>` tags.
+  - **Blinded Order Permutation & Selection (`app/generation/scripts.py`, `app/models/script.py`)**: Script variants are presented as anonymous options (`Option A`, `Option B`) under random order permutation. Internal ID mapping (`anonymous_mapping`), `order_permutation`, SHA-256 `input_hash`, `critic_model`, and `critic_prompt_version` are recorded. Dynamic fallback evaluates beat variance and grounding rather than static repeated scores.
+  - **Objective Tie-Breaking & Neither Acceptable Handling (`app/generation/scripts.py`)**: Supported detection of score ties (`is_tie: bool`) and "neither acceptable" critique responses, with objective fallback tie-breaking preferring target duration accuracy and factual grounding count. Flagged repeated identical scorecards (`has_identical_scorecards: bool`).
+  - **Separate Factual Approval Gating (`app/validation/quality.py`, `app/export/exporter.py`)**: Editorial quality can be evaluated as `COMPLETED` while factual review remains `UNVERIFIED` or `FAILED`; production package approval strictly requires factual verification regardless of high editorial scores.
+  - **Actionable Structured Findings (`app/models/drafts.py`, `app/validation/evidence_review.py`)**: Extended findings with `preservation_constraints` and `is_blocking` flags. Reject vague advice lacking specific questions, explanations, or payoffs (`WARN_VAGUE_REVIEW_FINDING`).
+  - **Human-Reference Calibration Benchmark (`tests/fixtures/reviewer_calibration/calibration_cases.json`)**: Built versioned reference fixture dataset with 7 labeled test cases (jargon vs explained, generic vs concrete payoff, unsupported numeric hook vs supported scale, caveated simulation vs overclaim, valid vs misleading scene, weaker-first vs stronger-second, and holdout set).
+- **Offline Verification Summary:**
+  - **Pytest Suite**: 12 / 12 M9 tests PASSED (`tests/test_audit_repair_m9_reviewers_and_calibration.py`); full repository suite: **570 passed, 0 failed, 1 warning** (100% pass rate across 132 test files).
+  - **Ruff Code Formatting & Quality**: Clean (`ruff check app tests`, `ruff format --check app tests` passed, 132 files clean).
+  - **Secret Protection**: Verified `keys.txt` and `.env` remain untracked and gitignored.
+  - **Live Calls**: Application live calls = 0.
+---
+
+## Program B: Audit-Repair Milestone 10: Targeted Revision Loop Enforcement (2026-09-27)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **Bounded 3-Revision Ceiling across Workflows (app/workflow/coordinator.py, app/workflow/nodes.py)**: Raised and enforced the content revision ceiling at exactly 3 content rounds across hook, script, and storyboard repairs. Separated operational retry counters (content_rewrites: 3, structured_repairs: 1, transport_attempts: 3, ocused_research_rounds: 2, 
+o_progress_rounds: 2).
+  - **Prompt Blueprints v2.1 Isolation (app/generation/revision.py)**: Implemented REVISION_SYSTEM_PROMPT v2.1 with <untrusted_draft_content> isolation, exact finding IDs, locations, permitted claim IDs/passages, preservation instructions, and remaining limits.
+  - **Smallest Legitimate Repair (app/generation/revision.py, app/workflow/nodes.py)**: Repairs target specific elements (e.g. hook phrase, specific beat narration, scene prompt) while leaving unaffected narration 100% byte-for-byte identical.
+  - **Dependency Invalidation & Re-anchoring Closure (app/workflow/lineage.py, app/generation/revision.py)**: Hook repairs synchronize Beat 1 narration, update continuous script text, and re-anchor storyboard phrase triggers. An unchanged valid research stage is strictly preserved and never re-extracted.
+  - **Progress-Based Stopping & Cycle Detection (app/workflow/nodes.py, app/workflow/coordinator.py, app/workflow/graph.py)**: Halts on success (0 blocking findings), exhausted shared budget (BUDGET_EXHAUSTED), 3 content revisions ceiling, or 2 consecutive rounds without substantive progress (
+o_progress_rounds >= 2).
+  - **Worsening Revision Rejection & Snapshot Rollback (app/workflow/nodes.py)**: Revisions increasing blocking findings (curr_blocking_count > prev_blocking_count) are rejected (is_adopted=False) and the active workflow state rolls back to est_eligible_snapshot.
+  - **Immutable Rewrite History (app/workflow/nodes.py)**: Maintained rewrite records tracking round index, target artifact/element, parent/current SHA-256 hashes, before/after review outcomes, substantive progress, remaining limits, and rejection reasons.
+- **Offline Verification Summary:**
+  - **Pytest Suite**: 9 / 9 M10 tests PASSED (tests/test_audit_repair_m10_revision_loop.py); full repository suite: **579 passed, 0 failed, 1 warning** (100% pass rate across 133 test files).
+  - **Ruff Code Formatting & Quality**: Clean (ruff check app tests, ruff format --check app tests passed, 133 files clean).
+  - **Secret Protection**: Verified keys.txt and .env remain untracked and gitignored.
+  - **Live Calls**: Application live calls = 0.
+
+---
+
+## Program B: Audit-Repair Milestone 11: Batch Exports & Offline Acceptance (2026-09-27)
+- **Status:** Complete.
+- **Key Enhancements & Bug Fixes:**
+  - **Crash-Gap Recovery Fix (app/workflow/batch_orchestrator.py)**: Fixed two bugs in the crash-gap candidate recovery path: (1) old package_manifest.json sentinel replaced with correct manifest.json filename; (2) alidate_exported_package call changed to 
+eturn_layers=True to avoid ValueError when unpacking a 2-tuple as 3-tuple.
+  - **BatchSummary Self-Describing Fields (app/models/batch.py)**: Added rozen_pool_size, attempted_candidate_ids, 
+ejected_candidate_ids, accepted_package_paths, and stop_state_reason fields to BatchSummary. These allow consumers to understand the complete batch outcome from atch_summary.json alone without querying the database.
+  - **Export Summaries Enrichment (app/workflow/batch_orchestrator.py)**: _export_summaries populates all new BatchSummary fields: derives rejected candidate ID list from rejection records (dict.fromkeys for dedup), builds accepted package path list, and maps terminal states to human-readable stop reasons.
+  - **Double-Prefix Bug Verified Absent**: atch_id already starts with 'batch_' and the conditional prefix guard in atch_orchestrator.py prevents double-prefix. Verified by test_06_batch_summary_inside_batch_folder_no_double_prefix.
+  - **Packaging Defect RESOLVED**: All three aspects of the original Packaging Defect (missing atch_summary.json, double-prefix folder, root-level stray packages) confirmed resolved offline.
+- **Offline Verification Summary:**
+  - **Pytest Suite**: 16 / 16 M11 tests PASSED (tests/test_audit_repair_m11_batch_exports.py); full repository suite: **595 passed, 0 failed, 1 warning** (100% pass rate across 134 test files).
+  - **Ruff Code Formatting & Quality**: Clean (ruff check app tests, ruff format --check app tests passed, 134 files clean).
+  - **Secret Protection**: Verified keys.txt and .env remain untracked and gitignored.
+  - **Live Calls**: Application live calls = 0.
+
+---
+
+## Program B: Audit-Repair Milestone 12: Controlled Live Verification Readiness & Preflight (2026-09-28)
+- **Status:** Complete (Offline Readiness & Preflight Verified; Live Metered Execution Held Offline per Directive).
+- **Key Enhancements & Bug Fixes:**
+  - **Cumulative Campaign Limit Ceilings (app/storage/campaign.py, app/workflow/budget_tracker.py)**: Enforced strict ceilings matching Prompt 12 specifications: max 60 OpenAI requests, max 15 Tavily requests & credits, max 3 YouTube search requests, max 25 YouTube read units, and 300 YouTube app cap. Exceeding any ceiling raises CampaignLimitExceededError.
+  - **DatabaseManager-Backed Campaign Ledger Service (app/storage/campaign.py, app/workflow/batch_orchestrator.py)**: Upgraded CampaignLedgerService to support both Session and DatabaseManager instances. Operates with fresh, atomic sessions across long-running multi-candidate batches, eliminating closed-session lifetime hazards.
+  - **Subprocess Ledger Persistence & Headroom (app/cli.py, app/storage/campaign.py)**: Verified that campaign limits, consumed usage, and remaining headroom persist accurately across independent CLI invocations. Child runs attempting to exceed remaining headroom are rejected before physical dispatch.
+  - **Preflight Security & Credential Protection (app/config.py, app/cli.py)**: Verified secret shielding through SecretStr wrappers and redactor utilities. Raw API keys are never leaked in logs, exception traces, or CLI outputs. Confirmed .env and keys.txt are gitignored and untracked.
+  - **Preflight Zero-Network Health Verification (app/cli.py)**: Verified offline default health checks operate with blocked socket access, reporting OFFLINE_DEFAULT policy and redacted key statuses.
+  - **Live Provenance Gate (app/workflow/batch_orchestrator.py)**: Verified preflight filtering rejecting fixture/demo origins (ERR_FIXTURE_IN_LIVE_MODE) before metered dispatch.
+  - **Unknown-Outcome Retention Accounting (app/storage/campaign.py, app/workflow/budget_tracker.py)**: Ambiguous network/timeout errors retain reservations as consumed (mark_outcome_unknown) to prevent provider quota overspend.
+  - **Content Evaluation Rubric & Blind A/B Comparison**: Validated structured schema for blind human editorial comparison across 5 core dimensions (hook curiosity, mechanism clarity, beat payoff, accessible language, visual physics).
+- **Offline Verification Summary:**
+  - **Pytest Suite**: 12 / 12 M12 tests PASSED (tests/test_audit_repair_m12_live_readiness.py); full repository suite: **607 passed, 0 failed, 1 warning (1 deselected)** (100% pass rate across 135 test files).
+  - **Ruff Code Formatting & Quality**: Clean (ruff check app tests, ruff format --check app tests passed, 135 files clean).
+  - **Secret Protection**: Verified keys.txt and .env remain untracked and gitignored.
+  - **Live Calls**: Application live calls = 0 (held offline per user instruction).
+
+---
+
+## Live Batch Generation & Structured Outputs Hardening (2026-09-28)
+- **Status:** Complete (Schema and pipeline defects repaired; live packages validated; live batch paused due to OpenAI API balance exhaustion).
+- **Key Enhancements & Bug Fixes:**
+  - **OpenAI Structured Outputs Schema Fix (`app/models/drafts.py`, `app/models/__init__.py`)**: Resolved HTTP 400 Bad Request error (`Invalid schema for response_format 'ScriptClaimAuditDraft': Extra required key 'artifact_versions' supplied`). Removed dynamic dictionary field `artifact_versions: dict[str, int]` which violated OpenAI's strict `additionalProperties: false` rules, adding a backward-compatible model validator and property. Fixed `TargetedRevisionDraft` by replacing `change_to_finding_map: dict[str, str]` with typed `RevisionFindingResolution` list and backward-compatible property.
+  - **Offline Structured Output Compliance Suite (`tests/test_audit_provenance_regressions.py`)**: Added `test_draft_models_openai_structured_outputs_compliance` asserting that all 11 structured output draft models strictly conform to OpenAI Structured Outputs rules offline (exact properties == required match, no dynamic object `additionalProperties`).
+  - **Non-Observational Lab Scene Auto-Repair (`app/generation/storyboard.py`)**: In `resolve_and_reanchor_triggers`, added automatic attachment of mandatory `scientific_cautions` ("Illustrative narrative framing; not literal observational data.") for scenes matching `NON_OBSERVATIONAL_LAB_PATTERNS` when `auto_repair=True`, resolving `ERR_STORYBOARD_UNQUALIFIED_LAB_SCENE`.
+  - **Qualified Claim Prompt Guidance (`app/generation/scripts.py`, `app/workflow/orchestrator.py`)**: Explicitly instructed the model in both initial generation and rewrite prompts to only cite qualified claims when the required caveats are articulated in that beat's narration, dramatically reducing `ERR_MISSING_QUALIFIER` failures.
+  - **Provenance Sighting Deduplication (`app/storage/repository.py`)**: Deduplicated candidate provenance sightings by `(provider_name, provider_item_id, discovery_run_id or retrieved_at)` before slicing `bounded_provenance`, preventing export packaging rejection on duplicate sightings.
+  - **End-to-End Live Pipeline Verification**: Executed live candidate runs producing 12 fully exported packages containing all required production artifacts (`candidate.json`, `export_receipt.json`, `hooks.json`, `image_prompts.md`, `manifest.json`, `payload.json`, `research.json`, `script.md`, `script_variants.json`, `sources.md`, `validation.json`).
+  - **Live Metered Execution Ceased on Provider Quota**: The full 15-package live batch run was halted after provider credit exhaustion: OpenAI API returned HTTP 429 (`insufficient_quota`, `code: credit_balance_exhausted`).
+- **Offline Verification Summary:**
+  - **Pytest Suite**: **608 passed, 0 failed, 1 warning (1 deselected)** (100% pass rate).
+  - **Ruff Code Formatting & Quality**: Clean.
+  - **Secret Protection**: Verified `keys.txt` and `.env` remain untracked and gitignored.

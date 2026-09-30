@@ -165,6 +165,8 @@ class DatabaseManager:
             # Milestone 7: engine & routing_mode on batch_runs
             "ALTER TABLE batch_runs ADD COLUMN engine VARCHAR(32) DEFAULT 'legacy'",
             "ALTER TABLE batch_runs ADD COLUMN routing_mode VARCHAR(32) DEFAULT 'fixed'",
+            # Milestone 5/11: campaign_id on batch_runs
+            "ALTER TABLE batch_runs ADD COLUMN campaign_id VARCHAR(64)",
         ]
         with self.engine.connect() as conn:
             for stmt in additive_stmts:

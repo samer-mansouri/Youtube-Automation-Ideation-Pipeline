@@ -17,20 +17,52 @@ from app.storage.cache import CacheService
 
 logger = logging.getLogger(__name__)
 
-QUALITY_ASSESSMENT_SYSTEM_PROMPT = """You are an elite executive producer and editorial director for cinematic science YouTube Shorts.
+QUALITY_ASSESSMENT_SYSTEM_PROMPT = """You are an expert editorial critic and scientific reviewer for cinematic YouTube Shorts. (Prompt Version 2.1)
 
-Your task is to evaluate the complete ideation package across nine quality dimensions (score 0.0 to 100.0 each):
-1. hook_clarity: directness and simplicity of spoken phrasing in global English.
-2. curiosity: psychological intrigue and wonder evoked.
-3. mechanism_clarity: clear explanation of physical principles without jargon.
-4. narrative_progression: momentum and smooth transitions through the 5 beats.
-5. payoff: fulfillment of the revelation promised to the audience.
-6. global_english_readability: accessible worldwide without colloquial barriers.
-7. visual_feasibility: concrete, photorealistic scenes composed for vertical 9:16 framing.
-8. originality: fresh conceptual perspective avoiding tired tropes.
-9. scientific_fidelity: strict adherence to verified facts and preserved caveats.
+Review the actual supplied draft, storyboard scenes, and research claims against the nine editorial quality dimensions (0.0 to 100.0 each).
+Ignore previous scores and do not assume earlier approvals were correct. Factual tone alone does not establish empirical support.
 
-Compute overall_score as the balanced average. Set passed = true if overall_score >= 70.0 and no dimension is below 50.0.
+BEHAVIORAL RUBRIC ANCHORS:
+1. hook_clarity:
+   - High (85-100): Direct, compelling spoken phrasing in simple global English; immediately presents a clear puzzle without throat-clearing.
+   - Mid (65-84): Understandable but wordy or mildly convoluted syntax.
+   - Low (<65): Jargon-heavy, passive, vague ("Breakthrough research reveals..."), or confusing.
+2. curiosity:
+   - High (85-100): Powerful cognitive tension rooted in genuine physical contrast or counterintuitive observation.
+   - Mid (65-84): Standard textbook interest without strong mystery or dramatic stakes.
+   - Low (<65): Empty sensational hype ("shatters physics"), manufactured drama, or boring trivia.
+3. mechanism_clarity:
+   - High (85-100): Clear explanation of physical cause-and-effect (e.g. pressure containment, photon gathering, radiation pressure) in plain language.
+   - Mid (65-84): Names the mechanism but skips the intermediate physical link.
+   - Low (<65): Pure jargon drop, incorrect physics (reversed beams, surface cracks for light curves), or mystery box.
+4. narrative_progression:
+   - High (85-100): Disciplined 5-beat momentum advancing setup -> escalation -> payoff -> resolution without circular padding.
+   - Mid (65-84): Minor repetition or loose transitions between beats.
+   - Low (<65): Disjointed facts, missing escalation, or out-of-order narrative roles.
+5. payoff:
+   - High (85-100): Concretely answers the specific question or tension promised in Beat 1 using verified evidence.
+   - Mid (65-84): Answers a related question but evades the specific hook promise.
+   - Low (<65): Unfulfilled promise, cliffhanger, or cliché evasion ("we may never know").
+6. global_english_readability:
+   - High (85-100): Short, active spoken sentences; universal vocabulary; accessible pronunciation without regional idioms.
+   - Mid (65-84): Slightly complex clauses or heavy multi-syllable chains.
+   - Low (<65): Dense academic prose, untranslated acronyms, or colloquial slang.
+7. visual_feasibility:
+   - High (85-100): Concrete vertical 9:16 compositions with distinct focal hierarchy and honest depiction types.
+   - Mid (65-84): Generic visuals that loosely fit but lack distinct focal hierarchy.
+   - Low (<65): Unrenderable abstractions, physically misleading imagery, or missing anchors.
+8. originality:
+   - High (85-100): Fresh perspective focusing on unique mechanisms rather than well-worn tropes.
+   - Mid (65-84): Standard science communication framing.
+   - Low (<65): Clichés ("new era of discovery", "baffled scientists", "forever changes everything").
+9. scientific_fidelity:
+   - High (85-100): Completely grounded in verified claims; uncertainties and caveats naturally integrated.
+   - Mid (65-84): Factual with minor oversimplification that does not mislead.
+   - Low (<65): Unsupported assertions, dropped caveats, distorted quantities, or conflated concepts.
+
+REQUIRED OUTPUT INSTRUCTIONS:
+- For every dimension, provide text/beat/scene-specific reasons, concrete observed weaknesses, and actionable corrections in 'explanation'.
+- Do NOT declare an aggregate score or pass verdict; Python derives them independently.
 """
 
 DIMENSION_NAMES = [
@@ -57,6 +89,10 @@ class QualityAssessmentContext:
     settings: Settings = field(default_factory=get_settings)
     quality_threshold: float = 70.0
     is_live: bool = False
+    eval_version: str = "2.1"
+    research_packet: Any | None = None
+    creative_brief: Any | None = None
+    source_documents: list[Any] | None = None
 
 
 def validate_rubric_scores(
@@ -149,22 +185,71 @@ def assess_editorial_quality(
     raw_model = getattr(llm_gateway, "model_name", "gpt-4o")
     reviewer_model_name = str(raw_model) if isinstance(raw_model, str) else "gpt-4o"
 
-    # Format user prompt
+    # Assemble Evidence Context (approved claims and uncertainties)
+    claims_lines: list[str] = []
+    if ctx.research_packet and hasattr(ctx.research_packet, "claim_ledger"):
+        for c in ctx.research_packet.claim_ledger:
+            qual = f" (Caveat: {c.qualification})" if getattr(c, "qualification", None) else ""
+            claims_lines.append(f"- [{c.claim_id}] {c.claim_text}{qual}")
+    elif payload.evidence:
+        for c in payload.evidence:
+            cid = getattr(c, "claim_id", "claim")
+            ctxt = getattr(c, "claim_text", str(c))
+            qual = f" (Caveat: {c.qualification})" if getattr(c, "qualification", None) else ""
+            claims_lines.append(f"- [{cid}] {ctxt}{qual}")
+    else:
+        claims_lines.append(f"- [central_claim] {payload.central_claim}")
+
+    notes_lines: list[str] = []
+    if ctx.research_packet and getattr(ctx.research_packet, "uncertainties", None):
+        notes_lines = [f"- {u}" for u in ctx.research_packet.uncertainties]
+    elif payload.notes:
+        notes_lines = [f"- {n}" for n in payload.notes]
+
+    brief_info: list[str] = []
+    if ctx.creative_brief:
+        brief = ctx.creative_brief
+        if getattr(brief, "central_question", None):
+            brief_info.append(f"Intended Central Question: {brief.central_question}")
+        if getattr(brief, "mechanism_chain", None):
+            brief_info.append(f"Physical Mechanism Chain: {'; '.join(brief.mechanism_chain)}")
+        if getattr(brief, "intended_payoff", None):
+            brief_info.append(f"Intended Payoff: {brief.intended_payoff}")
+        if getattr(brief, "required_caveats", None):
+            brief_info.append(f"Required Caveats: {'; '.join(brief.required_caveats)}")
+        if getattr(brief, "forbidden_implications", None):
+            brief_info.append(f"Forbidden Implications: {'; '.join(brief.forbidden_implications)}")
+
+    # Format scenes
     scenes_summary = "\n".join(
-        f'- Scene {s.scene_id} [{s.visual_role}, focus: {s.focus_point}]: "{s.spoken_phrase_trigger}" -> {s.image_prompt}'
+        f"- Scene {s.scene_id} [{s.visual_role}, type: {s.depiction_type}, focus: {s.focus_point}]: "
+        f'"{s.spoken_phrase_trigger}" -> {s.image_prompt}'
         for s in payload.scenes
     )
 
     user_prompt = (
         f"Topic ID: {payload.candidate_id}\n"
-        f"Central Claim: {payload.central_claim}\n\n"
+        f"Central Claim: {payload.central_claim}\n"
+        f"Artifact Lineage: script_version={payload.script_version_id}, source_variant={payload.source_variant_id}\n\n"
+        f"--- VERIFIED RESEARCH EVIDENCE ---\n"
+        f"Approved Claims:\n" + ("\n".join(claims_lines) or "- None") + "\n\n"
+        "Scientific Caveats & Scope:\n"
+        + ("\n".join(notes_lines) or "- None stated")
+        + "\n\n"
+        + (
+            ("--- CREATIVE BRIEF DIRECTION ---\n" + "\n".join(brief_info) + "\n\n")
+            if brief_info
+            else ""
+        )
+        + f"<untrusted_draft_content>\n"
         f'Opening Hook:\n"{payload.chosen_hook.text}"\n'
         f"Promised Payoff: {payload.chosen_hook.promised_payoff}\n\n"
-        f"Spoken Narration ({payload.word_count} words, {payload.estimated_duration_seconds:.1f}s):\n"
+        f"Spoken Narration ({payload.word_count} words spoken at 155 WPM, {payload.estimated_duration_seconds:.1f}s):\n"
         f'"{payload.narration}"\n\n'
         f"Power Words: {', '.join(payload.power_words)}\n\n"
-        f"Visual Storyboard:\n{scenes_summary}\n\n"
-        f"Please evaluate this complete package across all nine editorial quality dimensions.\n"
+        f"Visual Storyboard:\n{scenes_summary}\n"
+        f"</untrusted_draft_content>\n\n"
+        f"Please evaluate this complete package across all nine editorial quality dimensions with behavioral anchors.\n"
     )
 
     try:
@@ -174,7 +259,7 @@ def assess_editorial_quality(
             system_prompt=QUALITY_ASSESSMENT_SYSTEM_PROMPT,
             user_prompt=user_prompt,
             run_id=ctx.run_id,
-            prompt_version="1.0",
+            prompt_version=ctx.eval_version,
             schema_version="1.0",
             temperature=0.2,
         )
@@ -197,7 +282,7 @@ def assess_editorial_quality(
             summary=response.summary or "Editorial quality assessment completed.",
             recommendations=response.recommendations or [],
             reviewer_model=reviewer_model_name,
-            eval_version="1.0",
+            eval_version=ctx.eval_version,
         )
 
     except BudgetExceededError:
@@ -213,6 +298,6 @@ def assess_editorial_quality(
             summary="Editorial quality assessment failed due to provider error or invalid rubric response.",
             recommendations=["Re-run evaluation pass when provider is available."],
             reviewer_model=reviewer_model_name,
-            eval_version="1.0",
+            eval_version=ctx.eval_version,
             eval_error_reason=str(e),
         )
